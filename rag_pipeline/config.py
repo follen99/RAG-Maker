@@ -5,8 +5,8 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(BASE_DIR, "data")
 
 # Struttura cartelle pipeline
-RAW_DIR = os.path.join(DATA_DIR, "01_raw_markdown")
-PROCESSED_DIR = os.path.join(DATA_DIR, "02_structured_md")
+RAW_DIR = os.path.join(DATA_DIR, "raw")
+PROCESSED_DIR = os.path.join(DATA_DIR, "processed")
 
 # Configurazione LM Studio (Locale)
 LM_STUDIO_URL = "http://127.0.0.1:1234/v1"

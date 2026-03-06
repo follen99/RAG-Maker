@@ -45,6 +45,12 @@ async def main():
         metavar="URL",
         help="Modalità test: scansiona solo questo URL (ignora la sitemap)",
     )
+    parser.add_argument(
+        "--max-depth",
+        type=int,
+        default=3,
+        help="Profondità massima per la ricerca BFS se manca la sitemap (default: 3)",
+    )
 
     args = parser.parse_args()
 
@@ -68,7 +74,7 @@ async def main():
     # ── Step 1: Crawl ─────────────────────────────────────────────────────────
     if "1" in steps_to_run:
         crawler = CrawlerStep(sitemap_url, download_files=download_files)
-        await crawler.run(test_url=args.test_url, force_recrawl=args.force)
+        await crawler.run(test_url=args.test_url, force_recrawl=args.force, max_depth=args.max_depth)
 
     # ── Step 2: Extraction ────────────────────────────────────────────────────
     if "2" in steps_to_run:
