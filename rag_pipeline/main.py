@@ -6,35 +6,75 @@ from steps.step2_extract import ExtractionStep
 
 # Mappa dei siti conosciuti
 KNOWN_SITES = {
-    "pydantic-ai": "https://ai.pydantic.dev/sitemap.xml",
-    "fastapi": "https://fastapi.tiangolo.com/sitemap.xml",
+    "pydantic-ai":           "https://ai.pydantic.dev/sitemap.xml",
+    "fastapi":               "https://fastapi.tiangolo.com/sitemap.xml",
     "cagliari-porta-a-porta": "https://cagliariportaaporta.it/wp-sitemap.xml",
 }
 
 async def main():
-    parser = argparse.ArgumentParser(description="Pipeline RAG modulare")
-    parser.add_argument("site", help="Nome del sito (es. pydantic-ai) o URL della sitemap")
-    parser.add_argument("--steps", default="1,2", help="Step da eseguire (es. '1' o '1,2' o '2')")
-    
+    parser = argparse.ArgumentParser(
+        description="Pipeline RAG modulare",
+        formatter_class=argparse.RawTextHelpFormatter,
+    )
+    parser.add_argument(
+        "site",
+        help="Nome del sito (es. pydantic-ai) o URL della sitemap/homepage",
+    )
+    parser.add_argument(
+        "--steps",
+        default="1,2",
+        help="Step da eseguire, separati da virgola (default: '1,2')\n"
+             "  1 = crawl\n"
+             "  2 = extraction",
+    )
+    parser.add_argument(
+        "--no-files",
+        action="store_true",
+        default=False,
+        help="Non scaricare i file allegati (PDF, DOCX, XLSX, …)",
+    )
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        default=False,
+        help="Forza il re-crawl anche delle pagine già scaricate",
+    )
+    parser.add_argument(
+        "--test-url",
+        default=None,
+        metavar="URL",
+        help="Modalità test: scansiona solo questo URL (ignora la sitemap)",
+    )
+
     args = parser.parse_args()
 
     # Risoluzione URL
     sitemap_url = KNOWN_SITES.get(args.site, args.site)
     if not sitemap_url.startswith("http"):
-        print(f"URL non valido: {sitemap_url}")
+        print(f"[ERROR] URL non valido: {sitemap_url}")
         sys.exit(1)
 
-    steps_to_run = args.steps.split(",")
+    steps_to_run  = [s.strip() for s in args.steps.split(",")]
+    download_files = not args.no_files
 
-    # --- Step 1: Scaricamento ---
+    print(f"Site       : {sitemap_url}")
+    print(f"Steps      : {steps_to_run}")
+    print(f"Downloads  : {'disabled (--no-files)' if not download_files else 'enabled'}")
+    print(f"Force      : {args.force}")
+    if args.test_url:
+        print(f"Test URL   : {args.test_url}")
+    print()
+
+    # ── Step 1: Crawl ─────────────────────────────────────────────────────────
     if "1" in steps_to_run:
-        crawler = CrawlerStep(sitemap_url)
-        await crawler.run()
+        crawler = CrawlerStep(sitemap_url, download_files=download_files)
+        await crawler.run(test_url=args.test_url, force_recrawl=args.force)
 
-    # --- Step 2: Estrazione ---
+    # ── Step 2: Extraction ────────────────────────────────────────────────────
     if "2" in steps_to_run:
         extractor = ExtractionStep(sitemap_url)
         await extractor.run()
+
 
 if __name__ == "__main__":
     asyncio.run(main())
