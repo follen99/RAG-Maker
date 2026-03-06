@@ -123,11 +123,18 @@ class CrawlerStep:
         self._parse_sitemap_recursive(self.sitemap_url, collected_urls)
         return list(collected_urls)
 
-    async def run(self):
-        urls = self.get_urls_from_sitemap()
+    async def run(self, test_url: str = None):
+        # Se viene passato un test_url, ignoriamo la sitemap e creiamo una lista con un solo URL
+        if test_url:
+            print(f"\n[TEST MODE] Ignoro la sitemap. Scansiono esclusivamente l'URL: {test_url}")
+            urls = [test_url]
+        else:
+            urls = self.get_urls_from_sitemap()
+
         if not urls:
             print("No URLs found. Check connection or sitemap format.")
             return
+
 
         # Filtro URLs già scaricati (IDEMPOTENZA)
         pending_urls = []
@@ -151,8 +158,76 @@ class CrawlerStep:
         
         crawl_config = CrawlerRunConfig(
             cache_mode=CacheMode.BYPASS,
-            page_timeout=30000,
-            mean_delay=2.0, # Aumentato leggermente per cortesia
+            page_timeout=60000, # Aumentato a 60s perché cliccare tutte le pagine richiede tempo
+            mean_delay=2.0,
+            
+            # --- IMPOSTAZIONI PER TABELLE IMPAGINATE CON AJAX/JS ---
+            magic=True,
+            delay_before_return_html=1.0, 
+            js_code="""
+            await (async () => {
+                // Trova tutte le tabelle dinamiche
+                const tables = document.querySelectorAll('table.ninja_footable, table.foo-table');
+                
+                for (const table of tables) {
+                    const tbody = table.querySelector('tbody');
+                    if (!tbody) continue;
+
+                    const collectedRows = [];
+                    const seenData = new Set();
+
+                    while (true) {
+                        // Attende 600ms per permettere il rendering della nuova pagina
+                        await new Promise(r => setTimeout(r, 600)); 
+                        
+                        // Raccoglie le righe della pagina corrente
+                        const rows = tbody.querySelectorAll('tr:not(.footable-detail-row)');
+                        let addedNew = false;
+                        
+                        rows.forEach(row => {
+                            const rowText = row.innerText.trim();
+                            // Evita duplicati se la pagina non è cambiata correttamente
+                            if (!seenData.has(rowText) && rowText !== '') {
+                                seenData.add(rowText);
+                                // Clona la riga per salvarla in memoria
+                                collectedRows.push(row.cloneNode(true));
+                                addedNew = true;
+                            }
+                        });
+
+                        // Cerca il bottone "Next" (la freccia per la pagina successiva)
+                        const nextBtn = table.querySelector('li.footable-page-nav[data-page="next"]');
+                        
+                        // Condizioni di uscita: bottone non trovato, disabilitato o invisibile
+                        if (!nextBtn || nextBtn.classList.contains('disabled') || nextBtn.style.display === 'none') {
+                            break; 
+                        }
+                        
+                        const link = nextBtn.querySelector('a');
+                        if (!link) break;
+
+                        // Se siamo bloccati e non carica nuove righe, interrompe il loop di click
+                        if (!addedNew && collectedRows.length > 0) {
+                            break;
+                        }
+
+                        // Clicca per andare alla pagina successiva
+                        link.click();
+                    }
+
+                    // Finito di scorrere, svuota la tabella originale...
+                    tbody.innerHTML = '';
+                    // ...e inietta TUTTE le righe salvate per renderle visibili al parser Markdown
+                    collectedRows.forEach(r => tbody.appendChild(r));
+
+                    // Pulisce l'header e il footer (barre di ricerca e bottoni di paginazione) per non sporcare l'output
+                    const searchForms = table.querySelectorAll('thead form');
+                    searchForms.forEach(form => form.remove());
+                    const tfoot = table.querySelector('tfoot');
+                    if (tfoot) tfoot.remove();
+                }
+            })();
+            """
         )
         
         dispatcher = MemoryAdaptiveDispatcher(
