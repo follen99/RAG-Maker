@@ -13,10 +13,10 @@ from pydantic_ai.providers.openai import OpenAIProvider
 
 from utils import get_site_name
 # --- Configurazione Chunking ---
-# --- Configurazione Chunking ---
-CHUNK_SIZE_TOKENS = 1500      # Dimensione di ogni chunk (lascia spazio per context + output)
-CHUNK_OVERLAP_TOKENS = 200    # Sovrapposizione per mantenere continuità
-SUMMARY_TOKENS = 300          # Dimensione massima riassunto "carry-over"
+CHUNK_SIZE_TOKENS = 3000        # Dimensione di ogni chunk (lascia spazio per context + output)
+CHUNK_OVERLAP_TOKENS = 200      # Sovrapposizione per mantenere continuità
+SUMMARY_TOKENS = 300            # Dimensione massima riassunto "carry-over"
+MIN_TOKENS = 200                # Soglia minima per processare un file (evita file troppo piccoli)
 
 @dataclass
 class ChunkResult:
@@ -189,15 +189,14 @@ extractor_agent = Agent(
     model,
     retries=2,
     system_prompt=(
-        "Sei un analista dati RAG specializzato in elaborazione sequenziale. Trasforma il Markdown grezzo in una base di conoscenza strutturata.\n"
-        "REGOLE:\n"
-        "1. Rimuovi boilerplate, menu, footer e tag HTML inutili.\n"
-        "2. Crea blocchi atomici indipendenti di testo.\n"
-        "3. Ogni blocco DEVE iniziare con '### [Titolo Contestualizzato]'.\n"
-        "4. Inserisci parole chiave (Keywords:) all'inizio di ogni blocco per il retrieval.\n"
-        "5. Output: SOLO il testo pulito e formattato come richiesto. Niente preamboli."
-        "6. Elabora il contenuto mantenendo coerenza con il contesto fornito. "
-        "7. IMPORTANTE: Termina sempre con [SUMMARY_FOR_NEXT: ...] per il chunk successivo."
+            "Sei un estrattore dati per RAG. Il tuo compito è estrarre SOLO le informazioni utili dal Markdown, ignorando menu, link, file scaricabili (immagini, pdf) e footer.\n\n"
+            "REGOLE TASSATIVE:\n"
+            "1. FORMATO BLOCCO: Inizia ogni blocco con '### [Titolo]'.\n"
+            "2. KEYWORDS: Inserisci 'Keywords: parola1, parola2' sotto il titolo.\n"
+            "3. SINTESI: Scrivi il testo pulito.\n"
+            "4. STOP: NON RIPETERE MAI lo stesso testo. Estrai l'informazione una sola volta.\n"
+            "5. FINE: Quando hai estratto le info utili, scrivi ESATTAMENTE '[SUMMARY_FOR_NEXT: <breve riassunto>]' e FERMATI IMMEDIATAMENTE.\n\n"
+            "Se il testo non contiene informazioni utili, rispondi SOLO con '[SUMMARY_FOR_NEXT: Nessuna informazione utile]'. Non inventare testo."
     )
 )
 
@@ -293,54 +292,59 @@ class ExtractionStep:
         try:
             with open(input_path, "r", encoding="utf-8") as f:
                 raw_content = f.read()
-            
+
             if not raw_content.strip():
                 print(f" -> [EMPTY] {filename}")
                 return
-            
-            # Controlla se serve chunking
+
+            # Calcola i token
             total_tokens = count_tokens(raw_content)
             print(f"  [INFO] Total tokens: {total_tokens}")
-            
+
+            # Filtro: ignora file troppo piccoli
+            if total_tokens < MIN_TOKENS:
+                print(f"  [SKIP] {filename} ignored (tokens < {MIN_TOKENS})")
+                return
+
             if total_tokens <= CHUNK_SIZE_TOKENS:
                 # File piccolo: processa direttamente (comportamento originale)
                 print(f"  [MODE] Single-shot processing")
                 safe_content = truncate_content(raw_content, MAX_INPUT_TOKENS)
                 result = await extractor_agent.run(f"Input Markdown:\n\n{safe_content}")
-                
+
                 final_output = self._format_output(filename, raw_content, [result.output])
-                
+
             else:
                 # File grande: chunking intelligente
                 print(f"  [MODE] Chunked processing ({(total_tokens // CHUNK_SIZE_TOKENS) + 1} chunks)")
-                
+
                 chunks = self.chunker.split_into_chunks(raw_content)
                 chunk_results = []
                 previous_summary = None
-                
+
                 for i, chunk in enumerate(chunks):
                     print(f"    -> Processing chunk {i+1}/{len(chunks)}...")
-                    
+
                     result = await self.process_chunk(chunk, input_path, previous_summary)
                     chunk_results.append(result)
-                    
+
                     # Aggiorna il riassunto per il prossimo chunk
                     previous_summary = result.summary
-                    
+
                     # Piccola pausa tra chunk per non sovraccaricare LM Studio
                     if not chunk['is_last']:
                         await asyncio.sleep(0.3)
-                
+
                 # Combina i risultati
                 final_output = self._combine_chunk_results(filename, raw_content, chunk_results)
-            
+
             # Salva output
             with open(output_path, "w", encoding="utf-8") as f:
                 f.write(final_output)
-            
+
             print(f"  [DONE] Saved to {output_filename}")
             await asyncio.sleep(0.5)
-            
+
         except Exception as e:
             print(f" -> [FAILED] {filename}: {str(e)}")
             if "Connection refused" in str(e):

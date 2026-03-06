@@ -11,9 +11,9 @@ PROCESSED_DIR = os.path.join(DATA_DIR, "02_structured_md")
 # Configurazione LM Studio (Locale)
 LM_STUDIO_URL = "http://127.0.0.1:1234/v1"
 LM_STUDIO_API_KEY = "lm-studio"
-MODEL_NAME = "Qwen/Qwen3.5-0.8B" 
+MODEL_NAME = "Qwn/qwen_qwen3.5-2b" 
 
 # Configurazione Limiti LLM
-CTX_WINDOW = 4096          # Limite fisico del modello caricato
-MAX_INPUT_TOKENS = 3000    # Lasciamo ~1000 token per la risposta e il system prompt
+CTX_WINDOW = 15000          # Limite fisico del modello caricato
+MAX_INPUT_TOKENS = 9000    # Circa la meta' del contesto per lasciare spazio a output e carry-over
 RETRY_DELAY = 5            # Secondi di attesa se il server crasha
