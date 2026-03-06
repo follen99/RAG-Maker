@@ -22,6 +22,34 @@ from urllib.parse import urlparse
 from xml.etree import ElementTree
 from crawl4ai import AsyncWebCrawler, BrowserConfig, CrawlerRunConfig, CacheMode, MemoryAdaptiveDispatcher
 
+from pydantic import BaseModel, Field
+from pydantic_ai import Agent
+from pydantic_ai.models.openai import OpenAIModel
+
+# ---------------------------------------------------------------------------
+# Pydantic AI Configuration for RAG Optimization
+# ---------------------------------------------------------------------------
+class RagDocument(BaseModel):
+    title: str = Field(description="The main title of the page")
+    summary: str = Field(description="A concise summary (3-4 sentences) of the content for better vector retrieval")
+    keywords: List[str] = Field(description="List of 5-10 relevant technical keywords found in the text")
+    clean_content: str = Field(description="The main content in Markdown format, stripped of navigation, footers, and ads")
+
+
+# Configura il modello per puntare al server locale di LM Studio
+# Assicurati di avviare il server in LM Studio (tab "Developer/Server", porta 1234)
+model = OpenAIModel(
+    model_name='local-model',  # In LM Studio il nome spesso viene ignorato se è caricato un solo modello, oppure usa l'ID esatto
+    base_url='http://localhost:1234/v1',
+    api_key='lm-studio'  # Chiave placeholder necessaria ma non verificata
+)
+
+extractor_agent = Agent(
+    model,
+    result_type=RagDocument,
+    system_prompt="You are an expert content extractor. Analyze the raw markdown and extract structured data."
+)
+
 # Base directory where per-site markdown folders will be created
 BASE_OUTPUT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "md_files")
 
@@ -152,18 +180,26 @@ async def crawl_parallel(urls: List[str], output_dir: str, max_concurrent: int =
             ):
                 if result.success:
                     success_count += 1
-                    filename = url_to_filename(result.url)
+                    filename = url_to_filename(result.url).replace(".md", ".json") # Save as JSON for easier RAG loading
                     filepath = os.path.join(output_dir, filename)
-                    with open(filepath, "w", encoding="utf-8") as f:
-                        f.write(
-                            result.markdown_v2.raw_markdown
-                            if hasattr(result, 'markdown_v2') and result.markdown_v2
-                            else result.markdown
-                        )
-                    print(f"[{success_count + fail_count}/{len(pending_urls)}] Saved: {filepath}")
-                else:
-                    fail_count += 1
-                    print(f"[{success_count + fail_count}/{len(pending_urls)}] Error crawling {result.url}: {result.error_message}")
+                    
+                    raw_md = result.markdown_v2.raw_markdown if hasattr(result, 'markdown_v2') and result.markdown_v2 else result.markdown
+                    
+                    try:
+                        # Use Pydantic AI to structure the data
+                        # Note: This makes an API call per page (cost/time implication)
+                        extracted_data = await extractor_agent.run(f"Source URL: {result.url}\n\nContent:\n{raw_md[:20000]}") # Truncate if too long
+                        
+                        # Save the structured data (perfect for ChromaDB metadata + document)
+                        with open(filepath, "w", encoding="utf-8") as f:
+                            f.write(extracted_data.data.model_dump_json(indent=2))
+                            
+                        print(f"[{success_count + fail_count}/{len(pending_urls)}] Processed & Saved: {filepath}")
+                    except Exception as e:
+                        print(f"Error processing {result.url} with LLM: {e}. Saving raw instead.")
+                        # Fallback to raw markdown if LLM fails
+                        with open(filepath.replace(".json", ".md"), "w", encoding="utf-8") as f:
+                            f.write(raw_md)
 
             log_memory("After crawl: ")
             print(f"\nPeak memory usage (MB): {peak_memory // (1024 * 1024)}")

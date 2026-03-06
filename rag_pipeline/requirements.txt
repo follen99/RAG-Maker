@@ -1,0 +1,8 @@
+openai
+crawl4ai
+pydantic_ai
+requests
+pydantic
+asyncio
+typing
+fake-useragent
