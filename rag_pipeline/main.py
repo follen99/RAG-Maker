@@ -1,17 +1,27 @@
+"""
+main.py — Entry point della pipeline RAG.
+
+Uso:
+    python main.py pydantic-ai --steps 1,2
+    python main.py https://example.com/sitemap.xml --steps 2 --no-files
+"""
+
 import argparse
 import asyncio
 import sys
+
 from steps.step1_crawl import CrawlerStep
 from steps.step2_extract import ExtractionStep
 
-# Mappa dei siti conosciuti
-KNOWN_SITES = {
-    "pydantic-ai":           "https://ai.pydantic.dev/sitemap.xml",
-    "fastapi":               "https://fastapi.tiangolo.com/sitemap.xml",
+# Mappa dei siti conosciuti (nome breve → URL sitemap)
+KNOWN_SITES: dict[str, str] = {
+    "pydantic-ai":            "https://ai.pydantic.dev/sitemap.xml",
+    "fastapi":                "https://fastapi.tiangolo.com/sitemap.xml",
     "cagliari-porta-a-porta": "https://cagliariportaaporta.it/wp-sitemap.xml",
 }
 
-async def main():
+
+async def main() -> None:
     parser = argparse.ArgumentParser(
         description="Pipeline RAG modulare",
         formatter_class=argparse.RawTextHelpFormatter,
@@ -23,9 +33,11 @@ async def main():
     parser.add_argument(
         "--steps",
         default="1,2",
-        help="Step da eseguire, separati da virgola (default: '1,2')\n"
-             "  1 = crawl\n"
-             "  2 = extraction",
+        help=(
+            "Step da eseguire, separati da virgola (default: '1,2')\n"
+            "  1 = crawl\n"
+            "  2 = extraction"
+        ),
     )
     parser.add_argument(
         "--no-files",
@@ -49,7 +61,7 @@ async def main():
         "--max-depth",
         type=int,
         default=3,
-        help="Profondità massima per la ricerca BFS se manca la sitemap (default: 3)",
+        help="Profondità massima BFS se manca la sitemap (default: 3)",
     )
 
     args = parser.parse_args()
@@ -60,12 +72,12 @@ async def main():
         print(f"[ERROR] URL non valido: {sitemap_url}")
         sys.exit(1)
 
-    steps_to_run  = [s.strip() for s in args.steps.split(",")]
+    steps_to_run   = [s.strip() for s in args.steps.split(",")]
     download_files = not args.no_files
 
     print(f"Site       : {sitemap_url}")
     print(f"Steps      : {steps_to_run}")
-    print(f"Downloads  : {'disabled (--no-files)' if not download_files else 'enabled'}")
+    print(f"Downloads  : {'disabilitato (--no-files)' if not download_files else 'abilitato'}")
     print(f"Force      : {args.force}")
     if args.test_url:
         print(f"Test URL   : {args.test_url}")
@@ -74,7 +86,11 @@ async def main():
     # ── Step 1: Crawl ─────────────────────────────────────────────────────────
     if "1" in steps_to_run:
         crawler = CrawlerStep(sitemap_url, download_files=download_files)
-        await crawler.run(test_url=args.test_url, force_recrawl=args.force, max_depth=args.max_depth)
+        await crawler.run(
+            test_url=args.test_url,
+            force_recrawl=args.force,
+            max_depth=args.max_depth,
+        )
 
     # ── Step 2: Extraction ────────────────────────────────────────────────────
     if "2" in steps_to_run:

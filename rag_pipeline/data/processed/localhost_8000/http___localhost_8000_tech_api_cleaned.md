@@ -5,8 +5,8 @@ processing_mode: single-shot
 chunks: 1
 ---
 
-### [Summary for Next: <brief summary>]
+### [Summary_for_next: <breve riassunto>]
 
-**Keywords:** Error response, Error code, Message, Explanation, File not found, HTTPStatus, Not Found
+**Keywords:** Error response, File not found, HTTPStatus.NOT_FOUND - Nothing matches the given URI
 
-**Sintesi:** L'errore di 404 indica che il file non trovato è stato interpretato come un'URL.
+**Sintesi:** URL non trovata, hash non trovato, errore 404, file non trovato.

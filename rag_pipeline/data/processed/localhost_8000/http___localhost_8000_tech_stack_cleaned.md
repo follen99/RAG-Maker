@@ -5,9 +5,8 @@ processing_mode: single-shot
 chunks: 1
 ---
 
-### [Summary for next]
+### [Summary_for_next: <breve riassunto>]
 
-**Keywords:** Error response, Error code, Message, Explanation, File not found, HTTPStatus, Not found, Nothing matches, Given URI
+**Keywords:** Error response, File not found, HTTPStatus.NOT_FOUND - Nothing matches the given URI
 
-**Sintesi:**
-Error response contains an error code of 404 with a message stating that the file is not found. The explanation indicates that the HTTP status code NOT_FOUND does nothing match the given URI.
+**Sintesi:** URL non trovata, hash non trovato, codice errore 404, messaggio file non trovato.

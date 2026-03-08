@@ -1,19 +1,81 @@
+"""
+config.py — Configurazione globale della pipeline RAG.
+
+Le costanti qui definite possono essere sovrascritte tramite variabili
+d'ambiente o un file .env nella root del progetto.
+Installa python-dotenv per abilitare il supporto .env:
+    pip install python-dotenv
+"""
+
 import os
+import logging
 
-# Base directory per i dati
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DATA_DIR = os.path.join(BASE_DIR, "data")
+# ── Carica .env se disponibile ─────────────────────────────────────────────
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    pass  # python-dotenv non installato: si usano le costanti di default
 
-# Struttura cartelle pipeline
-RAW_DIR = os.path.join(DATA_DIR, "raw")
-PROCESSED_DIR = os.path.join(DATA_DIR, "processed")
 
-# Configurazione LM Studio (Locale)
-LM_STUDIO_URL = "http://127.0.0.1:1234/v1"
-LM_STUDIO_API_KEY = "lm-studio"
-MODEL_NAME = "Qwn/qwen_qwen3.5-0.8b" 
+# ══════════════════════════════════════════════════════════════════════════════
+# PATHS
+# ══════════════════════════════════════════════════════════════════════════════
 
-# Configurazione Limiti LLM
-CTX_WINDOW = 15000          # Limite fisico del modello caricato
-MAX_INPUT_TOKENS = 9000    # Circa la meta' del contesto per lasciare spazio a output e carry-over
-RETRY_DELAY = 5            # Secondi di attesa se il server crasha
+BASE_DIR       = os.path.dirname(os.path.abspath(__file__))
+DATA_DIR       = os.getenv("DATA_DIR",       os.path.join(BASE_DIR, "data"))
+RAW_DIR        = os.getenv("RAW_DIR",        os.path.join(DATA_DIR, "raw"))
+PROCESSED_DIR  = os.getenv("PROCESSED_DIR",  os.path.join(DATA_DIR, "processed"))
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# LOGGING
+# ══════════════════════════════════════════════════════════════════════════════
+
+LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
+
+logging.basicConfig(
+    level=getattr(logging, LOG_LEVEL, logging.INFO),
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    datefmt="%Y-%m-%d %H:%M:%S",
+)
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# LLM — LM Studio (o qualsiasi backend compatibile OpenAI)
+# ══════════════════════════════════════════════════════════════════════════════
+
+LM_STUDIO_URL     = os.getenv("LM_STUDIO_URL",     "http://127.0.0.1:1234/v1")
+LM_STUDIO_API_KEY = os.getenv("LM_STUDIO_API_KEY", "lm-studio")
+MODEL_NAME        = os.getenv("MODEL_NAME",         "Qwn/qwen_qwen3.5-0.8b")
+
+# Limiti modello
+CTX_WINDOW      = int(os.getenv("CTX_WINDOW",      15000))   # Contesto fisico del modello
+MAX_INPUT_TOKENS = int(os.getenv("MAX_INPUT_TOKENS", 9000))  # Token massimi in input
+RETRY_DELAY     = int(os.getenv("RETRY_DELAY",      5))      # Secondi di attesa su crash
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# STEP 1 — Crawl
+# ══════════════════════════════════════════════════════════════════════════════
+
+# Estensioni file da scaricare
+DOWNLOADABLE_EXTENSIONS = ('.pdf', '.doc', '.docx', '.xls', '.xlsx', '.csv')
+
+# Parametri BFS
+BFS_MAX_DEPTH        = int(os.getenv("BFS_MAX_DEPTH",        3))
+BFS_MAX_PAGES        = int(os.getenv("BFS_MAX_PAGES",        100))
+CONCURRENT_DOWNLOADS = int(os.getenv("CONCURRENT_DOWNLOADS", 5))
+
+# Parametri Crawl4AI
+CHUNK_SIZE = int(os.getenv("CHUNK_SIZE", 10))  # URL per batch
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# STEP 2 — Extraction / Chunking
+# ══════════════════════════════════════════════════════════════════════════════
+
+CHUNK_SIZE_TOKENS    = int(os.getenv("CHUNK_SIZE_TOKENS",    3000))  # Token per chunk
+CHUNK_OVERLAP_TOKENS = int(os.getenv("CHUNK_OVERLAP_TOKENS", 200))   # Overlap tra chunk
+SUMMARY_TOKENS       = int(os.getenv("SUMMARY_TOKENS",       300))   # Lunghezza carry-over
+MIN_TOKENS           = int(os.getenv("MIN_TOKENS",           50))    # Soglia minima per processare

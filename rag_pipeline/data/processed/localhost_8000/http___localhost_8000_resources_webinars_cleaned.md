@@ -7,6 +7,6 @@ chunks: 1
 
 ### [Summary_for_next: <breve riassunto>]
 
-**Keywords:** Error response, Error code, Message, File not found, Explanation, HTTPStatus
+**Keywords:** Error response, File not found, HTTPStatus.NOT_FOUND - Nothing matches the given URI
 
-**Sintesi:** L'errore 404 indica che il file non trovato è stato interpretato come un URI.
+**Sintesi:** L'errore 404 indica che il file non trovato è un errore di risposta.

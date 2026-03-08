@@ -1,10 +1,9 @@
 openai
 crawl4ai
-pydantic_ai
-requests
+pydantic-ai
 pydantic
-asyncio
-typing
-fake-useragent
+requests
 tiktoken
-ExtractionStep
+fake-useragent
+python-dotenv
+aiohttp
