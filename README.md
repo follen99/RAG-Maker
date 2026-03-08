@@ -18,7 +18,7 @@ URL sito web
 [Step 2] Extraction & Cleaning  →  data/processed/<sito>/
     │
     ▼
-[Step 3] Chunking & Embedding  →  (da implementare)
+[Step 3] Chunking & Embedding  →  data/vectorstore/<sito>/
     │
     ▼
 [Step 4] Vector Store & Chatbot  →  (da implementare)
@@ -58,6 +58,8 @@ rag_pipeline/
         ├── token_utils.py         # Conteggio e troncatura token (tiktoken)
         ├── context_manager.py     # Cache rolling summary tra chunk LLM
         └── models.py              # Dataclass: ChunkResult, DocumentMetadata, SemanticChunk
+    └── step3_embed/               # Step 3: embedding chunk e store vettoriale
+        └── embedder.py            # Generazione embedding ed export su ChromaDB
 ```
 
 ---
@@ -80,6 +82,8 @@ Variabili principali:
 | `MAX_INPUT_TOKENS` | `9000` | Token massimi per richiesta LLM |
 | `BFS_MAX_DEPTH` | `3` | Profondità massima crawl BFS |
 | `CHUNK_SIZE_TOKENS` | `3000` | Dimensione chunk per file lunghi |
+| `EMBEDDING_MODEL` | `Qwen/Qwen3-Embedding-0.6B` | Modello di embedding locale da usare |
+| `EMBEDDING_DIM` | `1024` | Dimensione degli embeddings vettoriali (max 1024 per Qwen3) |
 
 ---
 
@@ -169,6 +173,24 @@ data/processed/<sito>/
     ...
   manifest.json                 ← indice filtrabile di tutti i chunk del sito
 ```
+
+---
+
+## Step 3 — Embedding & Vector Store
+
+**Moduli:** `steps/step3_embed/`  
+**Input:** `data/processed/<nome_sito>/manifest.json` e `chunks/*.md`  
+**Output:** `data/vectorstore/<nome_sito>/`
+
+### Obiettivo
+
+Prendere i file di chunk elaborati nel passo precedente e tradurli in vettori densi semantici tramite il modello esposto dall'API di **LM Studio** (es. `Qwen/Qwen3-Embedding-0.6B`). I vettori vengono quindi salvati in un database **ChromaDB** persistente su disco, pronti per le query via rete, sbarazzandosi del bisogno di scaricare e far girare localmente modelli pesanti tramite `sentence-transformers`.
+
+### Flusso di esecuzione
+
+1. **Lettura del manifest**: Il manifest generato dallo step 2 guida le operazioni, fornendo un elenco di tutti i chunk e i rispettivi metadati (topic, lingua, URL sorgente, date, document type).
+2. **Generazione Embeddings** (`embedder.py`): Si caricano i testi di ciascun file rimuovendo il preambolo YAML, processandoli poi in blocchi (`EMBEDDING_BATCH_SIZE`) interfacciandosi all'API locale di LM Studio (porta 1234 di default) sfruttando il client OpenAI compatibile.
+3. **Database ChromaDB**: I vettori elaborati, accompagnati dai metadati standardizzati estratti, vengono inseriti all'interno di una collection dedicata per il sito analizzato. I metadati potranno poi essere utilizzati dal retriever (Step 4) per applicare filtri alle query o invocazioni da function calling nell'LLM.
 
 ---
 

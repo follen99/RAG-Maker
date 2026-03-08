@@ -12,6 +12,7 @@ import sys
 
 from steps.step1_crawl import CrawlerStep
 from steps.step2_extract import ExtractionStep
+from steps.step3_embed.embedder import EmbeddingStep
 
 # Mappa dei siti conosciuti (nome breve → URL sitemap)
 KNOWN_SITES: dict[str, str] = {
@@ -32,11 +33,12 @@ async def main() -> None:
     )
     parser.add_argument(
         "--steps",
-        default="1,2",
+        default="1,2,3",
         help=(
-            "Step da eseguire, separati da virgola (default: '1,2')\n"
+            "Step da eseguire, separati da virgola (default: '1,2,3')\n"
             "  1 = crawl\n"
-            "  2 = extraction"
+            "  2 = extraction\n"
+            "  3 = embedding"
         ),
     )
     parser.add_argument(
@@ -96,6 +98,11 @@ async def main() -> None:
     if "2" in steps_to_run:
         extractor = ExtractionStep(sitemap_url)
         await extractor.run()
+
+    # ── Step 3: Embedding ─────────────────────────────────────────────────────
+    if "3" in steps_to_run:
+        embedder = EmbeddingStep(sitemap_url)
+        await embedder.run()
 
 
 if __name__ == "__main__":

@@ -24,3 +24,6 @@ langdetect
 # Utils
 fake-useragent
 python-dotenv
+
+# Vector DB & Embeddings
+chromadb

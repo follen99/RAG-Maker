@@ -26,6 +26,7 @@ BASE_DIR       = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR       = os.getenv("DATA_DIR",       os.path.join(BASE_DIR, "data"))
 RAW_DIR        = os.getenv("RAW_DIR",        os.path.join(DATA_DIR, "raw"))
 PROCESSED_DIR  = os.getenv("PROCESSED_DIR",  os.path.join(DATA_DIR, "processed"))
+VECTOR_DB_DIR  = os.getenv("VECTOR_DB_DIR",  os.path.join(DATA_DIR, "vectorstore"))
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -102,3 +103,12 @@ SEMANTIC_MAX_CHUNK_TOKENS = int(os.getenv("SEMANTIC_MAX_CHUNK_TOKENS", "1500"))
 # ── 2.6 Metadata Enricher ────────────────────────────────────────────────────
 METADATA_INJECT_IN_CHUNK = os.getenv("METADATA_INJECT_IN_CHUNK", "true").lower() == "true"
 MANIFEST_FILENAME        = os.getenv("MANIFEST_FILENAME", "manifest.json")
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# STEP 3 — Embedding
+# ══════════════════════════════════════════════════════════════════════════════
+
+EMBEDDING_MODEL      = os.getenv("EMBEDDING_MODEL", "Qwen/Qwen3-Embedding-0.6B")
+EMBEDDING_DIM        = int(os.getenv("EMBEDDING_DIM", 1024))
+EMBEDDING_BATCH_SIZE = int(os.getenv("EMBEDDING_BATCH_SIZE", 32))
