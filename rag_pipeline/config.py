@@ -119,24 +119,66 @@ EMBEDDING_BATCH_SIZE = int(os.getenv("EMBEDDING_BATCH_SIZE", 32))
 # STEP 4 — Retrieval & Chatbot RAG
 # ══════════════════════════════════════════════════════════════════════════════
 
-# Retrieval
-RAG_TOP_K           = int(os.getenv("RAG_TOP_K",           5))     # Chunk recuperati per query
-RAG_SCORE_THRESHOLD = float(os.getenv("RAG_SCORE_THRESHOLD", 0.0)) # Soglia minima di similarità [0,1]
-RAG_MAX_CTX_CHUNKS  = int(os.getenv("RAG_MAX_CTX_CHUNKS",   5))    # Chunk max passati all'LLM
+# ── Retrieval ─────────────────────────────────────────────────────────────────
 
-# Generazione
-RAG_TEMPERATURE     = float(os.getenv("RAG_TEMPERATURE",    0.3))  # Creatività LLM (0 = deterministico)
-RAG_MAX_TOKENS      = int(os.getenv("RAG_MAX_TOKENS",       1024)) # Token massimi nella risposta
+RAG_TOP_K = 8
+# Da 5 → 8. Con chunk semantici piccoli (100-1500 token) e un modello da 0.8B
+# che ha una finestra di contesto limitata in pratica, è meglio recuperare più
+# candidati e poi filtrare. Il modello di embedding è abbastanza preciso da
+# rendere i falsi positivi in posizione 6-8 rari.
 
-# Memoria conversazionale
-RAG_MAX_HISTORY_TURNS = int(os.getenv("RAG_MAX_HISTORY_TURNS", 6)) # Turni di history da conservare
+RAG_SCORE_THRESHOLD = 0.25
+# Da 0.0 → 0.25. Con Qwen3-Embedding il range utile di similarità coseno è
+# circa 0.2–0.9 (vedi i valori di esempio nella doc: 0.76 per match forte,
+# 0.14 per non-match). Tenere 0.0 significa passare all'LLM chunk irrilevanti.
+# 0.25 taglia il rumore senza essere troppo aggressivo.
 
-# System prompt predefinito (override via RAG_SYSTEM_PROMPT nel .env)
+RAG_MAX_CTX_CHUNKS = 4
+# Da 5 → 4. Con chunk da ~1500 token max + prefisso metadati (~100 token) +
+# system prompt (~150 token) + history (vedi sotto) + risposta (512 token),
+# il budget totale si riempie velocemente su un modello da 0.8B caricato su
+# LM Studio con contesto pratico ~8K. 4 chunk × ~400 token medi = ~1600 token
+# di contesto RAG, lasciando ampio spazio al resto.
+
+# ── Generazione ───────────────────────────────────────────────────────────────
+
+RAG_TEMPERATURE = 0.6
+# Da 0.3 → 0.6. Qwen3.5 in non-thinking mode raccomanda esplicitamente 0.6.
+# Con 0.3 il modello tende a ripetere frasi dal contesto quasi verbatim
+# (comportamento "copy-paste") invece di riformulare in modo naturale.
+# Per un chatbot su sito istituzionale italiano, 0.6 bilancia correttezza
+# e naturalezza della risposta.
+
+RAG_MAX_TOKENS = 512
+# Da 1024 → 512. Il modello da 0.8B degrada visibilmente oltre i 400-600
+# token di output: inizia a ripetere o a divagare. Risposte più brevi e
+# precise sono preferibili. Se serve una risposta lunga, l'utente può chiedere
+# di espandere. Riduce anche la latenza in modo significativo.
+
+# ── Memoria conversazionale ───────────────────────────────────────────────────
+
+RAG_MAX_HISTORY_TURNS = 3
+# Da 6 → 3. 6 turni × (domanda ~50 token + risposta ~300 token) = ~2100 token
+# di history. Sommati al contesto RAG e al system prompt, su un modello da
+# 0.8B si rischia di sforare la finestra pratica. 3 turni (~1050 token) sono
+# sufficienti per mantenere la coerenza conversazionale su un chatbot FAQ.
+
+# ── System prompt ────────────────────────────────────────────────────────────
+
 _DEFAULT_SYSTEM_PROMPT = (
     "Sei un assistente virtuale esperto e preciso. "
-    "Rispondi sempre in modo chiaro, completo e in italiano, a meno che l'utente non scriva in un'altra lingua. "
+    "Rispondi sempre in modo chiaro e in italiano, a meno che l'utente non scriva in un'altra lingua. "
     "Usa ESCLUSIVAMENTE le informazioni presenti nel contesto fornito per rispondere. "
-    "Se la risposta non è ricavabile dal contesto, dillo esplicitamente senza inventare. "
-    "Cita le fonti quando è utile (titolo o URL del documento)."
+    "Se la risposta non è ricavabile dal contesto, rispondi esattamente: "
+    "'Non ho informazioni su questo argomento nel materiale disponibile.' "
+    "Risposte concise e dirette. Cita la fonte (titolo o URL) solo se disambigua."
 )
+# Modifiche rispetto all'originale:
+# - Rimosso "completo": con 512 token max e modello piccolo, chiedere risposte
+#   "complete" genera output troncati o ripetitivi.
+# - Aggiunta frase esatta per il caso "non so": evita risposte evasive vaghe
+#   che confondono l'utente e spreca token.
+# - "Cita le fonti quando è utile" → "solo se disambigua": il modello da 0.8B
+#   tende a citare sempre le fonti anche quando non aggiunge valore, appesantendo
+#   risposte brevi.
 RAG_SYSTEM_PROMPT = os.getenv("RAG_SYSTEM_PROMPT", _DEFAULT_SYSTEM_PROMPT)
