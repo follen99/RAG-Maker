@@ -11,7 +11,7 @@ PROCESSED_DIR = os.path.join(DATA_DIR, "processed")
 # Configurazione LM Studio (Locale)
 LM_STUDIO_URL = "http://127.0.0.1:1234/v1"
 LM_STUDIO_API_KEY = "lm-studio"
-MODEL_NAME = "Qwn/qwen_qwen3.5-2b" 
+MODEL_NAME = "Qwn/qwen_qwen3.5-0.8b" 
 
 # Configurazione Limiti LLM
 CTX_WINDOW = 15000          # Limite fisico del modello caricato

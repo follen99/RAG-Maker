@@ -16,7 +16,7 @@ from utils import get_site_name
 CHUNK_SIZE_TOKENS = 3000        # Dimensione di ogni chunk (lascia spazio per context + output)
 CHUNK_OVERLAP_TOKENS = 200      # Sovrapposizione per mantenere continuità
 SUMMARY_TOKENS = 300            # Dimensione massima riassunto "carry-over"
-MIN_TOKENS = 200                # Soglia minima per processare un file (evita file troppo piccoli)
+MIN_TOKENS = 50                # Soglia minima per processare un file (evita file troppo piccoli)
 
 @dataclass
 class ChunkResult:

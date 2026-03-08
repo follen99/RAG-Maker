@@ -1,11 +1,13 @@
+
 import asyncio
 import logging
 from typing import Optional
+from urllib.parse import urlparse # Importante per parsare HTTP/HTTPS
 
 from crawl4ai import AsyncWebCrawler, BrowserConfig, CrawlerRunConfig, CacheMode, MemoryAdaptiveDispatcher, RateLimiter, DefaultMarkdownGenerator
 
 from .config import CHUNK_SIZE, DOWNLOADABLE_EXTENSIONS
-from .utils import get_site_name, canonicalize_url
+from .utils import get_site_name, canonicalize_url # Qui viene importato get_site_name
 from .js_scripts import CRAWLER_JS_CODE
 from .storage import StorageManager
 from .downloader import AsyncDownloader
@@ -18,13 +20,14 @@ class CrawlerStep:
         self.sitemap_url = sitemap_url
         self.download_files = download_files
         self.site_name = get_site_name(sitemap_url)
-        self.base_url = f"https://{self.site_name}"
+        
+        scheme = urlparse(sitemap_url).scheme or "https"
+        self.base_url = f"{scheme}://{urlparse(sitemap_url).netloc}"
         
         self.storage = StorageManager(self.site_name, download_files)
         self.discoverer = URLDiscoverer(self.base_url, self.sitemap_url, self.storage)
         self.downloader = AsyncDownloader(self.base_url, self.storage.downloads_dir) if download_files else None
         
-        # USARE UNO USER-AGENT FISSO: Cambiarlo a ogni richiesta fa scattare l'anti-bot
         self.fixed_ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
 
     async def run(self, test_url: Optional[str] = None, force_recrawl: bool = False, max_depth: int = None):

@@ -8,7 +8,8 @@ import re
 from urllib.parse import urlparse, urlunparse, urlencode, parse_qs, urldefrag
 
 def get_site_name(url: str) -> str:
-    return urlparse(url).netloc.replace("www.", "")
+    netloc = urlparse(url).netloc.replace("www.", "")
+    return netloc.replace(":", "_") # Converte localhost:8000 in localhost_8000
 
 def url_to_filename(url: str) -> str:
     # Sanitizzazione semplice dell'URL per renderlo un nome file valido
