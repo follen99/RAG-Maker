@@ -15,8 +15,8 @@ RAW_DIR = os.getenv("RAW_DIR", "data/raw")
 DOWNLOADABLE_EXTENSIONS = ('.pdf', '.doc', '.docx', '.xls', '.xlsx', '.csv')
 
 # Parametri BFS
-BFS_MAX_DEPTH = 5        # Profondità massima per la ricerca BFS
-BFS_MAX_PAGES = 1000     # Numero massimo di pagine da scoprire tramite BFS
+BFS_MAX_DEPTH = 1        # Profondità massima per la ricerca BFS
+BFS_MAX_PAGES = 100     # Numero massimo di pagine da scoprire tramite BFS
 CONCURRENT_DOWNLOADS = 5 # Numero di worker paralleli per i download
 
 # Parametri Crawl4AI
