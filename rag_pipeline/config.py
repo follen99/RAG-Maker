@@ -79,3 +79,26 @@ CHUNK_SIZE_TOKENS    = int(os.getenv("CHUNK_SIZE_TOKENS",    3000))  # Token per
 CHUNK_OVERLAP_TOKENS = int(os.getenv("CHUNK_OVERLAP_TOKENS", 200))   # Overlap tra chunk
 SUMMARY_TOKENS       = int(os.getenv("SUMMARY_TOKENS",       300))   # Lunghezza carry-over
 MIN_TOKENS           = int(os.getenv("MIN_TOKENS",           50))    # Soglia minima per processare
+
+# ── 2.1 Normalizer ────────────────────────────────────────────────────────────
+# (nessun parametro aggiuntivo: la normalizzazione è sempre attiva)
+
+# ── 2.2 Deduplicator ─────────────────────────────────────────────────────────
+DEDUP_EXACT_HASH        = os.getenv("DEDUP_EXACT_HASH", "true").lower() == "true"
+DEDUP_MINHASH_ENABLED   = os.getenv("DEDUP_MINHASH_ENABLED", "true").lower() == "true"
+DEDUP_MINHASH_THRESHOLD = float(os.getenv("DEDUP_MINHASH_THRESHOLD", "0.85"))
+DEDUP_MINHASH_NUM_PERM  = int(os.getenv("DEDUP_MINHASH_NUM_PERM", "128"))
+
+# ── 2.4 Language Filter ──────────────────────────────────────────────────────
+LANG_FILTER_ENABLED        = os.getenv("LANG_FILTER_ENABLED", "true").lower() == "true"
+LANG_FILTER_MIN_CONFIDENCE = float(os.getenv("LANG_FILTER_MIN_CONFIDENCE", "0.85"))
+LANG_FILTER_MAX_SECONDARY  = float(os.getenv("LANG_FILTER_MAX_SECONDARY", "0.15"))
+
+# ── 2.5 Semantic Chunker ─────────────────────────────────────────────────────
+CHUNKING_STRATEGY         = os.getenv("CHUNKING_STRATEGY", "semantic")  # "semantic" | "token"
+SEMANTIC_MIN_CHUNK_TOKENS = int(os.getenv("SEMANTIC_MIN_CHUNK_TOKENS", "100"))
+SEMANTIC_MAX_CHUNK_TOKENS = int(os.getenv("SEMANTIC_MAX_CHUNK_TOKENS", "1500"))
+
+# ── 2.6 Metadata Enricher ────────────────────────────────────────────────────
+METADATA_INJECT_IN_CHUNK = os.getenv("METADATA_INJECT_IN_CHUNK", "true").lower() == "true"
+MANIFEST_FILENAME        = os.getenv("MANIFEST_FILENAME", "manifest.json")

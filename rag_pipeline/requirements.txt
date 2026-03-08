@@ -1,9 +1,26 @@
-openai
+# Web crawling
 crawl4ai
+
+# LLM
+openai
 pydantic-ai
+
+# Data validation
 pydantic
+
+# HTTP
 requests
+aiohttp
+
+# Token counting
 tiktoken
+
+# Deduplication (MinHash/LSH)
+datasketch
+
+# Language detection
+langdetect
+
+# Utils
 fake-useragent
 python-dotenv
-aiohttp

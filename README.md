@@ -45,13 +45,19 @@ rag_pipeline/
     │   ├── storage.py             # Persistenza su disco e stato BFS
     │   ├── js_scripts.py          # Script JS iniettati nel browser
     │   └── utils.py               # Utility locali (URL canonicalization)
-    └── step2_extract/             # Step 2: pulizia e riscrittura LLM
-        ├── extractor.py           # Orchestratore principale
-        ├── chunker.py             # Suddivisione testo e costruzione prompt
-        ├── context_manager.py     # Cache e rolling summary tra chunk
-        ├── llm_client.py          # Agent LLM singleton + health check
-        ├── token_utils.py         # Conteggio e troncatura token
-        └── models.py              # Dataclass condivisi
+    └── step2_extract/             # Step 2: pulizia, dedup, chunking semantico
+        ├── extractor.py           # Orchestratore (coordina i 6 sub-step)
+        ├── normalizer.py          # 2.1 — Normalizzazione UTF-8/Unicode
+        ├── deduplicator.py        # 2.2 — Deduplicazione SHA-256 + MinHash/LSH
+        ├── llm_extractor.py       # 2.3 — Pulizia LLM + metadati deterministici
+        ├── language_filter.py     # 2.4 — Rilevazione e filtro lingua
+        ├── semantic_chunker.py    # 2.5 — Chunking semantico su heading/paragrafi
+        ├── metadata_enricher.py   # 2.6 — Iniezione metadati + manifest.json
+        ├── chunker.py             # Chunker token-based con overlap (usato come fallback)
+        ├── llm_client.py          # Agent LLM singleton (pydantic-ai) + health check
+        ├── token_utils.py         # Conteggio e troncatura token (tiktoken)
+        ├── context_manager.py     # Cache rolling summary tra chunk LLM
+        └── models.py              # Dataclass: ChunkResult, DocumentMetadata, SemanticChunk
 ```
 
 ---
@@ -125,27 +131,44 @@ Scaricare l'intero contenuto testuale di un sito web e salvarlo in formato Markd
 
 **Moduli:** `steps/step2_extract/`  
 **Input:** `data/raw/<nome_sito>/*.md`  
-**Output:** `data/processed/<nome_sito>/*_cleaned.md`
+**Output:** `data/processed/<nome_sito>/chunks/*.md` + `manifest.json`
 
 ### Obiettivo
 
-I file Markdown prodotti dallo step 1 contengono ancora rumore residuo: testo di navigazione non rimosso dal JS, link interni, riferimenti a immagini, contenuti ridondanti. Questo step usa un **LLM locale** (tramite LM Studio con interfaccia compatibile OpenAI) per riscrivere ogni file in un formato strutturato e pulito, pronto per la fase di embedding.
+I file Markdown prodotti dallo step 1 contengono rumore residuo (navigazione, footer, banner, link isolati) e non sono ancora nella forma ottimale per l'embedding. Questo step trasforma ogni file grezzo in una serie di chunk semanticamente autonomi, arricchiti di metadati, pronti per essere vettorializzati nel passo successivo. L'LLM locale viene usato **una sola volta per documento**, esclusivamente per la pulizia testuale; tutte le altre operazioni sono deterministiche.
 
 ### Flusso di esecuzione
 
-1. **Health check** (`llm_client.py`): prima di processare ogni file viene verificata la raggiungibilità di LM Studio e la presenza di un modello caricato. In caso di errore il file viene saltato e il sistema attende `RETRY_DELAY` secondi.
+I sei sub-step vengono eseguiti in sequenza per ogni file. Un documento che non supera un controllo viene scartato senza procedere ai passi successivi.
 
-2. **Conteggio token e routing** (`token_utils.py`): il contenuto del file viene tokenizzato con **tiktoken** (encoding `cl100k_base`). I file con meno di `MIN_TOKENS` token vengono scartati. In base alla lunghezza viene scelto uno dei due percorsi:
-   - **Single-shot**: file entro `CHUNK_SIZE_TOKENS` token — il contenuto viene inviato direttamente al modello in un'unica chiamata, eventualmente troncato a `MAX_INPUT_TOKENS`.
-   - **Chunked**: file più lunghi — il testo viene suddiviso in chunk sovrapposti.
+**2.1 — Normalizzazione** (`normalizer.py`)  
+Prima di qualsiasi elaborazione, il testo viene portato a uno stato canonico in modo puramente deterministico: normalizzazione Unicode NFC, conversione di virgolette tipografiche e trattini lunghi nei corrispondenti ASCII, rimozione di caratteri di controllo non stampabili, collasso di spazi multipli e righe vuote eccessive. L'header YAML inserito da step1 (che contiene l'URL sorgente) viene rimosso e il suo contenuto estratto per i metadati.
 
-3. **Chunking intelligente** (`chunker.py`): la classe `SmartChunker` divide il testo in segmenti di `CHUNK_SIZE_TOKENS` token con un overlap di `CHUNK_OVERLAP_TOKENS` token tra chunk consecutivi. Il punto di taglio viene cercato preferibilmente a un confine di paragrafo (`\n\n`) nella finestra successiva, per evitare di spezzare concetti a metà.
+**2.2 — Deduplicazione** (`deduplicator.py`)  
+Prima che il documento raggiunga l'LLM, viene verificato se il suo contenuto è già stato visto nel run corrente. Si usano due strategie complementari: un hash SHA-256 sul testo normalizzato per individuare duplicati esatti (es. la stessa pagina raggiungibile da più URL), e MinHash/LSH con similarità di Jaccard su shingle di 5 parole per individuare near-duplicates (es. la stessa notizia ripubblicata in categorie diverse con leggere variazioni). Lo stato è in-memory e dura per il singolo run, senza persistenza su disco.
 
-4. **Rolling summary e continuità del contesto** (`context_manager.py`, `chunker.py`): ogni prompt inviato al modello include, oltre al testo del chunk corrente, un riassunto carry-over del chunk precedente (`[SUMMARY_FOR_NEXT: ...]`). Questo meccanismo permette al modello di risolvere riferimenti anaphorici ("come descritto sopra") anche quando il testo sorgente è stato spezzato. Il riassunto viene estratto dal tag strutturato nell'output del modello e passato al chunk successivo.
+**2.3 — Pulizia LLM** (`llm_extractor.py`) ← *unico punto in cui viene usato l'LLM*  
+Il testo normalizzato viene inviato al modello locale (LM Studio, via interfaccia compatibile OpenAI) con un system prompt che istruisce a rimuovere il rumore residuo — menu, footer, cookie banner, link isolati, disclaimer ripetitivi — conservando intatto il contenuto informativo e ristrutturandolo con intestazioni Markdown. L'LLM **non viene usato per estrarre metadati**: quello è compito del passo successivo. Per documenti lunghi oltre la finestra di contesto, viene applicato un chunking temporaneo con rolling summary (tag `[SUMMARY_FOR_NEXT: ...]`) che garantisce coerenza tra segmenti, dopodiché i risultati vengono riassemblati in un unico testo. I metadati del documento (titolo, data, tipo) vengono invece estratti deterministicamente dal testo pulito tramite regex: il primo heading H1/H2 come titolo, pattern di date in formato ISO e italiano, e keyword matching per classificare il tipo (`article`, `faq`, `guide`, `reference`).
 
-5. **Agent LLM** (`llm_client.py`): il modello è invocato tramite **pydantic-ai** con un system prompt che istruisce l'LLM a estrarre solo le informazioni semanticamente rilevanti, formattarle con intestazioni `### [Titolo]` e keyword esplicite, ed eliminare tutto il rumore residuo. L'agente è istanziato come singleton a livello di modulo.
+**2.4 — Filtro lingua** (`language_filter.py`)  
+Viene rilevata la lingua dominante del documento tramite `langdetect`. La lingua attesa del sito può essere pre-impostata via `LANG_SITE_LANGUAGE` nel `.env` (es. `it`), oppure viene auto-rilevata osservando i primi cinque documenti. I documenti in una lingua del tutto inattesa vengono scartati. Le lingue secondarie esplicitamente accettate (configurabili via `LANG_ACCEPTED_SECONDARY`, default `en`) vengono invece sempre conservate sia a livello di documento sia a livello di singolo paragrafo: un sito italiano con documentazione tecnica in inglese non perde quel contenuto.
 
-6. **Assemblaggio e output** (`extractor.py`): i risultati dei chunk vengono ricombinati rimuovendo intestazioni duplicate nelle sovrapposizioni. Il file finale include un header YAML con metadati (modalità di processing, numero di chunk, mappa delle posizioni token) seguito dal testo pulito.
+**2.5 — Chunking semantico** (`semantic_chunker.py`)  
+Il testo pulito viene suddiviso in chunk rispettando la struttura logica del documento. La strategia primaria individua i confini di sezione Markdown (H1, H2, H3) e divide il corpo di ogni sezione per paragrafo se supera il limite massimo di token (`SEMANTIC_MAX_CHUNK_TOKENS`); i chunk troppo piccoli vengono fusi con il successivo. Se la struttura del documento non è sufficiente per produrre chunk validi (ad esempio un testo continuo privo di heading), si attiva automaticamente il fallback token-based con overlap, che garantisce sempre un risultato. Ogni chunk eredita il titolo della sezione di appartenenza.
+
+**2.6 — Arricchimento metadati e salvataggio** (`metadata_enricher.py`)  
+Ogni chunk riceve un prefisso strutturato con i metadati del documento padre (titolo, URL sorgente, lingua, tipo, topic, posizione nel documento). Questo testo arricchito (`enriched_text`) è quello che verrà passato all'embedder nel passo successivo, in modo che il vettore risultante catturi anche il contesto del documento e non solo il contenuto locale del chunk. Ogni chunk viene salvato come file `.md` individuale nella directory `chunks/` con un header YAML completo. Parallelamente viene aggiornato il file `manifest.json` del sito: un indice piatto di tutti i chunk con i loro metadati (lingua, tipo, data, topic, URL sorgente, posizione), pensato per supportare il retrieval con filtri negli step successivi senza dover aprire i singoli file.
+
+### Output per documento
+
+```
+data/processed/<sito>/
+  chunks/
+    pagina_xyz__chunk_0000.md   ← testo arricchito + YAML header
+    pagina_xyz__chunk_0001.md
+    ...
+  manifest.json                 ← indice filtrabile di tutti i chunk del sito
+```
 
 ---
 
@@ -157,6 +180,8 @@ I file Markdown prodotti dallo step 1 contengono ancora rumore residuo: testo di
 | `pydantic-ai` | Framework per agenti LLM strutturati |
 | `tiktoken` | Conteggio token compatibile con modelli OpenAI/LM Studio |
 | `aiohttp` | Download asincrono file allegati |
+| `datasketch` | MinHash e LSH per deduplicazione near-duplicate |
+| `langdetect` | Rilevazione automatica della lingua del testo |
 | `python-dotenv` | Caricamento configurazione da `.env` |
 | `requests` | Health check sincrono verso LM Studio |
 
