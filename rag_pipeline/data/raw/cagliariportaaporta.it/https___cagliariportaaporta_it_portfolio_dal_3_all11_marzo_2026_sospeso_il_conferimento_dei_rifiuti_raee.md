@@ -1,0 +1,16 @@
+---
+url: https://cagliariportaaporta.it/portfolio/dal-3-all11-marzo-2026-sospeso-il-conferimento-dei-rifiuti-raee
+hash: 447137e7cc440ce1b5129f80294aed4f
+---
+
+**L’indisponibilità da parte dell’impianto di smaltimento convenzionato ha portato alla temporanea limitazione.**
+A partire da oggi, **martedì 3 e fino a mercoledì 11 marzo 2026 (compreso)** , è sospeso il conferimento dei rifiuti RAEE a causa dell’indisponibilità allo smaltimento da parte dell’impianto convenzionato.
+La sospensione riguarda:
+• gli ecocentri in viale Sant’Elia e in via San Paolo;
+• le isole ecologiche mobili di via Pisano e piazza Puglia;
+• la raccolta a domicilio tramite il servizio di ritiro ingombranti.
+Nello specifico, fino all’11 marzo compreso non potranno essere conferiti:
+• televisori e monitor;
+• i cosiddetti grandi bianchi come frigoriferi, lavatrici, lavastoviglie, ecc.;
+• le pile e le batterie di qualsiasi tipologia e dimensione;
+• i piccoli elettrodomestici quali asciugacapelli, telefonici, personal computers, stampanti, frullatori, ecc.

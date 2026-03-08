@@ -1,0 +1,539 @@
+(.venv) follen@pop-os:~/Desktop/test-scraperv2/rag_pipeline$ python main.py cagliari-porta-a-porta --steps 2
+/home/follen/Desktop/test-scraperv2/rag_pipeline/.venv/lib/python3.10/site-packages/requests/__init__.py:113: RequestsDependencyWarning: urllib3 (2.6.3) or chardet (7.0.1)/charset_normalizer (3.4.5) doesn't match a supported version!
+  warnings.warn(
+Site       : https://cagliariportaaporta.it/wp-sitemap.xml
+Steps      : ['2']
+Downloads  : enabled
+Force      : False
+
+
+============================================================
+STEP 2: SMART CLEANING & REWRITING [cagliariportaaporta.it]
+============================================================
+Config: chunk_size=3000, overlap=200
+[INFO] Found 100 files to process
+
+
+Processing: https___cagliariportaaporta_it_.md
+  [INFO] Total tokens: 140
+  [SKIP] https___cagliariportaaporta_it_.md ignored (tokens < 200)
+
+Processing: https___cagliariportaaporta_it_aggiornamento_calendari.md
+  [INFO] Total tokens: 53
+  [SKIP] https___cagliariportaaporta_it_aggiornamento_calendari.md ignored (tokens < 200)
+
+Processing: https___cagliariportaaporta_it_area_movida.md
+  [INFO] Total tokens: 159
+  [SKIP] https___cagliariportaaporta_it_area_movida.md ignored (tokens < 200)
+
+Processing: https___cagliariportaaporta_it_area_rossa_san_benedetto.md
+  [INFO] Total tokens: 118
+  [SKIP] https___cagliariportaaporta_it_area_rossa_san_benedetto.md ignored (tokens < 200)
+
+Processing: https___cagliariportaaporta_it_area_videosorvegliata.md
+  [INFO] Total tokens: 338
+  [MODE] Single-shot processing
+2026-03-06 20:27:32 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_area_videosorvegliata_cleaned.md
+
+Processing: https___cagliariportaaporta_it_arera_2020.md
+  [INFO] Total tokens: 192
+  [SKIP] https___cagliariportaaporta_it_arera_2020.md ignored (tokens < 200)
+
+Processing: https___cagliariportaaporta_it_calendario_cittadini.md
+  [INFO] Total tokens: 1457
+  [MODE] Single-shot processing
+2026-03-06 20:27:39 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_calendario_cittadini_cleaned.md
+
+Processing: https___cagliariportaaporta_it_calendario_cittadini_app.md
+  [INFO] Total tokens: 52
+  [SKIP] https___cagliariportaaporta_it_calendario_cittadini_app.md ignored (tokens < 200)
+
+Processing: https___cagliariportaaporta_it_calendario_nd.md
+  [INFO] Total tokens: 18300
+  [MODE] Chunked processing (7 chunks)
+    -> Processing chunk 1/7...
+2026-03-06 20:27:44 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+    -> Processing chunk 2/7...
+2026-03-06 20:27:48 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+    -> Processing chunk 3/7...
+2026-03-06 20:27:51 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+    -> Processing chunk 4/7...
+2026-03-06 20:27:55 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+    -> Processing chunk 5/7...
+2026-03-06 20:27:59 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+    -> Processing chunk 6/7...
+2026-03-06 20:28:04 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+    -> Processing chunk 7/7...
+2026-03-06 20:28:12 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_calendario_nd_cleaned.md
+
+Processing: https___cagliariportaaporta_it_calendario_pulizia_strade_e_divieti.md
+  [INFO] Total tokens: 68
+  [SKIP] https___cagliariportaaporta_it_calendario_pulizia_strade_e_divieti.md ignored (tokens < 200)
+
+Processing: https___cagliariportaaporta_it_centro_del_riuso_2.md
+  [INFO] Total tokens: 535
+  [MODE] Single-shot processing
+2026-03-06 20:28:20 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_centro_del_riuso_2_cleaned.md
+
+Processing: https___cagliariportaaporta_it_centro_di_riuso.md
+  [INFO] Total tokens: 103
+  [SKIP] https___cagliariportaaporta_it_centro_di_riuso.md ignored (tokens < 200)
+
+Processing: https___cagliariportaaporta_it_cittadino.md
+  [INFO] Total tokens: 129
+  [SKIP] https___cagliariportaaporta_it_cittadino.md ignored (tokens < 200)
+
+Processing: https___cagliariportaaporta_it_come_ritirare_kit_ed_ecocard.md
+  [INFO] Total tokens: 342
+  [MODE] Single-shot processing
+2026-03-06 20:28:23 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_come_ritirare_kit_ed_ecocard_cleaned.md
+
+Processing: https___cagliariportaaporta_it_compostaggio_domestico.md
+  [INFO] Total tokens: 145
+  [SKIP] https___cagliariportaaporta_it_compostaggio_domestico.md ignored (tokens < 200)
+
+Processing: https___cagliariportaaporta_it_contatti.md
+  [INFO] Total tokens: 375
+  [MODE] Single-shot processing
+2026-03-06 20:28:28 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_contatti_cleaned.md
+
+Processing: https___cagliariportaaporta_it_contenitori_farmaci_scaduti.md
+  [INFO] Total tokens: 424
+  [MODE] Single-shot processing
+2026-03-06 20:28:32 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_contenitori_farmaci_scaduti_cleaned.md
+
+Processing: https___cagliariportaaporta_it_cookie_policy.md
+  [INFO] Total tokens: 1023
+  [MODE] Single-shot processing
+2026-03-06 20:28:35 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_cookie_policy_cleaned.md
+
+Processing: https___cagliariportaaporta_it_cosa_accade_oggi_2.md
+  [INFO] Total tokens: 63
+  [SKIP] https___cagliariportaaporta_it_cosa_accade_oggi_2.md ignored (tokens < 200)
+
+Processing: https___cagliariportaaporta_it_dove_si_butta.md
+  [INFO] Total tokens: 1461
+  [MODE] Single-shot processing
+2026-03-06 20:28:47 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_dove_si_butta_cleaned.md
+
+Processing: https___cagliariportaaporta_it_download.md
+  [INFO] Total tokens: 47
+  [SKIP] https___cagliariportaaporta_it_download.md ignored (tokens < 200)
+
+Processing: https___cagliariportaaporta_it_ecobolario.md
+  [INFO] Total tokens: 842
+  [MODE] Single-shot processing
+2026-03-06 20:28:57 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_ecobolario_cleaned.md
+
+Processing: https___cagliariportaaporta_it_ecobox.md
+  [INFO] Total tokens: 49
+  [SKIP] https___cagliariportaaporta_it_ecobox.md ignored (tokens < 200)
+
+Processing: https___cagliariportaaporta_it_ecocentri_e_isole_ecologiche.md
+  [INFO] Total tokens: 1971
+  [MODE] Single-shot processing
+2026-03-06 20:29:07 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_ecocentri_e_isole_ecologiche_cleaned.md
+
+Processing: https___cagliariportaaporta_it_ecocentri_isole_e_contenitori.md
+  [INFO] Total tokens: 105
+  [SKIP] https___cagliariportaaporta_it_ecocentri_isole_e_contenitori.md ignored (tokens < 200)
+
+Processing: https___cagliariportaaporta_it_ecocentri_isole_e_contenitori_2.md
+  [INFO] Total tokens: 125
+  [SKIP] https___cagliariportaaporta_it_ecocentri_isole_e_contenitori_2.md ignored (tokens < 200)
+
+Processing: https___cagliariportaaporta_it_ecocentro_e_isola_ecologica_mobile.md
+  [INFO] Total tokens: 948
+  [MODE] Single-shot processing
+2026-03-06 20:29:15 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_ecocentro_e_isola_ecologica_mobile_cleaned.md
+
+Processing: https___cagliariportaaporta_it_ecoisole_automatiche.md
+  [INFO] Total tokens: 508
+  [MODE] Single-shot processing
+2026-03-06 20:29:21 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_ecoisole_automatiche_cleaned.md
+
+Processing: https___cagliariportaaporta_it_faq.md
+  [INFO] Total tokens: 5527
+  [MODE] Chunked processing (2 chunks)
+    -> Processing chunk 1/2...
+2026-03-06 20:29:36 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+    -> Processing chunk 2/2...
+2026-03-06 20:30:04 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_faq_cleaned.md
+
+Processing: https___cagliariportaaporta_it_giocattoli.md
+  [INFO] Total tokens: 51
+  [SKIP] https___cagliariportaaporta_it_giocattoli.md ignored (tokens < 200)
+
+Processing: https___cagliariportaaporta_it_impresa.md
+  [INFO] Total tokens: 114
+  [SKIP] https___cagliariportaaporta_it_impresa.md ignored (tokens < 200)
+
+Processing: https___cagliariportaaporta_it_info_censimento_utenze_2020_2021.md
+  [INFO] Total tokens: 220
+  [MODE] Single-shot processing
+2026-03-06 20:30:08 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_info_censimento_utenze_2020_2021_cleaned.md
+
+Processing: https___cagliariportaaporta_it_info_censimento_utenze_2020_2021_2.md
+  [INFO] Total tokens: 216
+  [MODE] Single-shot processing
+2026-03-06 20:30:10 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_info_censimento_utenze_2020_2021_2_cleaned.md
+
+Processing: https___cagliariportaaporta_it_informativa_destinatari_servizio_raccolta_rifiuti_della_citta_di_cagliari.md
+  [INFO] Total tokens: 92
+  [SKIP] https___cagliariportaaporta_it_informativa_destinatari_servizio_raccolta_rifiuti_della_citta_di_cagliari.md ignored (tokens < 200)
+
+Processing: https___cagliariportaaporta_it_informativa_sulla_privacy.md
+  [INFO] Total tokens: 53
+  [SKIP] https___cagliariportaaporta_it_informativa_sulla_privacy.md ignored (tokens < 200)
+
+Processing: https___cagliariportaaporta_it_ingombranti_e_beni_durevoli.md
+  [INFO] Total tokens: 291
+  [MODE] Single-shot processing
+2026-03-06 20:30:14 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_ingombranti_e_beni_durevoli_cleaned.md
+
+Processing: https___cagliariportaaporta_it_ingombranti_e_beni_durevoli_imprese.md
+  [INFO] Total tokens: 294
+  [MODE] Single-shot processing
+2026-03-06 20:30:17 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_ingombranti_e_beni_durevoli_imprese_cleaned.md
+
+Processing: https___cagliariportaaporta_it_kit_raccolta.md
+  [INFO] Total tokens: 120
+  [SKIP] https___cagliariportaaporta_it_kit_raccolta.md ignored (tokens < 200)
+
+Processing: https___cagliariportaaporta_it_mancato_ritiro.md
+  [INFO] Total tokens: 83
+  [SKIP] https___cagliariportaaporta_it_mancato_ritiro.md ignored (tokens < 200)
+
+Processing: https___cagliariportaaporta_it_modulistica.md
+  [INFO] Total tokens: 906
+  [MODE] Single-shot processing
+2026-03-06 20:30:28 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_modulistica_cleaned.md
+
+Processing: https___cagliariportaaporta_it_modulo_segnalazione.md
+  [INFO] Total tokens: 106
+  [SKIP] https___cagliariportaaporta_it_modulo_segnalazione.md ignored (tokens < 200)
+
+Processing: https___cagliariportaaporta_it_news_e_comunicazioni.md
+  [INFO] Total tokens: 169
+  [SKIP] https___cagliariportaaporta_it_news_e_comunicazioni.md ignored (tokens < 200)
+
+Processing: https___cagliariportaaporta_it_pile_esauste.md
+  [INFO] Total tokens: 490
+  [MODE] Single-shot processing
+2026-03-06 20:30:34 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_pile_esauste_cleaned.md
+
+Processing: https___cagliariportaaporta_it_portfolio_1704.md
+  [INFO] Total tokens: 713
+  [MODE] Single-shot processing
+2026-03-06 20:30:39 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_portfolio_1704_cleaned.md
+
+Processing: https___cagliariportaaporta_it_portfolio_area_pedonale_corso_vittorio_emanuele_ii_dal_25_novembre_2024_al_7_gennaio_2025_variazione_dei_servizi_di_rac.md
+  [INFO] Total tokens: 602
+  [MODE] Single-shot processing
+2026-03-06 20:30:48 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_portfolio_area_pedonale_corso_vittorio_emanuele_ii_dal_25_novembre_2024_al_7_gennaio_2025_variazione_dei_servizi_di_rac_cleaned.md
+
+Processing: https___cagliariportaaporta_it_portfolio_area_pedonale_corso_vittorio_emanuele_ii_e_piazza_yenne_dal_25_novembre_2024_al_7_gennaio_2025_servizi_di_rac.md
+  [INFO] Total tokens: 492
+  [MODE] Single-shot processing
+2026-03-06 20:30:54 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_portfolio_area_pedonale_corso_vittorio_emanuele_ii_e_piazza_yenne_dal_25_novembre_2024_al_7_gennaio_2025_servizi_di_rac_cleaned.md
+
+Processing: https___cagliariportaaporta_it_portfolio_avviata_la_distribuzione_del_nuovo_ecobolario.md
+  [INFO] Total tokens: 246
+  [MODE] Single-shot processing
+2026-03-06 20:30:57 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_portfolio_avviata_la_distribuzione_del_nuovo_ecobolario_cleaned.md
+
+Processing: https___cagliariportaaporta_it_portfolio_cagliari_lancia_il_nuovo_ecobolario_per_una_raccolta_differenziata_piu_semplice_e_corretta.md
+  [INFO] Total tokens: 401
+  [MODE] Single-shot processing
+2026-03-06 20:31:01 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_portfolio_cagliari_lancia_il_nuovo_ecobolario_per_una_raccolta_differenziata_piu_semplice_e_corretta_cleaned.md
+
+Processing: https___cagliariportaaporta_it_portfolio_category_centro_del_riuso.md
+  [INFO] Total tokens: 155
+  [SKIP] https___cagliariportaaporta_it_portfolio_category_centro_del_riuso.md ignored (tokens < 200)
+
+Processing: https___cagliariportaaporta_it_portfolio_category_news.md
+  [INFO] Total tokens: 311
+  [MODE] Single-shot processing
+2026-03-06 20:31:05 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_portfolio_category_news_cleaned.md
+
+Processing: https___cagliariportaaporta_it_portfolio_centro_del_riuso_modifiche_allorario_di_apertura.md
+  [INFO] Total tokens: 163
+  [SKIP] https___cagliariportaaporta_it_portfolio_centro_del_riuso_modifiche_allorario_di_apertura.md ignored (tokens < 200)
+
+Processing: https___cagliariportaaporta_it_portfolio_centro_informazioni_centro_del_riuso_ecocentri_variazione_orario_per_festivita_natalizie.md
+  [INFO] Total tokens: 390
+  [MODE] Single-shot processing
+2026-03-06 20:31:11 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_portfolio_centro_informazioni_centro_del_riuso_ecocentri_variazione_orario_per_festivita_natalizie_cleaned.md
+
+Processing: https___cagliariportaaporta_it_portfolio_chiusura_ecocentro_san_paolo_sabato_22_e_domenica_23_giugno_2024_modifica_delle_modalita_di_conferimento_dei_.md
+  [INFO] Total tokens: 380
+  [MODE] Single-shot processing
+2026-03-06 20:31:17 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_portfolio_chiusura_ecocentro_san_paolo_sabato_22_e_domenica_23_giugno_2024_modifica_delle_modalita_di_conferimento_dei__cleaned.md
+
+Processing: https___cagliariportaaporta_it_portfolio_chiusura_temporanea_centro_del_riuso.md
+  [INFO] Total tokens: 187
+  [SKIP] https___cagliariportaaporta_it_portfolio_chiusura_temporanea_centro_del_riuso.md ignored (tokens < 200)
+
+Processing: https___cagliariportaaporta_it_portfolio_chiusura_temporanea_ecocentro_santelia.md
+  [INFO] Total tokens: 242
+  [MODE] Single-shot processing
+2026-03-06 20:31:20 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_portfolio_chiusura_temporanea_ecocentro_santelia_cleaned.md
+
+Processing: https___cagliariportaaporta_it_portfolio_chiusura_temporanea_ecocentro_santelia_2.md
+  [INFO] Total tokens: 236
+  [MODE] Single-shot processing
+2026-03-06 20:31:24 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_portfolio_chiusura_temporanea_ecocentro_santelia_2_cleaned.md
+
+Processing: https___cagliariportaaporta_it_portfolio_chiusura_temporanea_ecocentro_via_san_paolo.md
+  [INFO] Total tokens: 245
+  [MODE] Single-shot processing
+2026-03-06 20:31:28 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_portfolio_chiusura_temporanea_ecocentro_via_san_paolo_cleaned.md
+
+Processing: https___cagliariportaaporta_it_portfolio_chiusura_temporanea_isola_ecologica_mobile_via_pisano.md
+  [INFO] Total tokens: 213
+  [MODE] Single-shot processing
+2026-03-06 20:31:32 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_portfolio_chiusura_temporanea_isola_ecologica_mobile_via_pisano_cleaned.md
+
+Processing: https___cagliariportaaporta_it_portfolio_comunicazioni_sui_servizi_di_raccolta_e_conferimento_per_la_giornata_di_ferragosto_2023.md
+  [INFO] Total tokens: 260
+  [MODE] Single-shot processing
+2026-03-06 20:31:36 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_portfolio_comunicazioni_sui_servizi_di_raccolta_e_conferimento_per_la_giornata_di_ferragosto_2023_cleaned.md
+
+Processing: https___cagliariportaaporta_it_portfolio_corriera_ecologica.md
+  [INFO] Total tokens: 334
+  [MODE] Single-shot processing
+2026-03-06 20:31:41 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_portfolio_corriera_ecologica_cleaned.md
+
+Processing: https___cagliariportaaporta_it_portfolio_corrieraecologica.md
+  [INFO] Total tokens: 490
+  [MODE] Single-shot processing
+2026-03-06 20:31:48 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_portfolio_corrieraecologica_cleaned.md
+
+Processing: https___cagliariportaaporta_it_portfolio_dal_3_all11_marzo_2026_sospeso_il_conferimento_dei_rifiuti_raee.md
+  [INFO] Total tokens: 334
+  [MODE] Single-shot processing
+2026-03-06 20:31:53 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_portfolio_dal_3_all11_marzo_2026_sospeso_il_conferimento_dei_rifiuti_raee_cleaned.md
+
+Processing: https___cagliariportaaporta_it_portfolio_emergenza_rientrata_ma_il_riciclo_della_plastica_resta_sotto_pressione.md
+  [INFO] Total tokens: 99
+  [SKIP] https___cagliariportaaporta_it_portfolio_emergenza_rientrata_ma_il_riciclo_della_plastica_resta_sotto_pressione.md ignored (tokens < 200)
+
+Processing: https___cagliariportaaporta_it_portfolio_erogazione_dei_servizi_di_igiene_urbana_a_ferragosto.md
+  [INFO] Total tokens: 370
+  [MODE] Single-shot processing
+2026-03-06 20:31:59 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_portfolio_erogazione_dei_servizi_di_igiene_urbana_a_ferragosto_cleaned.md
+
+Processing: https___cagliariportaaporta_it_portfolio_interruzione_raccolta_1_maggio_2023.md
+  [INFO] Total tokens: 550
+  [MODE] Single-shot processing
+2026-03-06 20:32:07 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_portfolio_interruzione_raccolta_1_maggio_2023_cleaned.md
+
+Processing: https___cagliariportaaporta_it_portfolio_lettera_utenti_via_dante.md
+  [INFO] Total tokens: 179
+  [SKIP] https___cagliariportaaporta_it_portfolio_lettera_utenti_via_dante.md ignored (tokens < 200)
+
+Processing: https___cagliariportaaporta_it_portfolio_modalita_di_conferimento_al_servizo_di_raccolta_dei_rifiuti_urbani_a_seguito_della_modifica_della_chiusura_de.md
+  [INFO] Total tokens: 2890
+  [MODE] Single-shot processing
+2026-03-06 20:32:17 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_portfolio_modalita_di_conferimento_al_servizo_di_raccolta_dei_rifiuti_urbani_a_seguito_della_modifica_della_chiusura_de_cleaned.md
+
+Processing: https___cagliariportaaporta_it_portfolio_modifica_raccolta_quartiere_marina_e_spostamento_bunder_per_lavori_sulla_via_roma.md
+  [INFO] Total tokens: 1176
+  [MODE] Single-shot processing
+2026-03-06 20:32:33 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_portfolio_modifica_raccolta_quartiere_marina_e_spostamento_bunder_per_lavori_sulla_via_roma_cleaned.md
+
+Processing: https___cagliariportaaporta_it_portfolio_modifiche_ai_servizi_di_igiene_urbana_nella_settimana_di_san_saturnino_e_ognissanti.md
+  [INFO] Total tokens: 412
+  [MODE] Single-shot processing
+2026-03-06 20:32:40 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_portfolio_modifiche_ai_servizi_di_igiene_urbana_nella_settimana_di_san_saturnino_e_ognissanti_cleaned.md
+
+Processing: https___cagliariportaaporta_it_portfolio_servizi_di_igiene_urbana_nella_giornata_del_1_maggio_2025.md
+  [INFO] Total tokens: 722
+  [MODE] Single-shot processing
+2026-03-06 20:32:48 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_portfolio_servizi_di_igiene_urbana_nella_giornata_del_1_maggio_2025_cleaned.md
+
+Processing: https___cagliariportaaporta_it_portfolio_un_nuovo_servizio_dedicato_al_mondo_extralberghiero.md
+  [INFO] Total tokens: 865
+  [MODE] Single-shot processing
+2026-03-06 20:32:54 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_portfolio_un_nuovo_servizio_dedicato_al_mondo_extralberghiero_cleaned.md
+
+Processing: https___cagliariportaaporta_it_portfolio_variazione_orari_festivita_natalizie.md
+  [INFO] Total tokens: 303
+  [MODE] Single-shot processing
+2026-03-06 20:32:59 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_portfolio_variazione_orari_festivita_natalizie_cleaned.md
+
+Processing: https___cagliariportaaporta_it_pulizia_stradale.md
+  [INFO] Total tokens: 92
+  [SKIP] https___cagliariportaaporta_it_pulizia_stradale.md ignored (tokens < 200)
+
+Processing: https___cagliariportaaporta_it_raccolta_giocattoli.md
+  [INFO] Total tokens: 80
+  [SKIP] https___cagliariportaaporta_it_raccolta_giocattoli.md ignored (tokens < 200)
+
+Processing: https___cagliariportaaporta_it_raccolta_giocattoli_imprese.md
+  [INFO] Total tokens: 83
+  [SKIP] https___cagliariportaaporta_it_raccolta_giocattoli_imprese.md ignored (tokens < 200)
+
+Processing: https___cagliariportaaporta_it_raccolta_indumenti_usati.md
+  [INFO] Total tokens: 338
+  [MODE] Single-shot processing
+2026-03-06 20:33:03 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_raccolta_indumenti_usati_cleaned.md
+
+Processing: https___cagliariportaaporta_it_raccolta_indumenti_usati_2.md
+  [INFO] Total tokens: 105
+  [SKIP] https___cagliariportaaporta_it_raccolta_indumenti_usati_2.md ignored (tokens < 200)
+
+Processing: https___cagliariportaaporta_it_ragione_sociale.md
+  [INFO] Total tokens: 119
+  [SKIP] https___cagliariportaaporta_it_ragione_sociale.md ignored (tokens < 200)
+
+Processing: https___cagliariportaaporta_it_reclami.md
+  [INFO] Total tokens: 80
+  [SKIP] https___cagliariportaaporta_it_reclami.md ignored (tokens < 200)
+
+Processing: https___cagliariportaaporta_it_richiesta_informazioni.md
+  [INFO] Total tokens: 52
+  [SKIP] https___cagliariportaaporta_it_richiesta_informazioni.md ignored (tokens < 200)
+
+Processing: https___cagliariportaaporta_it_rifiuti_abbandonati_2.md
+  [INFO] Total tokens: 97
+  [SKIP] https___cagliariportaaporta_it_rifiuti_abbandonati_2.md ignored (tokens < 200)
+
+Processing: https___cagliariportaaporta_it_segnalazione.md
+  [INFO] Total tokens: 157
+  [SKIP] https___cagliariportaaporta_it_segnalazione.md ignored (tokens < 200)
+
+Processing: https___cagliariportaaporta_it_servizi.md
+  [INFO] Total tokens: 159
+  [SKIP] https___cagliariportaaporta_it_servizi.md ignored (tokens < 200)
+
+Processing: https___cagliariportaaporta_it_servizi_per_le_imprese.md
+  [INFO] Total tokens: 653
+  [MODE] Single-shot processing
+2026-03-06 20:33:10 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_servizi_per_le_imprese_cleaned.md
+
+Processing: https___cagliariportaaporta_it_servizi_per_le_imprese_nd.md
+  [INFO] Total tokens: 192
+  [SKIP] https___cagliariportaaporta_it_servizi_per_le_imprese_nd.md ignored (tokens < 200)
+
+Processing: https___cagliariportaaporta_it_servizio_corriera_ecologica.md
+  [INFO] Total tokens: 593
+  [MODE] Single-shot processing
+2026-03-06 20:33:17 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_servizio_corriera_ecologica_cleaned.md
+
+Processing: https___cagliariportaaporta_it_servizio_corriera_ecologica_impresa.md
+  [INFO] Total tokens: 565
+  [MODE] Single-shot processing
+2026-03-06 20:33:21 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_servizio_corriera_ecologica_impresa_cleaned.md
+
+Processing: https___cagliariportaaporta_it_servizio_dedicato_al_settore_extralberghiero.md
+  [INFO] Total tokens: 839
+  [MODE] Single-shot processing
+2026-03-06 20:33:28 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_servizio_dedicato_al_settore_extralberghiero_cleaned.md
+
+Processing: https___cagliariportaaporta_it_servizio_ecoisole_fisse.md
+  [INFO] Total tokens: 165
+  [SKIP] https___cagliariportaaporta_it_servizio_ecoisole_fisse.md ignored (tokens < 200)
+
+Processing: https___cagliariportaaporta_it_servizio_ecoisole_imprese.md
+  [INFO] Total tokens: 169
+  [SKIP] https___cagliariportaaporta_it_servizio_ecoisole_imprese.md ignored (tokens < 200)
+
+Processing: https___cagliariportaaporta_it_servizio_econavetta.md
+  [INFO] Total tokens: 67
+  [SKIP] https___cagliariportaaporta_it_servizio_econavetta.md ignored (tokens < 200)
+
+Processing: https___cagliariportaaporta_it_servizio_econavette_imprese.md
+  [INFO] Total tokens: 154
+  [SKIP] https___cagliariportaaporta_it_servizio_econavette_imprese.md ignored (tokens < 200)
+
+Processing: https___cagliariportaaporta_it_servizio_non_attivo.md
+  [INFO] Total tokens: 50
+  [SKIP] https___cagliariportaaporta_it_servizio_non_attivo.md ignored (tokens < 200)
+
+Processing: https___cagliariportaaporta_it_servizio_raccolta_olio_vegetale.md
+  [INFO] Total tokens: 348
+  [MODE] Single-shot processing
+2026-03-06 20:33:32 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_servizio_raccolta_olio_vegetale_cleaned.md
+
+Processing: https___cagliariportaaporta_it_tarip.md
+  [INFO] Total tokens: 140
+  [SKIP] https___cagliariportaaporta_it_tarip.md ignored (tokens < 200)
+
+Processing: https___cagliariportaaporta_it_tipologia_e_limiti_quantitativi_rifiuti_ud.md
+  [INFO] Total tokens: 996
+  [MODE] Single-shot processing
+2026-03-06 20:33:43 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_tipologia_e_limiti_quantitativi_rifiuti_ud_cleaned.md
+
+Processing: https___cagliariportaaporta_it_tipologia_e_limiti_quantitativi_rifiuti_und.md
+  [INFO] Total tokens: 752
+  [MODE] Single-shot processing
+2026-03-06 20:33:50 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_tipologia_e_limiti_quantitativi_rifiuti_und_cleaned.md
+
+Processing: https___cagliariportaaporta_it_tributo_puntuale.md
+  [INFO] Total tokens: 305
+  [MODE] Single-shot processing
+2026-03-06 20:33:56 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_tributo_puntuale_cleaned.md
+
+Processing: https___cagliariportaaporta_it_verde_e_ramaglie.md
+  [INFO] Total tokens: 280
+  [MODE] Single-shot processing
+2026-03-06 20:34:00 [INFO] httpx: HTTP Request: POST http://127.0.0.1:1234/v1/chat/completions "HTTP/1.1 200 OK"
+  [DONE] Saved to https___cagliariportaaporta_it_verde_e_ramaglie_cleaned.md
+
+Processing: https___cagliariportaaporta_it_web_tv.md
+  [INFO] Total tokens: 79
+  [SKIP] https___cagliariportaaporta_it_web_tv.md ignored (tokens < 200)
