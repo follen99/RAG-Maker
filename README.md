@@ -218,3 +218,37 @@ pip install -r requirements.txt
 ```
 
 Il sistema richiede un'istanza di **LM Studio** in esecuzione localmente con un modello caricato, raggiungibile all'URL configurato in `LM_STUDIO_URL`.
+
+
+Ecco il riepilogo dello Step 4 basato sul codice che mi hai condiviso.
+
+---
+
+## Step 4 — Retrieval & Chatbot RAG
+
+**Moduli:** `steps/step4_retrieve/`
+**Input:** ChromaDB (vector store popolato dallo step 3)
+**Output:** risposte in linguaggio naturale, con sorgenti citate
+
+### Architettura
+
+Lo step è composto da due classi principali con responsabilità separate:
+
+**`Retriever`** (`retriever.py`) gestisce esclusivamente l'interazione con il database vettoriale. Per ogni domanda dell'utente genera l'embedding della query tramite **Qwen3-Embedding-0.6B** (via LM Studio), poi interroga **ChromaDB** recuperando i chunk più rilevanti per similarità coseno. Il metodo `retrieve()` supporta anche filtri opzionali sul campo `where` — lingua, tipo documento, data — che sfruttano il `manifest.json` costruito nello step 2. Ogni risultato è incapsulato in un `RetrievedChunk` che espone titolo, URL sorgente, tipo e lingua come proprietà.
+
+**`RAGChatbot`** (`chatbot.py`) orchestra il ciclo conversazionale. Per ogni turno: recupera i chunk via `Retriever`, assembla il blocco di contesto (`_build_context`), costruisce la lista di messaggi con system prompt + history + contesto + domanda corrente (`_build_messages`), chiama **Qwen3.5-0.8B** su LM Studio per la generazione, e stampa le sorgenti usate. Mantiene la cronologia della sessione e la espone anche in formato `answer_for_ui()` per un eventuale frontend web.
+
+### Parametri in uso
+
+Questi i valori ottimizzati sulla base dei vincoli reali dei due modelli:
+
+| Parametro | Valore | Ragionamento |
+|---|---|---|
+| `RAG_TOP_K` | **8** | Più candidati recuperati; l'embedder è preciso, i falsi positivi vengono tagliati dalla soglia |
+| `RAG_SCORE_THRESHOLD` | **0.25** | Range utile di Qwen3-Embedding è ~0.2–0.9; elimina chunk irrilevanti prima che raggiungano l'LLM |
+| `RAG_MAX_CTX_CHUNKS` | **4** | Budget token: 4 chunk × ~400 token medi + system prompt + history + risposta stano comodamente in ~8K |
+| `RAG_TEMPERATURE` | **0.6** | Valore raccomandato da Qwen per la modalità non-thinking; 0.3 produceva risposte troppo "copy-paste" dal contesto |
+| `RAG_MAX_TOKENS` | **512** | Il modello da 0.8B degrada oltre ~600 token di output; risposte concise e corrette sono preferibili |
+| `RAG_MAX_HISTORY_TURNS` | **3** | 6 turni occupavano ~2100 token di history, troppi per la finestra pratica; 3 turni bilanciano coerenza e budget |
+
+Il flusso per ogni domanda è quindi: query → embedding (0.6B) → ChromaDB top-8 → filtro soglia 0.25 → top-4 chunk al contesto → LLM 0.8B con history 3 turni → risposta + sorgenti.
