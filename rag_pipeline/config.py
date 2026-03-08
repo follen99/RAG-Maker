@@ -112,3 +112,30 @@ MANIFEST_FILENAME        = os.getenv("MANIFEST_FILENAME", "manifest.json")
 EMBEDDING_MODEL      = os.getenv("EMBEDDING_MODEL", "Qwen/Qwen3-Embedding-0.6B")
 EMBEDDING_DIM        = int(os.getenv("EMBEDDING_DIM", 1024))
 EMBEDDING_BATCH_SIZE = int(os.getenv("EMBEDDING_BATCH_SIZE", 32))
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# STEP 4 — Retrieval & Chatbot RAG
+# ══════════════════════════════════════════════════════════════════════════════
+
+# Retrieval
+RAG_TOP_K           = int(os.getenv("RAG_TOP_K",           5))     # Chunk recuperati per query
+RAG_SCORE_THRESHOLD = float(os.getenv("RAG_SCORE_THRESHOLD", 0.0)) # Soglia minima di similarità [0,1]
+RAG_MAX_CTX_CHUNKS  = int(os.getenv("RAG_MAX_CTX_CHUNKS",   5))    # Chunk max passati all'LLM
+
+# Generazione
+RAG_TEMPERATURE     = float(os.getenv("RAG_TEMPERATURE",    0.3))  # Creatività LLM (0 = deterministico)
+RAG_MAX_TOKENS      = int(os.getenv("RAG_MAX_TOKENS",       1024)) # Token massimi nella risposta
+
+# Memoria conversazionale
+RAG_MAX_HISTORY_TURNS = int(os.getenv("RAG_MAX_HISTORY_TURNS", 6)) # Turni di history da conservare
+
+# System prompt predefinito (override via RAG_SYSTEM_PROMPT nel .env)
+_DEFAULT_SYSTEM_PROMPT = (
+    "Sei un assistente virtuale esperto e preciso. "
+    "Rispondi sempre in modo chiaro, completo e in italiano, a meno che l'utente non scriva in un'altra lingua. "
+    "Usa ESCLUSIVAMENTE le informazioni presenti nel contesto fornito per rispondere. "
+    "Se la risposta non è ricavabile dal contesto, dillo esplicitamente senza inventare. "
+    "Cita le fonti quando è utile (titolo o URL del documento)."
+)
+RAG_SYSTEM_PROMPT = os.getenv("RAG_SYSTEM_PROMPT", _DEFAULT_SYSTEM_PROMPT)

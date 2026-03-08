@@ -13,6 +13,7 @@ import sys
 from steps.step1_crawl import CrawlerStep
 from steps.step2_extract import ExtractionStep
 from steps.step3_embed.embedder import EmbeddingStep
+from steps.step4_retrieve import RetrievalStep
 
 # Mappa dei siti conosciuti (nome breve → URL sitemap)
 KNOWN_SITES: dict[str, str] = {
@@ -38,7 +39,8 @@ async def main() -> None:
             "Step da eseguire, separati da virgola (default: '1,2,3')\n"
             "  1 = crawl\n"
             "  2 = extraction\n"
-            "  3 = embedding"
+            "  3 = embedding\n"
+            "  4 = chatbot RAG interattivo"
         ),
     )
     parser.add_argument(
@@ -103,6 +105,11 @@ async def main() -> None:
     if "3" in steps_to_run:
         embedder = EmbeddingStep(sitemap_url)
         await embedder.run()
+
+    # ── Step 4: Chatbot RAG ───────────────────────────────────────────────────
+    if "4" in steps_to_run:
+        chatbot = RetrievalStep(sitemap_url)
+        await chatbot.run()
 
 
 if __name__ == "__main__":

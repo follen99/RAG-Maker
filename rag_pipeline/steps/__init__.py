@@ -1,10 +1,8 @@
 """
-steps/step2_extract — Step di pulizia e riscrittura del testo grezzo.
-
-Esporta ExtractionStep come unico punto d'ingresso pubblico,
-coerentemente con l'interfaccia di step1_crawl.
+steps — Esporta tutti gli step pubblici della pipeline RAG.
 """
 
 from .step2_extract.extractor import ExtractionStep
+from .step4_retrieve import RetrievalStep
 
-__all__ = ["ExtractionStep"]
+__all__ = ["ExtractionStep", "RetrievalStep"]

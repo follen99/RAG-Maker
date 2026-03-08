@@ -4,24 +4,20 @@
 ### PROJECT STRUCTURE ###
 ================================================================================
 
-> Total Size: 43.20 KB | Est. Tokens: ~11,060
+> Total Size: 51.48 KB | Est. Tokens: ~13,180
 📁 rag_pipeline/
-├── 📄 config.py (1.5% | ~167t)
-├── 📄 main.py (6.7% | ~743t)
-├── 📄 requirements.txt (0.2% | ~25t)
-├── 📁 steps/ (89.5% | ~9.9k t)
-│   ├── 📄 __init__.py
-│   ├── 📁 step1_crawl/ (49.0% | ~5.4k t)
-│   │   ├── 📄 __init__.py (0.1% | ~15t)
-│   │   ├── 📄 config.py (1.7% | ~185t)
-│   │   ├── 📄 crawler.py (12.6% | ~1.4k t)
-│   │   ├── 📄 discovery.py (15.8% | ~1.7k t)
-│   │   ├── 📄 downloader.py (5.2% | ~572t)
-│   │   ├── 📄 js_scripts.py (6.9% | ~768t)
-│   │   ├── 📄 storage.py (4.0% | ~445t)
-│   │   └── 📄 utils.py (2.7% | ~300t)
-│   └── 📄 step2_extract.py (40.6% | ~4.5k t)
-└── 📄 utils.py (2.0% | ~224t)
+├── 📄 config.py (18.1% | ~2.4k t)
+├── 📄 main.py (7.6% | ~1.0k t)
+├── 📄 requirements.txt (0.5% | ~70t)
+├── 📁 steps/ (72.1% | ~9.5k t)
+│   ├── 📄 __init__.py (0.4% | ~53t)
+│   ├── 📄 step2_extract.py (34.0% | ~4.5k t)
+│   └── 📁 step4_retrieve/ (37.6% | ~5.0k t)
+│       ├── 📄 __init__.py (1.3% | ~172t)
+│       ├── 📄 chatbot.py (17.0% | ~2.2k t)
+│       ├── 📄 retriever.py (14.4% | ~1.9k t)
+│       └── 📄 test_retrieve.py (5.0% | ~654t)
+└── 📄 utils.py (1.7% | ~224t)
 
 
 ================================================================================
@@ -30,45 +26,179 @@
 
 --- START OF FILE: config.py ---
 
+"""
+config.py — Configurazione globale della pipeline RAG.
+
+Le costanti qui definite possono essere sovrascritte tramite variabili
+d'ambiente o un file .env nella root del progetto.
+Installa python-dotenv per abilitare il supporto .env:
+    pip install python-dotenv
+"""
+
 import os
+import logging
 
-# Base directory per i dati
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DATA_DIR = os.path.join(BASE_DIR, "data")
+# ── Carica .env se disponibile ─────────────────────────────────────────────
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    pass  # python-dotenv non installato: si usano le costanti di default
 
-# Struttura cartelle pipeline
-RAW_DIR = os.path.join(DATA_DIR, "raw")
-PROCESSED_DIR = os.path.join(DATA_DIR, "processed")
 
-# Configurazione LM Studio (Locale)
-LM_STUDIO_URL = "http://127.0.0.1:1234/v1"
-LM_STUDIO_API_KEY = "lm-studio"
-MODEL_NAME = "Qwn/qwen_qwen3.5-0.8b" 
+# ══════════════════════════════════════════════════════════════════════════════
+# PATHS
+# ══════════════════════════════════════════════════════════════════════════════
 
-# Configurazione Limiti LLM
-CTX_WINDOW = 15000          # Limite fisico del modello caricato
-MAX_INPUT_TOKENS = 9000    # Circa la meta' del contesto per lasciare spazio a output e carry-over
-RETRY_DELAY = 5            # Secondi di attesa se il server crasha
+BASE_DIR       = os.path.dirname(os.path.abspath(__file__))
+DATA_DIR       = os.getenv("DATA_DIR",       os.path.join(BASE_DIR, "data"))
+RAW_DIR        = os.getenv("RAW_DIR",        os.path.join(DATA_DIR, "raw"))
+PROCESSED_DIR  = os.getenv("PROCESSED_DIR",  os.path.join(DATA_DIR, "processed"))
+VECTOR_DB_DIR  = os.getenv("VECTOR_DB_DIR",  os.path.join(DATA_DIR, "vectorstore"))
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# LOGGING
+# ══════════════════════════════════════════════════════════════════════════════
+
+LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
+
+logging.basicConfig(
+    level=getattr(logging, LOG_LEVEL, logging.INFO),
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    datefmt="%Y-%m-%d %H:%M:%S",
+)
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# LLM — LM Studio (o qualsiasi backend compatibile OpenAI)
+# ══════════════════════════════════════════════════════════════════════════════
+
+LM_STUDIO_URL     = os.getenv("LM_STUDIO_URL",     "http://127.0.0.1:1234/v1")
+LM_STUDIO_API_KEY = os.getenv("LM_STUDIO_API_KEY", "lm-studio")
+MODEL_NAME        = os.getenv("MODEL_NAME",         "Qwn/qwen_qwen3.5-0.8b")
+
+# Limiti modello
+CTX_WINDOW      = int(os.getenv("CTX_WINDOW",      15000))   # Contesto fisico del modello
+MAX_INPUT_TOKENS = int(os.getenv("MAX_INPUT_TOKENS", 9000))  # Token massimi in input
+RETRY_DELAY     = int(os.getenv("RETRY_DELAY",      5))      # Secondi di attesa su crash
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# STEP 1 — Crawl
+# ══════════════════════════════════════════════════════════════════════════════
+
+# Estensioni file da scaricare
+DOWNLOADABLE_EXTENSIONS = ('.pdf', '.doc', '.docx', '.xls', '.xlsx', '.csv')
+
+# Parametri BFS
+BFS_MAX_DEPTH        = int(os.getenv("BFS_MAX_DEPTH",        3))
+BFS_MAX_PAGES        = int(os.getenv("BFS_MAX_PAGES",        100))
+CONCURRENT_DOWNLOADS = int(os.getenv("CONCURRENT_DOWNLOADS", 5))
+
+# Parametri Crawl4AI
+CHUNK_SIZE = int(os.getenv("CHUNK_SIZE", 10))  # URL per batch
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# STEP 2 — Extraction / Chunking
+# ══════════════════════════════════════════════════════════════════════════════
+
+CHUNK_SIZE_TOKENS    = int(os.getenv("CHUNK_SIZE_TOKENS",    3000))  # Token per chunk
+CHUNK_OVERLAP_TOKENS = int(os.getenv("CHUNK_OVERLAP_TOKENS", 200))   # Overlap tra chunk
+SUMMARY_TOKENS       = int(os.getenv("SUMMARY_TOKENS",       300))   # Lunghezza carry-over
+MIN_TOKENS           = int(os.getenv("MIN_TOKENS",           50))    # Soglia minima per processare
+
+# ── 2.1 Normalizer ────────────────────────────────────────────────────────────
+# (nessun parametro aggiuntivo: la normalizzazione è sempre attiva)
+
+# ── 2.2 Deduplicator ─────────────────────────────────────────────────────────
+DEDUP_EXACT_HASH        = os.getenv("DEDUP_EXACT_HASH", "true").lower() == "true"
+DEDUP_MINHASH_ENABLED   = os.getenv("DEDUP_MINHASH_ENABLED", "true").lower() == "true"
+DEDUP_MINHASH_THRESHOLD = float(os.getenv("DEDUP_MINHASH_THRESHOLD", "0.85"))
+DEDUP_MINHASH_NUM_PERM  = int(os.getenv("DEDUP_MINHASH_NUM_PERM", "128"))
+
+# ── 2.4 Language Filter ──────────────────────────────────────────────────────
+LANG_FILTER_ENABLED        = os.getenv("LANG_FILTER_ENABLED", "true").lower() == "true"
+LANG_FILTER_MIN_CONFIDENCE = float(os.getenv("LANG_FILTER_MIN_CONFIDENCE", "0.85"))
+LANG_FILTER_MAX_SECONDARY  = float(os.getenv("LANG_FILTER_MAX_SECONDARY", "0.15"))
+
+# ── 2.5 Semantic Chunker ─────────────────────────────────────────────────────
+CHUNKING_STRATEGY         = os.getenv("CHUNKING_STRATEGY", "semantic")  # "semantic" | "token"
+SEMANTIC_MIN_CHUNK_TOKENS = int(os.getenv("SEMANTIC_MIN_CHUNK_TOKENS", "100"))
+SEMANTIC_MAX_CHUNK_TOKENS = int(os.getenv("SEMANTIC_MAX_CHUNK_TOKENS", "1500"))
+
+# ── 2.6 Metadata Enricher ────────────────────────────────────────────────────
+METADATA_INJECT_IN_CHUNK = os.getenv("METADATA_INJECT_IN_CHUNK", "true").lower() == "true"
+MANIFEST_FILENAME        = os.getenv("MANIFEST_FILENAME", "manifest.json")
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# STEP 3 — Embedding
+# ══════════════════════════════════════════════════════════════════════════════
+
+EMBEDDING_MODEL      = os.getenv("EMBEDDING_MODEL", "Qwen/Qwen3-Embedding-0.6B")
+EMBEDDING_DIM        = int(os.getenv("EMBEDDING_DIM", 1024))
+EMBEDDING_BATCH_SIZE = int(os.getenv("EMBEDDING_BATCH_SIZE", 32))
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# STEP 4 — Retrieval & Chatbot RAG
+# ══════════════════════════════════════════════════════════════════════════════
+
+# Retrieval
+RAG_TOP_K           = int(os.getenv("RAG_TOP_K",           5))     # Chunk recuperati per query
+RAG_SCORE_THRESHOLD = float(os.getenv("RAG_SCORE_THRESHOLD", 0.0)) # Soglia minima di similarità [0,1]
+RAG_MAX_CTX_CHUNKS  = int(os.getenv("RAG_MAX_CTX_CHUNKS",   5))    # Chunk max passati all'LLM
+
+# Generazione
+RAG_TEMPERATURE     = float(os.getenv("RAG_TEMPERATURE",    0.3))  # Creatività LLM (0 = deterministico)
+RAG_MAX_TOKENS      = int(os.getenv("RAG_MAX_TOKENS",       1024)) # Token massimi nella risposta
+
+# Memoria conversazionale
+RAG_MAX_HISTORY_TURNS = int(os.getenv("RAG_MAX_HISTORY_TURNS", 6)) # Turni di history da conservare
+
+# System prompt predefinito (override via RAG_SYSTEM_PROMPT nel .env)
+_DEFAULT_SYSTEM_PROMPT = (
+    "Sei un assistente virtuale esperto e preciso. "
+    "Rispondi sempre in modo chiaro, completo e in italiano, a meno che l'utente non scriva in un'altra lingua. "
+    "Usa ESCLUSIVAMENTE le informazioni presenti nel contesto fornito per rispondere. "
+    "Se la risposta non è ricavabile dal contesto, dillo esplicitamente senza inventare. "
+    "Cita le fonti quando è utile (titolo o URL del documento)."
+)
+RAG_SYSTEM_PROMPT = os.getenv("RAG_SYSTEM_PROMPT", _DEFAULT_SYSTEM_PROMPT)
 
 --- END OF FILE: config.py ---
 ----------------------------------------
 
 --- START OF FILE: main.py ---
 
+"""
+main.py — Entry point della pipeline RAG.
+
+Uso:
+    python main.py pydantic-ai --steps 1,2
+    python main.py https://example.com/sitemap.xml --steps 2 --no-files
+"""
+
 import argparse
 import asyncio
 import sys
+
 from steps.step1_crawl import CrawlerStep
 from steps.step2_extract import ExtractionStep
+from steps.step3_embed.embedder import EmbeddingStep
+from steps.step4_retrieve import RetrievalStep
 
-# Mappa dei siti conosciuti
-KNOWN_SITES = {
-    "pydantic-ai":           "https://ai.pydantic.dev/sitemap.xml",
-    "fastapi":               "https://fastapi.tiangolo.com/sitemap.xml",
+# Mappa dei siti conosciuti (nome breve → URL sitemap)
+KNOWN_SITES: dict[str, str] = {
+    "pydantic-ai":            "https://ai.pydantic.dev/sitemap.xml",
+    "fastapi":                "https://fastapi.tiangolo.com/sitemap.xml",
     "cagliari-porta-a-porta": "https://cagliariportaaporta.it/wp-sitemap.xml",
 }
 
-async def main():
+
+async def main() -> None:
     parser = argparse.ArgumentParser(
         description="Pipeline RAG modulare",
         formatter_class=argparse.RawTextHelpFormatter,
@@ -79,10 +209,14 @@ async def main():
     )
     parser.add_argument(
         "--steps",
-        default="1,2",
-        help="Step da eseguire, separati da virgola (default: '1,2')\n"
-             "  1 = crawl\n"
-             "  2 = extraction",
+        default="1,2,3",
+        help=(
+            "Step da eseguire, separati da virgola (default: '1,2,3')\n"
+            "  1 = crawl\n"
+            "  2 = extraction\n"
+            "  3 = embedding\n"
+            "  4 = chatbot RAG interattivo"
+        ),
     )
     parser.add_argument(
         "--no-files",
@@ -106,7 +240,7 @@ async def main():
         "--max-depth",
         type=int,
         default=3,
-        help="Profondità massima per la ricerca BFS se manca la sitemap (default: 3)",
+        help="Profondità massima BFS se manca la sitemap (default: 3)",
     )
 
     args = parser.parse_args()
@@ -117,12 +251,12 @@ async def main():
         print(f"[ERROR] URL non valido: {sitemap_url}")
         sys.exit(1)
 
-    steps_to_run  = [s.strip() for s in args.steps.split(",")]
+    steps_to_run   = [s.strip() for s in args.steps.split(",")]
     download_files = not args.no_files
 
     print(f"Site       : {sitemap_url}")
     print(f"Steps      : {steps_to_run}")
-    print(f"Downloads  : {'disabled (--no-files)' if not download_files else 'enabled'}")
+    print(f"Downloads  : {'disabilitato (--no-files)' if not download_files else 'abilitato'}")
     print(f"Force      : {args.force}")
     if args.test_url:
         print(f"Test URL   : {args.test_url}")
@@ -131,12 +265,26 @@ async def main():
     # ── Step 1: Crawl ─────────────────────────────────────────────────────────
     if "1" in steps_to_run:
         crawler = CrawlerStep(sitemap_url, download_files=download_files)
-        await crawler.run(test_url=args.test_url, force_recrawl=args.force, max_depth=args.max_depth)
+        await crawler.run(
+            test_url=args.test_url,
+            force_recrawl=args.force,
+            max_depth=args.max_depth,
+        )
 
     # ── Step 2: Extraction ────────────────────────────────────────────────────
     if "2" in steps_to_run:
         extractor = ExtractionStep(sitemap_url)
         await extractor.run()
+
+    # ── Step 3: Embedding ─────────────────────────────────────────────────────
+    if "3" in steps_to_run:
+        embedder = EmbeddingStep(sitemap_url)
+        await embedder.run()
+
+    # ── Step 4: Chatbot RAG ───────────────────────────────────────────────────
+    if "4" in steps_to_run:
+        chatbot = RetrievalStep(sitemap_url)
+        await chatbot.run()
 
 
 if __name__ == "__main__":
@@ -147,16 +295,35 @@ if __name__ == "__main__":
 
 --- START OF FILE: requirements.txt ---
 
-openai
+# Web crawling
 crawl4ai
-pydantic_ai
-requests
+
+# LLM
+openai
+pydantic-ai
+
+# Data validation
 pydantic
-asyncio
-typing
-fake-useragent
+
+# HTTP
+requests
+aiohttp
+
+# Token counting
 tiktoken
-ExtractionStep
+
+# Deduplication (MinHash/LSH)
+datasketch
+
+# Language detection
+langdetect
+
+# Utils
+fake-useragent
+python-dotenv
+
+# Vector DB & Embeddings
+chromadb
 
 --- END OF FILE: requirements.txt ---
 ----------------------------------------
@@ -189,7 +356,14 @@ def canonicalize_url(url: str) -> str:
 
 --- START OF FILE: steps/__init__.py ---
 
+"""
+steps — Esporta tutti gli step pubblici della pipeline RAG.
+"""
 
+from .step2_extract.extractor import ExtractionStep
+from .step4_retrieve import RetrievalStep
+
+__all__ = ["ExtractionStep", "RetrievalStep"]
 
 --- END OF FILE: steps/__init__.py ---
 ----------------------------------------
@@ -669,582 +843,569 @@ if __name__ == "__main__":
 --- END OF FILE: steps/step2_extract.py ---
 ----------------------------------------
 
---- START OF FILE: steps/step1_crawl/__init__.py ---
+--- START OF FILE: steps/step4_retrieve/__init__.py ---
 
-from .crawler import CrawlerStep
-__all__ = ["CrawlerStep"]
+"""
+steps/step4_retrieve — Step di retrieval RAG e chatbot interattivo.
 
---- END OF FILE: steps/step1_crawl/__init__.py ---
-----------------------------------------
-
---- START OF FILE: steps/step1_crawl/config.py ---
-
-import os
-import logging
-
-# Configurazione Logging
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
-    datefmt="%Y-%m-%d %H:%M:%S"
-)
-
-# Costanti di directory (Adattalo in base al tuo file utils/config originale)
-RAW_DIR = os.getenv("RAW_DIR", "data/raw")
-
-# Estensioni file da scaricare
-DOWNLOADABLE_EXTENSIONS = ('.pdf', '.doc', '.docx', '.xls', '.xlsx', '.csv')
-
-# Parametri BFS
-BFS_MAX_DEPTH = 1        # Profondità massima per la ricerca BFS
-BFS_MAX_PAGES = 100     # Numero massimo di pagine da scoprire tramite BFS
-CONCURRENT_DOWNLOADS = 5 # Numero di worker paralleli per i download
-
-# Parametri Crawl4AI
-CHUNK_SIZE = 10          # Numero di URL da processare in batch
-
---- END OF FILE: steps/step1_crawl/config.py ---
-----------------------------------------
-
---- START OF FILE: steps/step1_crawl/crawler.py ---
-
-
-import asyncio
-import logging
-from typing import Optional
-from urllib.parse import urlparse # Importante per parsare HTTP/HTTPS
-
-from crawl4ai import AsyncWebCrawler, BrowserConfig, CrawlerRunConfig, CacheMode, MemoryAdaptiveDispatcher, RateLimiter, DefaultMarkdownGenerator
-
-from .config import CHUNK_SIZE, DOWNLOADABLE_EXTENSIONS
-from .utils import get_site_name, canonicalize_url # Qui viene importato get_site_name
-from .js_scripts import CRAWLER_JS_CODE
-from .storage import StorageManager
-from .downloader import AsyncDownloader
-from .discovery import URLDiscoverer
-
-logger = logging.getLogger(__name__)
-
-class CrawlerStep:
-    def __init__(self, sitemap_url: str, download_files: bool = True):
-        self.sitemap_url = sitemap_url
-        self.download_files = download_files
-        self.site_name = get_site_name(sitemap_url)
-        
-        scheme = urlparse(sitemap_url).scheme or "https"
-        self.base_url = f"{scheme}://{urlparse(sitemap_url).netloc}"
-        
-        self.storage = StorageManager(self.site_name, download_files)
-        self.discoverer = URLDiscoverer(self.base_url, self.sitemap_url, self.storage)
-        self.downloader = AsyncDownloader(self.base_url, self.storage.downloads_dir) if download_files else None
-        
-        self.fixed_ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-
-    async def run(self, test_url: Optional[str] = None, force_recrawl: bool = False, max_depth: int = None):
-        if max_depth is not None:
-            import steps.step1_crawl.config as cfg
-            cfg.BFS_MAX_DEPTH = max_depth
-
-        urls = []
-        if test_url:
-            logger.info(f"Modalità TEST su singolo URL: {test_url}")
-            urls = [canonicalize_url(test_url)]
-        else:
-            # SCOPERTA IBRIDA
-            sitemap_urls = await self.discoverer.get_urls_from_sitemap()
-            urls.extend(sitemap_urls)
-            
-            # Se la sitemap ha poche pagine (spesso incomplete su WP), lanciamo ANCHE il BFS
-            if len(sitemap_urls) < 50:
-                logger.info(f"Sitemap povera ({len(sitemap_urls)} URL). Avvio integrazione BFS...")
-                bfs_urls = await self.discoverer.crawl_links_bfs(self.base_url)
-                urls.extend(bfs_urls)
-
-        if not urls:
-            logger.error("Nessun URL trovato. Abort.")
-            return
-
-        urls = list(dict.fromkeys(canonicalize_url(u) for u in urls)) # Deduplicazione
-        
-        if force_recrawl:
-            pending = urls
-        else:
-            pending = [u for u in urls if not self.storage.is_page_saved(u)]
-        
-        logger.info(f"Totale URL unici: {len(urls)} | Da scansionare: {len(pending)}")
-        if not pending:
-            return
-
-        if self.download_files:
-            await self.downloader.start()
-
-        browser_config = BrowserConfig(
-            headless=True,
-            user_agent=self.fixed_ua,
-            extra_args=["--disable-gpu", "--no-sandbox", "--disable-dev-shm-usage"]
-        )
-
-        crawl_config = CrawlerRunConfig(
-            cache_mode=CacheMode.BYPASS,
-            page_timeout=25000,  # ABBASSATO DA 60s a 25s: Se non carica in 25s, passiamo oltre!
-            excluded_tags=['nav', 'footer', 'header', 'aside', 'form', 'button', 'script', 'style', 'noscript', 'iframe', 'svg'],
-            remove_overlay_elements=True,
-            markdown_generator=DefaultMarkdownGenerator(options={"ignore_links": True, "ignore_images": True}),
-            magic=True,
-            simulate_user=True,
-            delay_before_return_html=1.5, # Abbassato per velocizzare
-            js_code=CRAWLER_JS_CODE,
-        )
-
-        # Permette più sessioni in parallelo se il PC ha memoria
-        dispatcher = MemoryAdaptiveDispatcher(
-            memory_threshold_percent=85.0,
-            max_session_permit=5, # AUMENTATO per andare più veloce
-            rate_limiter=RateLimiter(base_delay=(0.5, 1.5), max_retries=2)
-        )
-
-        async with AsyncWebCrawler(config=browser_config) as crawler:
-            for i in range(0, len(pending), CHUNK_SIZE):
-                batch = pending[i:i + CHUNK_SIZE]
-                logger.info(f"Processing Batch {i//CHUNK_SIZE + 1}/{(len(pending)//CHUNK_SIZE)+1} ({len(batch)} URLs)")
-                
-                try:
-                    results = await crawler.arun_many(urls=batch, config=crawl_config, dispatcher=dispatcher)
-                except Exception as e:
-                    logger.error(f"Errore critico nel batch: {e}")
-                    continue
-
-                for result in results:
-                    if result.success and result.markdown and result.markdown.raw_markdown.strip():
-                        self.storage.save_markdown(result.url, result.markdown.raw_markdown)
-                        
-                        if self.download_files and hasattr(result, 'links') and isinstance(result.links, dict):
-                            all_links = result.links.get("internal", []) + result.links.get("external", [])
-                            for link in all_links:
-                                href = link.get("href", "")
-                                if href.lower().endswith(DOWNLOADABLE_EXTENSIONS):
-                                    self.downloader.enqueue(href)
-                    else:
-                        logger.warning(f"Skip {result.url} (Timeout o Errore)")
-
-        if self.download_files:
-            await self.downloader.stop()
-
-        logger.info("Crawl completato con successo.")
-
---- END OF FILE: steps/step1_crawl/crawler.py ---
-----------------------------------------
-
---- START OF FILE: steps/step1_crawl/discovery.py ---
-
-import asyncio
-import aiohttp
-import logging
-import re
-from typing import List, Set
-from urllib.parse import urljoin, urlparse
-from collections import deque
-from .utils import canonicalize_url
-from .config import BFS_MAX_DEPTH, BFS_MAX_PAGES
-from .storage import StorageManager
-
-logger = logging.getLogger(__name__)
-
-class URLDiscoverer:
-    def __init__(self, base_url: str, sitemap_url: str, storage: StorageManager):
-        self.base_url = base_url
-        self.sitemap_url = sitemap_url
-        self.storage = storage
-
-    def _get_headers(self) -> dict:
-        """Simula un browser reale per evitare blocchi 403/406 da Cloudflare o Wordfence."""
-        return {
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
-            "Accept-Language": "it-IT,it;q=0.9,en-US;q=0.8,en;q=0.7",
-            "Connection": "keep-alive",
-            "Upgrade-Insecure-Requests": "1",
-        }
-
-    async def fetch_text(self, session: aiohttp.ClientSession, url: str) -> str:
-        try:
-            # Aggiunto ssl=False per bypassare problemi di certificati su siti vecchi
-            async with session.get(url, timeout=15, ssl=False) as response:
-                if response.status in (200, 301, 302):
-                    return await response.text()
-                else:
-                    logger.debug(f"Fetch ignorato per {url} - Status: {response.status}")
-        except Exception as e:
-            logger.debug(f"Fetch fallito per {url}: {e}")
-        return ""
-
-    async def get_urls_from_sitemap(self) -> List[str]:
-        collected: Set[str] = set()
-        
-        # Inizializza la sessione con gli header anti-bot
-        async with aiohttp.ClientSession(headers=self._get_headers()) as session:
-            # 1. Controlla robots.txt
-            robots_txt = await self.fetch_text(session, f"{self.base_url}/robots.txt")
-            sitemaps = [
-                line.split(':', 1)[1].strip() 
-                for line in robots_txt.splitlines() 
-                if line.strip().lower().startswith('sitemap:')
-            ]
-            
-            # Se robots non ha sitemap, prova i percorsi standard
-            if not sitemaps:
-                sitemaps = [
-                    self.sitemap_url, 
-                    f"{self.base_url}/sitemap.xml", 
-                    f"{self.base_url}/sitemap_index.xml",
-                    f"{self.base_url}/wp-sitemap.xml" # Aggiunto wp-sitemap
-                ]
-
-            for sm in set(sitemaps):
-                await self._parse_sitemap_recursive(session, sm, collected)
-
-        return list(collected)
-
-    async def _parse_sitemap_recursive(self, session: aiohttp.ClientSession, url: str, collected: Set[str], depth: int = 0):
-        if depth > 4: return
-        
-        xml_content = await self.fetch_text(session, url)
-        if not xml_content: return
-
-        # Usiamo le Regex al posto di ElementTree per ignorare i namespace e parser errors.
-        # Estraiamo tutti i tag <loc>...</loc>
-        locs = re.findall(r'<loc>\s*(.*?)\s*</loc>', xml_content, re.IGNORECASE)
-        
-        if locs:
-            logger.info(f"Sitemap {url} letta. Trovati {len(locs)} nodi.")
-
-        skip_ext = ('.jpg', '.jpeg', '.png', '.gif', '.pdf', '.json', '.xml', '.css', '.js', '.webp')
-
-        for loc_url in locs:
-            # Se è un'altra sitemap (es. wp-sitemap-posts-page-1.xml), fai ricorsione
-            if loc_url.lower().endswith('.xml'):
-                await self._parse_sitemap_recursive(session, loc_url, collected, depth + 1)
-            else:
-                # Se è una pagina normale, aggiungila
-                if not loc_url.lower().endswith(skip_ext):
-                    collected.add(canonicalize_url(loc_url))
-
-    async def crawl_links_bfs(self, start_url: str) -> List[str]:
-        """BFS asincrono con profondità e ripresa da stato precedente."""
-        logger.info(f"[BFS] Avvio da {start_url} (Max Depth: {BFS_MAX_DEPTH})")
-        base_netloc = urlparse(start_url).netloc
-        
-        state = self.storage.load_bfs_state()
-        if state:
-            logger.info("[BFS] Ripresa dallo stato precedente (resumability).")
-            bfs_queue = deque(state["queue"])
-            visited = set(state["visited"])
-        else:
-            bfs_queue = deque([(canonicalize_url(start_url), 0)])
-            visited = set()
-
-        async with aiohttp.ClientSession(headers=self._get_headers()) as session:
-            robots = await self.fetch_text(session, f"{self.base_url}/robots.txt")
-            disallowed = {
-                line.split(':', 1)[1].strip() 
-                for line in robots.splitlines() 
-                if line.strip().lower().startswith('disallow:') and line.split(':', 1)[1].strip()
-            }
-
-            while bfs_queue and len(visited) < BFS_MAX_PAGES:
-                url, depth = bfs_queue.popleft()
-                if url in visited: continue
-                
-                # Controllo base robots.txt
-                if any(url.startswith(self.base_url + d) for d in disallowed if d != '/'): continue
-
-                visited.add(url)
-                
-                if len(visited) % 50 == 0:
-                    self.storage.save_bfs_state(list(bfs_queue), visited)
-
-                if depth >= BFS_MAX_DEPTH:
-                    continue
-
-                html = await self.fetch_text(session, url)
-                if not html: continue
-
-                # Regex migliorata: cattura sia href="/relativi" che href="https://assoluti"
-                for href in set(re.findall(r'href=["\']([^"\']+)["\']', html)):
-                    # Rimuove ancore e pulisce
-                    href = href.split('#')[0].strip()
-                    if not href or href.startswith(('mailto:', 'tel:', 'javascript:')):
-                        continue
-                        
-                    absolute = urljoin(url, href)
-                    parsed = urlparse(absolute)
-                    
-                    # Salta link esterni
-                    if parsed.netloc != base_netloc or parsed.scheme not in ('http', 'https'): 
-                        continue
-                    
-                    # Salta file multimediali per non inquinare la coda BFS
-                    if absolute.lower().endswith(('.jpg', '.png', '.pdf', '.zip', '.mp4')):
-                        continue
-                    
-                    canon = canonicalize_url(absolute)
-                    if canon not in visited:
-                        bfs_queue.append((canon, depth + 1))
-                
-                # Cortesia verso il server (previene ban da rate-limit)
-                await asyncio.sleep(0.3) 
-
-        self.storage.clear_bfs_state()
-        logger.info(f"[BFS] Ricerca terminata. Trovati {len(visited)} URL unici.")
-        return list(visited)
-
---- END OF FILE: steps/step1_crawl/discovery.py ---
-----------------------------------------
-
---- START OF FILE: steps/step1_crawl/downloader.py ---
-
-import os
-import asyncio
-import aiohttp
-import logging
-from urllib.parse import urljoin, urlparse
-from .config import CONCURRENT_DOWNLOADS
-
-logger = logging.getLogger(__name__)
-
-class AsyncDownloader:
-    def __init__(self, base_url: str, downloads_dir: str):
-        self.base_url = base_url
-        self.downloads_dir = downloads_dir
-        self.queue = asyncio.Queue()
-        self.workers = []
-        self._session = None
-
-    async def start(self):
-        self._session = aiohttp.ClientSession(connector=aiohttp.TCPConnector(ssl=False))
-        # Spawna N worker paralleli per scaricare file
-        for _ in range(CONCURRENT_DOWNLOADS):
-            task = asyncio.create_task(self._worker())
-            self.workers.append(task)
-
-    async def _worker(self):
-        while True:
-            file_url = await self.queue.get()
-            try:
-                await self._download_file(file_url)
-            except Exception as e:
-                logger.error(f"Errore download {file_url}: {e}")
-            finally:
-                self.queue.task_done()
-
-    async def _download_file(self, file_url: str):
-        full_url = urljoin(self.base_url, file_url)
-        filename = os.path.basename(urlparse(full_url).path)
-        if not filename:
-            return
-
-        filepath = os.path.join(self.downloads_dir, filename)
-        if os.path.exists(filepath):
-            logger.debug(f"File già presente, skip: {filename}")
-            return
-
-        logger.info(f"[DOWNLOAD] ↓ {filename}")
-        async with self._session.get(full_url, timeout=60) as response:
-            if response.status == 200:
-                with open(filepath, 'wb') as f:
-                    async for chunk in response.content.iter_chunked(8192):
-                        f.write(chunk)
-                logger.info(f"[DOWNLOAD] ✓ Completato: {filename}")
-            else:
-                logger.warning(f"[DOWNLOAD] ✗ Errore {response.status} per {filename}")
-
-    def enqueue(self, file_url: str):
-        self.queue.put_nowait(file_url)
-
-    async def stop(self):
-        # Attende che la coda sia vuota
-        await self.queue.join()
-        # Cancella i worker
-        for w in self.workers:
-            w.cancel()
-        if self._session:
-            await self._session.close()
-
---- END OF FILE: steps/step1_crawl/downloader.py ---
-----------------------------------------
-
---- START OF FILE: steps/step1_crawl/js_scripts.py ---
-
-CRAWLER_JS_CODE = """
-await (async () => {
-    const sleep = ms => new Promise(r => setTimeout(r, ms));
-
-    // ── 1. INFINITE SCROLL (Freno a mano: max 3 scroll) ─────────────────────
-    await new Promise(resolve => {
-        if (document.readyState === 'complete') { resolve(); return; }
-        window.addEventListener('load', resolve, { once: true });
-        setTimeout(resolve, 3000);  // safety cap ridotto
-    });
-
-    let lastHeight = 0;
-    for (let i = 0; i < 3; i++) { // RIDOTTO DA 15 a 3
-        window.scrollTo(0, document.body.scrollHeight);
-        await sleep(300);
-        const newHeight = document.body.scrollHeight;
-        if (newHeight === lastHeight) break;
-        lastHeight = newHeight;
-    }
-    window.scrollTo(0, 0);
-
-    // ── 2. PAGINATED TABLES (Freno a mano: max 5 pagine) ────────────────────
-    const paginatedTables = new Set();
-    document.querySelectorAll('table.ninja_footable, .dataTables_wrapper table, table.dataTable').forEach(t => paginatedTables.add(t));
-
-    for (const table of paginatedTables) {
-        const tbody = table.querySelector('tbody');
-        if (!tbody) continue;
-
-        let pageCount = 0;
-        // RIDOTTO DA 500 a 5 per evitare loop infiniti su slider/caroselli
-        for (let page = 0; page < 5; page++) { 
-            let nextBtn = table.querySelector('.paginate_button.next:not(.disabled), .pagination .next:not(.disabled)');
-            if (!nextBtn) break;
-            
-            nextBtn.click();
-            await sleep(500);
-            pageCount++;
-        }
-    }
-
-    // ── 3. EXPAND COLLAPSED SECTIONS ────────────────────────────────────────
-    const expandSelectors = [
-        'button[aria-expanded="false"]',
-        '.accordion-button.collapsed',
-        '[data-bs-toggle="collapse"]',
-        'summary'
-    ];
-
-    for (const sel of expandSelectors) {
-        document.querySelectorAll(sel).forEach(trigger => {
-            try {
-                const skipParent = trigger.closest('nav, [id*="cookie"], [id*="chat"]');
-                if (skipParent) return;
-
-                if (trigger.tagName === 'SUMMARY') {
-                    trigger.parentElement.setAttribute('open', '');
-                } else {
-                    trigger.click();
-                }
-            } catch (_) {}
-        });
-    }
-    await sleep(300);
-
-    // ── 4. REMOVE UI NOISE ──────────────────────────────────────────────────
-    const noiseSelectors = [
-        'nav', 'footer', 'header', 'aside', 'form',
-        '[role="navigation"]', '[role="banner"]', '[type="submit"]',
-        '[id*="cookie"]', '[class*="cookie"]', '[id*="chat"]',
-        '[class*="share"]', '[class*="social"]'
-    ];
-    noiseSelectors.forEach(sel => {
-        document.querySelectorAll(sel).forEach(el => el.remove());
-    });
-})();
+Esporta RetrievalStep come punto d'ingresso pubblico, coerentemente
+con l'interfaccia degli step precedenti.
 """
 
---- END OF FILE: steps/step1_crawl/js_scripts.py ---
+from .chatbot import run_chat_loop
+from .retriever import Retriever, RetrievedChunk
+
+
+class RetrievalStep:
+    """
+    Interfaccia step-compatibile per il chatbot RAG.
+
+    Uso (da main.py):
+        step = RetrievalStep(sitemap_url)
+        await step.run()
+    """
+
+    def __init__(self, sitemap_url: str) -> None:
+        self.sitemap_url = sitemap_url
+
+    async def run(self) -> None:
+        await run_chat_loop(self.sitemap_url)
+
+
+__all__ = ["RetrievalStep", "Retriever", "RetrievedChunk"]
+
+
+--- END OF FILE: steps/step4_retrieve/__init__.py ---
 ----------------------------------------
 
---- START OF FILE: steps/step1_crawl/storage.py ---
+--- START OF FILE: steps/step4_retrieve/chatbot.py ---
+
+"""
+chatbot.py — Step 4: Chatbot RAG interattivo.
+
+Mantiene la cronologia della conversazione e, per ogni turno:
+  1. Recupera i chunk rilevanti da ChromaDB (via Retriever)
+  2. Assembla il contesto e la history
+  3. Chiama l'LLM locale (LM Studio) per generare la risposta
+  4. Stampa le sorgenti usate
+
+Eseguito da RetrievalStep.run() (vedi __init__.py).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import os
+import sys
+
+from openai import AsyncOpenAI
+
+# Aggiunge la root della pipeline al path
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+
+import config
+from .retriever import Retriever, RetrievedChunk
+
+logger = logging.getLogger(__name__)
+
+# ── Tipi ──────────────────────────────────────────────────────────────────────
+Message = dict[str, str]   # {"role": "...", "content": "..."}
+
+# ── Costanti ──────────────────────────────────────────────────────────────────
+EXIT_COMMANDS = frozenset({"quit", "exit", "q", ":q", "esci"})
+
+SEPARATOR = "─" * 60
+
+
+class RAGChatbot:
+    """
+    Chatbot conversazionale con Retrieval-Augmented Generation.
+
+    Mantiene la history della sessione e usa il Retriever per arricchire
+    ogni domanda con il contesto recuperato dal vector store.
+    """
+
+    def __init__(self, sitemap_url: str) -> None:
+        self.retriever = Retriever(sitemap_url)
+        self._openai   = AsyncOpenAI(
+            base_url=config.LM_STUDIO_URL,
+            api_key=config.LM_STUDIO_API_KEY,
+        )
+        self._history: list[Message] = []
+
+    # ──────────────────────────────────────────────────────────────────────────
+    # Private helpers
+    # ──────────────────────────────────────────────────────────────────────────
+
+    def _build_context(self, chunks: list[RetrievedChunk]) -> str:
+        """Assembla i chunk recuperati in un blocco di contesto leggibile dall'LLM."""
+        if not chunks:
+            return ""
+        parts = []
+        for i, chunk in enumerate(chunks, 1):
+            header = f"[Fonte {i}]"
+            if chunk.title:
+                header += f" {chunk.title}"
+            if chunk.source_url:
+                header += f" — {chunk.source_url}"
+            parts.append(f"{header}\n{chunk.text.strip()}")
+        return "\n\n".join(parts)
+
+    def _build_messages(self, user_query: str, context: str) -> list[Message]:
+        """Costruisce la lista di messaggi da inviare all'LLM."""
+        messages: list[Message] = [
+            {"role": "system", "content": config.RAG_SYSTEM_PROMPT},
+        ]
+
+        # Cronologia precedente (senza il system prompt)
+        messages.extend(self._history)
+
+        # Messaggio utente arricchito con il contesto
+        if context:
+            user_content = (
+                f"Usa il seguente contesto per rispondere alla domanda.\n\n"
+                f"=== CONTESTO ===\n{context}\n=== FINE CONTESTO ===\n\n"
+                f"Domanda: {user_query}"
+            )
+        else:
+            user_content = user_query
+
+        messages.append({"role": "user", "content": user_content})
+        return messages
+
+    @staticmethod
+    def _print_sources(chunks: list[RetrievedChunk]) -> None:
+        """Stampa le sorgenti usate per generare la risposta."""
+        if not chunks:
+            print("\n⚠  Nessun documento rilevante trovato nel vector store.")
+            return
+
+        print(f"\n📚 Sorgenti usate ({len(chunks)}):")
+        seen_urls: set[str] = set()
+        for i, chunk in enumerate(chunks, 1):
+            url = chunk.source_url or "URL sconosciuto"
+            if url in seen_urls:
+                continue
+            seen_urls.add(url)
+            title = chunk.title or "—"
+            score_pct = f"{chunk.score * 100:.1f}%"
+            print(f"  {i}. [{score_pct}] {title}")
+            print(f"      {url}")
+
+    # ──────────────────────────────────────────────────────────────────────────
+    # Public API
+    # ──────────────────────────────────────────────────────────────────────────
+
+    async def answer(self, user_query: str) -> str:
+        """
+        Risponde a una singola domanda mantenendo aggiornata la history.
+
+        Stampa le sorgenti su stdout prima di restituire la risposta.
+        """
+        # 1. Recupera i chunk rilevanti
+        chunks = await self.retriever.retrieve(
+            query=user_query,
+            top_k=config.RAG_TOP_K,
+            score_threshold=config.RAG_SCORE_THRESHOLD,
+        )
+
+        # Limita il numero di chunk da passare nel contesto
+        ctx_chunks = chunks[: config.RAG_MAX_CTX_CHUNKS]
+
+        # 2. Stampa le sorgenti
+        self._print_sources(ctx_chunks)
+        print()
+
+        # 3. Assembla i messaggi
+        context  = self._build_context(ctx_chunks)
+        messages = self._build_messages(user_query, context)
+
+        # 4. Chiama l'LLM
+        response = await self._openai.chat.completions.create(
+            model=config.MODEL_NAME,
+            messages=messages,        # type: ignore[arg-type]
+            temperature=config.RAG_TEMPERATURE,
+            max_tokens=config.RAG_MAX_TOKENS,
+        )
+
+        answer_text = response.choices[0].message.content or ""
+
+        # 5. Aggiorna la history (conserva solo la domanda originale, non quella arricchita)
+        self._history.append({"role": "user",      "content": user_query})
+        self._history.append({"role": "assistant", "content": answer_text})
+
+        # Tronca la history per non sforare il contesto
+        max_turns = config.RAG_MAX_HISTORY_TURNS * 2   # *2 perché ogni turno = 2 messaggi
+        if len(self._history) > max_turns:
+            self._history = self._history[-max_turns:]
+
+        return answer_text
+
+    def reset_history(self) -> None:
+        """Azzera la cronologia della sessione."""
+        self._history.clear()
+        logger.info("History azzerata.")
+
+
+# ── Loop interattivo ───────────────────────────────────────────────────────────
+
+async def run_chat_loop(sitemap_url: str) -> None:
+    """
+    Loop interattivo principale del chatbot RAG.
+
+    Lancia il chatbot su terminale, turno per turno, fino a che l'utente
+    digita un comando di uscita o preme Ctrl+C.
+    """
+    chatbot = RAGChatbot(sitemap_url)
+
+    # Mostra informazioni diagnostiche sul vector store
+    info = chatbot.retriever.info()
+    if "error" in info:
+        print(f"\n❌  {info['error']}")
+        return
+
+    print()
+    print(SEPARATOR)
+    print("🤖  RAG Chatbot")
+    print(SEPARATOR)
+    print(f"  Sito         : {info['site_name']}")
+    print(f"  Collection   : {info['collection']}")
+    print(f"  Documenti    : {info['document_count']}")
+    print(f"  Modello LLM  : {config.MODEL_NAME}")
+    print(f"  Embedding    : {config.EMBEDDING_MODEL}")
+    print(f"  Top-K        : {config.RAG_TOP_K}")
+    print(SEPARATOR)
+    print("  Digita la tua domanda, oppure 'quit' per uscire.")
+    print(SEPARATOR)
+
+    turn = 0
+    while True:
+        print()
+        try:
+            user_input = input("🧑 Tu: ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print("\n\n👋  Chatbot terminato.")
+            break
+
+        if not user_input:
+            continue
+
+        if user_input.lower() in EXIT_COMMANDS:
+            print("👋  Chatbot terminato.")
+            break
+
+        if user_input.lower() in {"reset", "clear", "/reset"}:
+            chatbot.reset_history()
+            print("🔄  History azzerata. Puoi iniziare una nuova conversazione.")
+            continue
+
+        turn += 1
+        print(f"\n{SEPARATOR}")
+        print(f"Turno {turn} — recupero dei chunk rilevanti...")
+
+        try:
+            answer_text = await chatbot.answer(user_input)
+        except Exception as exc:
+            logger.exception("Errore durante la generazione della risposta")
+            print(f"\n❌  Errore: {exc}")
+            continue
+
+        print(f"🤖 Risposta:\n")
+        print(answer_text)
+        print(f"\n{SEPARATOR}")
+
+
+--- END OF FILE: steps/step4_retrieve/chatbot.py ---
+----------------------------------------
+
+--- START OF FILE: steps/step4_retrieve/retriever.py ---
+
+"""
+retriever.py — Step 4: Retrieval dal database vettoriale ChromaDB.
+
+Genera l'embedding della query via LM Studio e recupera i chunk più
+rilevanti dalla collection del sito specificato.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import sys
+from dataclasses import dataclass, field
+from typing import Any
+
+import chromadb
+from openai import AsyncOpenAI
+
+# Aggiunge la root della pipeline al path per importare config e utils
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+
+import config
+from utils import get_site_name
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass
+class RetrievedChunk:
+    """Un singolo risultato restituito dal retriever."""
+    chunk_id: str
+    text: str
+    score: float          # similarità coseno [0, 1] — più alto = più rilevante
+    distance: float       # distanza coseno (1 - score)
+    metadata: dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def source_url(self) -> str:
+        return self.metadata.get("source_url", "")
+
+    @property
+    def title(self) -> str:
+        return self.metadata.get("title", "")
+
+    @property
+    def doc_type(self) -> str:
+        return self.metadata.get("doc_type", "")
+
+    @property
+    def language(self) -> str:
+        return self.metadata.get("language", "")
+
+
+class Retriever:
+    """
+    Gestisce la connessione a ChromaDB e il retrieval semantico dei chunk.
+
+    Uso:
+        retriever = Retriever(sitemap_url)
+        chunks = await retriever.retrieve("Come funziona la raccolta differenziata?")
+    """
+
+    def __init__(self, sitemap_url: str) -> None:
+        self.site_name      = get_site_name(sitemap_url)
+        self.vector_db_path = os.path.join(config.VECTOR_DB_DIR, self.site_name)
+
+        # Client LM Studio per la generazione degli embedding delle query
+        self._openai = AsyncOpenAI(
+            base_url=config.LM_STUDIO_URL,
+            api_key=config.LM_STUDIO_API_KEY,
+        )
+
+        # Lazy-init: la collection viene aperta al primo retrieve
+        self._collection: chromadb.Collection | None = None
+
+    # ──────────────────────────────────────────────────────────────────────────
+    # Private helpers
+    # ──────────────────────────────────────────────────────────────────────────
+
+    def _get_collection(self) -> chromadb.Collection:
+        """Apre (o restituisce dalla cache) la collection ChromaDB del sito."""
+        if self._collection is not None:
+            return self._collection
+
+        if not os.path.exists(self.vector_db_path):
+            raise FileNotFoundError(
+                f"Vector store non trovato in: {self.vector_db_path}\n"
+                "Esegui prima gli step 1-3 per indicizzare il sito."
+            )
+
+        chroma_client = chromadb.PersistentClient(path=self.vector_db_path)
+        collections = chroma_client.list_collections()
+
+        if not collections:
+            raise ValueError(
+                f"Nessuna collection trovata in: {self.vector_db_path}\n"
+                "Esegui prima lo step 3 (embedding) per popolare il vector store."
+            )
+
+        # Usa la prima collection disponibile (coerente con come step3 la crea)
+        self._collection = chroma_client.get_collection(name=collections[0].name)
+        logger.info(
+            "Collection '%s' aperta (%d documenti)",
+            collections[0].name,
+            self._collection.count(),
+        )
+        return self._collection
+
+    async def _embed_query(self, query: str) -> list[float]:
+        """Genera l'embedding della query tramite LM Studio."""
+        response = await self._openai.embeddings.create(
+            input=[query],
+            model=config.EMBEDDING_MODEL,
+        )
+        return response.data[0].embedding
+
+    # ──────────────────────────────────────────────────────────────────────────
+    # Public API
+    # ──────────────────────────────────────────────────────────────────────────
+
+    async def retrieve(
+        self,
+        query: str,
+        top_k: int | None = None,
+        score_threshold: float | None = None,
+        where: dict[str, Any] | None = None,
+    ) -> list[RetrievedChunk]:
+        """
+        Recupera i chunk più rilevanti per la query.
+
+        Args:
+            query:            Testo della domanda dell'utente.
+            top_k:            Numero massimo di risultati (default: config.RAG_TOP_K).
+            score_threshold:  Filtra risultati con score < threshold (default: config.RAG_SCORE_THRESHOLD).
+            where:            Filtri opzionali sui metadati ChromaDB
+                              (es. {"doc_type": "faq"} o {"language": "it"}).
+
+        Returns:
+            Lista di RetrievedChunk ordinata per score decrescente.
+        """
+        top_k            = top_k            if top_k            is not None else config.RAG_TOP_K
+        score_threshold  = score_threshold  if score_threshold  is not None else config.RAG_SCORE_THRESHOLD
+
+        logger.debug("Generazione embedding per la query: %r", query)
+        query_embedding = await self._embed_query(query)
+
+        collection = self._get_collection()
+
+        query_kwargs: dict[str, Any] = {
+            "query_embeddings": [query_embedding],
+            "n_results":        min(top_k, collection.count()) if collection.count() > 0 else top_k,
+            "include":          ["documents", "metadatas", "distances"],
+        }
+        if where:
+            query_kwargs["where"] = where
+
+        logger.debug("Esecuzione query ChromaDB (top_k=%d)...", top_k)
+        results = collection.query(**query_kwargs)
+
+        chunks: list[RetrievedChunk] = []
+        ids       = results.get("ids",       [[]])[0]
+        docs      = results.get("documents", [[]])[0]
+        metas     = results.get("metadatas", [[]])[0]
+        distances = results.get("distances", [[]])[0]
+
+        for chunk_id, doc, meta, dist in zip(ids, docs, metas, distances):
+            score = 1.0 - float(dist)   # distanza coseno → similarità
+            if score < score_threshold:
+                continue
+            chunks.append(
+                RetrievedChunk(
+                    chunk_id=chunk_id,
+                    text=doc,
+                    score=score,
+                    distance=float(dist),
+                    metadata=meta or {},
+                )
+            )
+
+        logger.info(
+            "Retrieval completato: %d/%d chunk sopra la soglia (query=%r)",
+            len(chunks), len(ids), query[:60],
+        )
+        return chunks
+
+    def info(self) -> dict[str, Any]:
+        """Restituisce informazioni diagnostiche sul vector store."""
+        try:
+            col = self._get_collection()
+            return {
+                "site_name":      self.site_name,
+                "vector_db_path": self.vector_db_path,
+                "collection":     col.name,
+                "document_count": col.count(),
+            }
+        except (FileNotFoundError, ValueError) as exc:
+            return {"error": str(exc)}
+
+
+--- END OF FILE: steps/step4_retrieve/retriever.py ---
+----------------------------------------
+
+--- START OF FILE: steps/step4_retrieve/test_retrieve.py ---
+
+"""
+Script di test per il retrieve dal database vettoriale (Chroma).
+
+Si connette a LM Studio per generare l'embedding della query.
+"""
 
 import os
-import json
-import hashlib
-from typing import Dict, Any, List, Set, Tuple
-from .config import RAW_DIR
-from .utils import url_to_filename
+import sys
+import asyncio
+import chromadb
+from openai import OpenAI
 
-class StorageManager:
-    def __init__(self, site_name: str, download_files: bool):
-        self.site_name = site_name
-        self.output_dir = os.path.join(RAW_DIR, self.site_name)
-        self.downloads_dir = os.path.join(self.output_dir, "downloads")
-        self.state_file = os.path.join(self.output_dir, "bfs_state.json")
-        
-        os.makedirs(self.output_dir, exist_ok=True)
-        if download_files:
-            os.makedirs(self.downloads_dir, exist_ok=True)
+# Aggiunge root al path per importare config e utils
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.append(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".."))
 
-    def is_page_saved(self, url: str) -> bool:
-        filename = url_to_filename(url) + ".md"
-        return os.path.exists(os.path.join(self.output_dir, filename))
+import config
+from utils import get_site_name
 
-    def save_markdown(self, url: str, content: str):
-        content_hash = hashlib.md5(content.encode()).hexdigest()
-        filename = url_to_filename(url) + ".md"
-        filepath = os.path.join(self.output_dir, filename)
+# Configurazione
+SITE_URL = "https://cagliariportaaporta.it/" 
+SITE_NAME = get_site_name(SITE_URL)
+CHROMA_PATH = os.path.join(config.VECTOR_DB_DIR, SITE_NAME)
 
-        with open(filepath, "w", encoding="utf-8") as f:
-            f.write(f"---\nurl: {url}\nhash: {content_hash}\n---\n\n")
-            f.write(content)
+print(f"Puntando al DB in: {CHROMA_PATH}")
 
-    # --- Resumability per il BFS ---
-    def save_bfs_state(self, queue: List[Tuple[str, int]], visited: Set[str]):
-        state = {
-            "queue": queue,
-            "visited": list(visited)
-        }
-        with open(self.state_file, "w") as f:
-            json.dump(state, f)
+def test_query():
+    # Inizializza client Chroma moderno
+    if not os.path.exists(CHROMA_PATH):
+        print(f"[ERROR] Directory non trovata: {CHROMA_PATH}")
+        return
 
-    def load_bfs_state(self) -> Dict[str, Any]:
-        if os.path.exists(self.state_file):
-            with open(self.state_file, "r") as f:
-                return json.load(f)
-        return None
-
-    def clear_bfs_state(self):
-        if os.path.exists(self.state_file):
-            os.remove(self.state_file)
-
---- END OF FILE: steps/step1_crawl/storage.py ---
-----------------------------------------
-
---- START OF FILE: steps/step1_crawl/utils.py ---
-
-# utils.py
-# Utility functions for step1_crawl
-
-def normalize_url(url):
-    return url.strip().lower()
-
-import re
-from urllib.parse import urlparse, urlunparse, urlencode, parse_qs, urldefrag
-
-def get_site_name(url: str) -> str:
-    netloc = urlparse(url).netloc.replace("www.", "")
-    return netloc.replace(":", "_") # Converte localhost:8000 in localhost_8000
-
-def url_to_filename(url: str) -> str:
-    # Sanitizzazione semplice dell'URL per renderlo un nome file valido
-    clean = re.sub(r'[^a-zA-Z0-9]', '_', url)
-    return clean[:150] # Limite lunghezza nome file
-
-def canonicalize_url(url: str) -> str:
-    """Rimuove frammenti, normalizza host e rimuove parametri di tracciamento."""
-    url, _ = urldefrag(url)
-    p = urlparse(url)
+    client = chromadb.PersistentClient(path=CHROMA_PATH)
     
-    TRACKING_PARAMS = {'utm_source', 'utm_medium', 'utm_campaign', 'utm_term',
-                       'utm_content', 'fbclid', 'gclid', 'ref', 'source'}
+    # Recupera la lista dei collection disponibili
+    collections = client.list_collections()
+    print("Collections disponibili:", [c.name for c in collections])
     
-    qs = {k: v for k, v in parse_qs(p.query).items() if k not in TRACKING_PARAMS}
-    query = urlencode({k: v[0] for k, v in qs.items()}, quote_via=lambda s, *_: s)
-    path = p.path.rstrip('/') or '/'
-    
-    return urlunparse((p.scheme.lower(), p.netloc.lower(), path, p.params, query, ''))
+    if not collections:
+        print("Nessuna collection trovata nel DB vettoriale.")
+        return
 
---- END OF FILE: steps/step1_crawl/utils.py ---
+    collection = client.get_collection(name=collections[0].name)
+    
+    ################## QUERY NEL DB ######################
+    query_text = "raccolta differenziata cagliari corso vittorio emanuele"
+    print(f"\nQuery: '{query_text}'")
+    
+    # Per interrogare, dobbiamo generare l'embedding della query tramite LM Studio
+    print(f"Generazione embedding via LM Studio ({config.LM_STUDIO_URL})...")
+    openai_client = OpenAI(base_url=config.LM_STUDIO_URL, api_key=config.LM_STUDIO_API_KEY)
+    
+    response = openai_client.embeddings.create(
+        input=[query_text],
+        model=config.EMBEDDING_MODEL
+    )
+    query_embedding = response.data[0].embedding
+
+    # Esegui la query usando l'embedding generato
+    results = collection.query(
+        query_embeddings=[query_embedding],
+        n_results=3,
+        include=["documents", "metadatas", "distances"]
+    )
+
+    print("\nRisultati della query:")
+    for i in range(len(results["ids"][0])):
+        doc = results["documents"][0][i]
+        meta = results["metadatas"][0][i]
+        dist = results["distances"][0][i]
+        print(f"\n[{i+1}] Score: {1-dist:.4f} (Dist: {dist:.4f})")
+        print(f"ID: {results['ids'][0][i]}")
+        print(f"URL: {meta.get('source_url')}")
+        print(f"Titolo: {meta.get('title')}")
+        print("-" * 20)
+        print(f"Content: {doc[:2000]}...")
+
+if __name__ == "__main__":
+    test_query()
+
+
+--- END OF FILE: steps/step4_retrieve/test_retrieve.py ---
 ----------------------------------------
 
