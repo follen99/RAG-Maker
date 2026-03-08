@@ -116,6 +116,8 @@ class RAGChatbot:
     # ──────────────────────────────────────────────────────────────────────────
 
     async def answer(self, user_query: str) -> str:
+
+    
         """
         Risponde a una singola domanda mantenendo aggiornata la history.
 
@@ -159,6 +161,55 @@ class RAGChatbot:
             self._history = self._history[-max_turns:]
 
         return answer_text
+
+    # Metodo usato dalla ui per ottenere le risposte
+    async def answer_for_ui(self, user_query: str) -> dict:
+        """
+        Versione per l'interfaccia web. Restituisce sia il testo che le fonti
+        strutturate in un dizionario.
+        """
+        chunks = await self.retriever.retrieve(
+            query=user_query,
+            top_k=config.RAG_TOP_K,
+            score_threshold=config.RAG_SCORE_THRESHOLD,
+        )
+        ctx_chunks = chunks[: config.RAG_MAX_CTX_CHUNKS]
+
+        context = self._build_context(ctx_chunks)
+        messages = self._build_messages(user_query, context)
+
+        response = await self._openai.chat.completions.create(
+            model=config.MODEL_NAME,
+            messages=messages,
+            temperature=config.RAG_TEMPERATURE,
+            max_tokens=config.RAG_MAX_TOKENS,
+        )
+
+        answer_text = response.choices[0].message.content or ""
+
+        self._history.append({"role": "user", "content": user_query})
+        self._history.append({"role": "assistant", "content": answer_text})
+
+        max_turns = config.RAG_MAX_HISTORY_TURNS * 2
+        if len(self._history) > max_turns:
+            self._history = self._history[-max_turns:]
+
+        # Raccoglie le fonti uniche
+        seen_urls = set()
+        sources = []
+        for c in ctx_chunks:
+            if c.source_url and c.source_url not in seen_urls:
+                seen_urls.add(c.source_url)
+                sources.append({
+                    "title": c.title or "Documento",
+                    "url": c.source_url,
+                    "score": round(c.score * 100, 1)
+                })
+
+        return {
+            "answer": answer_text,
+            "sources": sources
+        }
 
     def reset_history(self) -> None:
         """Azzera la cronologia della sessione."""

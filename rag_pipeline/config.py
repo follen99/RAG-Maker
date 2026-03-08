@@ -48,7 +48,8 @@ logging.basicConfig(
 
 LM_STUDIO_URL     = os.getenv("LM_STUDIO_URL",     "http://127.0.0.1:1234/v1")
 LM_STUDIO_API_KEY = os.getenv("LM_STUDIO_API_KEY", "lm-studio")
-MODEL_NAME        = os.getenv("MODEL_NAME",         "Qwn/qwen_qwen3.5-0.8b")
+MODEL_NAME        = os.getenv("MODEL_NAME",         "Qwn/qwen_qwen3.5-0.8b")  # Modello più leggero, adatto a CPU e contesti limitati
+# MODEL_NAME        = os.getenv("MODEL_NAME",         "qwen_qwen3.5-2b")  # Modello più performante, ma richiede più risorse
 
 # Limiti modello
 CTX_WINDOW      = int(os.getenv("CTX_WINDOW",      15000))   # Contesto fisico del modello

@@ -27,3 +27,7 @@ python-dotenv
 
 # Vector DB & Embeddings
 chromadb
+
+# Per il frontend
+flask[async]
+asgiref
