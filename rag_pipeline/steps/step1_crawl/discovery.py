@@ -1,160 +1,327 @@
+"""
+steps/step1_crawl/discovery.py
+
+Scoperta URL tramite:
+  1. Sitemap XML (con supporto sitemap-index, gzip, news/video sitemap)
+  2. BFS asincrono su link HTML statici (fallback o integrazione)
+  3. Heuristica: se nessuna sitemap trovata, parte direttamente dal BFS
+"""
+
 import asyncio
+import gzip
 import aiohttp
 import logging
 import re
+from io import BytesIO
 from typing import List, Set
 from urllib.parse import urljoin, urlparse
 from collections import deque
+
 from .utils import canonicalize_url
 from .config import BFS_MAX_DEPTH, BFS_MAX_PAGES
 from .storage import StorageManager
 
 logger = logging.getLogger(__name__)
 
+# Estensioni da escludere dalla coda BFS (non sono pagine HTML)
+_MEDIA_EXT = (
+    '.jpg', '.jpeg', '.png', '.gif', '.webp', '.svg', '.ico',
+    '.pdf', '.zip', '.gz', '.tar', '.rar',
+    '.mp4', '.mp3', '.avi', '.mov', '.wmv', '.flv', '.webm',
+    '.woff', '.woff2', '.ttf', '.eot',
+    '.css', '.js', '.map',
+    '.json', '.xml',
+)
+
+# Percorsi di sitemap standard da provare (in ordine di priorità)
+_SITEMAP_CANDIDATES = [
+    "/sitemap.xml",
+    "/sitemap_index.xml",
+    "/wp-sitemap.xml",          # WordPress 5.5+
+    "/sitemap-index.xml",
+    "/sitemaps/sitemap.xml",
+    "/sitemap/sitemap.xml",
+    "/news-sitemap.xml",
+    "/product-sitemap.xml",
+    "/page-sitemap.xml",
+    "/post-sitemap.xml",
+]
+
+
 class URLDiscoverer:
     def __init__(self, base_url: str, sitemap_url: str, storage: StorageManager):
-        self.base_url = base_url
+        self.base_url = base_url.rstrip("/")
         self.sitemap_url = sitemap_url
         self.storage = storage
 
+    # ──────────────────────────────────────────────────────────────────────────
+    # HTTP helpers
+    # ──────────────────────────────────────────────────────────────────────────
+
     def _get_headers(self) -> dict:
-        """Simula un browser reale per evitare blocchi 403/406 da Cloudflare o Wordfence."""
         return {
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+            "User-Agent": (
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                "AppleWebKit/537.36 (KHTML, like Gecko) "
+                "Chrome/124.0.0.0 Safari/537.36"
+            ),
+            "Accept": (
+                "text/html,application/xhtml+xml,application/xml;"
+                "q=0.9,image/avif,image/webp,*/*;q=0.8"
+            ),
             "Accept-Language": "it-IT,it;q=0.9,en-US;q=0.8,en;q=0.7",
+            "Accept-Encoding": "gzip, deflate, br",
             "Connection": "keep-alive",
             "Upgrade-Insecure-Requests": "1",
         }
 
-    async def fetch_text(self, session: aiohttp.ClientSession, url: str) -> str:
+    async def _fetch(self, session: aiohttp.ClientSession, url: str, timeout: int = 20) -> str:
+        """Fetch robusto. aiohttp gestisce gzip/deflate automaticamente.
+        Per URL .gz (sitemap compresse) decomprime manualmente i byte grezzi."""
         try:
-            # Aggiunto ssl=False per bypassare problemi di certificati su siti vecchi
-            async with session.get(url, timeout=15, ssl=False) as response:
-                if response.status in (200, 301, 302):
-                    return await response.text()
-                else:
-                    logger.debug(f"Fetch ignorato per {url} - Status: {response.status}")
+            async with session.get(
+                url,
+                timeout=aiohttp.ClientTimeout(total=timeout),
+                ssl=False,
+                allow_redirects=True,
+                max_redirects=5,
+            ) as resp:
+                if resp.status >= 400:
+                    logger.debug(f"[FETCH] {resp.status} -> {url}")
+                    return ""
+                # Sitemap compressa: leggi bytes e decomprimi manualmente
+                if url.endswith(".gz"):
+                    raw = await resp.read()
+                    try:
+                        raw = gzip.decompress(raw)
+                    except Exception:
+                        pass
+                    for enc in ("utf-8", "latin-1"):
+                        try:
+                            return raw.decode(enc)
+                        except UnicodeDecodeError:
+                            continue
+                    return raw.decode("utf-8", errors="replace")
+                # Caso normale: aiohttp decodifica automaticamente (gzip, deflate, br)
+                return await resp.text(errors="replace")
+        except asyncio.TimeoutError:
+            logger.debug(f"[FETCH] Timeout -> {url}")
         except Exception as e:
-            logger.debug(f"Fetch fallito per {url}: {e}")
+            logger.debug(f"[FETCH] Errore -> {url}: {e}")
         return ""
 
+    async def _head_exists(self, session: aiohttp.ClientSession, url: str) -> bool:
+        """Verifica rapida se un URL esiste (HEAD request)."""
+        try:
+            async with session.head(
+                url,
+                timeout=aiohttp.ClientTimeout(total=8),
+                ssl=False,
+                allow_redirects=True,
+            ) as resp:
+                return resp.status < 400
+        except Exception:
+            return False
+
+    # ──────────────────────────────────────────────────────────────────────────
+    # Sitemap discovery
+    # ──────────────────────────────────────────────────────────────────────────
+
     async def get_urls_from_sitemap(self) -> List[str]:
+        """
+        Prova a raccogliere URL da sitemap XML.
+        Ordine:
+          1. robots.txt (Sitemap: direttiva)
+          2. URL di sitemap passato esplicitamente
+          3. Percorsi standard (_SITEMAP_CANDIDATES)
+        Ritorna lista vuota se nessuna sitemap trovata/valida.
+        """
         collected: Set[str] = set()
-        
-        # Inizializza la sessione con gli header anti-bot
-        async with aiohttp.ClientSession(headers=self._get_headers()) as session:
-            # 1. Controlla robots.txt
-            robots_txt = await self.fetch_text(session, f"{self.base_url}/robots.txt")
-            sitemaps = [
-                line.split(':', 1)[1].strip() 
-                for line in robots_txt.splitlines() 
-                if line.strip().lower().startswith('sitemap:')
-            ]
-            
-            # Se robots non ha sitemap, prova i percorsi standard
-            if not sitemaps:
-                sitemaps = [
-                    self.sitemap_url, 
-                    f"{self.base_url}/sitemap.xml", 
-                    f"{self.base_url}/sitemap_index.xml",
-                    f"{self.base_url}/wp-sitemap.xml" # Aggiunto wp-sitemap
-                ]
+        tried: Set[str] = set()
 
-            for sm in set(sitemaps):
-                await self._parse_sitemap_recursive(session, sm, collected)
+        connector = aiohttp.TCPConnector(limit=10, ssl=False)
+        async with aiohttp.ClientSession(
+            headers=self._get_headers(), connector=connector
+        ) as session:
 
+            sitemap_seeds: List[str] = []
+
+            # 1. robots.txt
+            robots_txt = await self._fetch(session, f"{self.base_url}/robots.txt")
+            if robots_txt:
+                for line in robots_txt.splitlines():
+                    if line.strip().lower().startswith("sitemap:"):
+                        sm = line.split(":", 1)[1].strip()
+                        if sm:
+                            sitemap_seeds.append(sm)
+
+            # 2. URL esplicito
+            if self.sitemap_url not in sitemap_seeds:
+                sitemap_seeds.append(self.sitemap_url)
+
+            # 3. Candidati standard (solo quelli non già inclusi)
+            for path in _SITEMAP_CANDIDATES:
+                candidate = self.base_url + path
+                if candidate not in sitemap_seeds:
+                    sitemap_seeds.append(candidate)
+
+            seen_seeds: Set[str] = set()  # solo per deduplicare i seeds
+            for sm in sitemap_seeds:
+                if sm in seen_seeds:
+                    continue
+                seen_seeds.add(sm)
+                logger.debug(f"[SITEMAP] Provo: {sm}")
+                before = len(collected)
+                visited: Set[str] = set()  # anti-loop per questa sitemap
+                await self._parse_sitemap_recursive(session, sm, collected, visited)
+                after = len(collected)
+                if after > before:
+                    logger.info(f"[SITEMAP] +{after-before} URL da {sm}")
+
+        logger.info(f"[SITEMAP] Totale URL raccolti: {len(collected)}")
         return list(collected)
 
-    async def _parse_sitemap_recursive(self, session: aiohttp.ClientSession, url: str, collected: Set[str], depth: int = 0):
-        if depth > 4: return
-        
-        xml_content = await self.fetch_text(session, url)
-        if not xml_content: return
+    async def _parse_sitemap_recursive(
+        self,
+        session: aiohttp.ClientSession,
+        url: str,
+        collected: Set[str],
+        tried: Set[str],
+        depth: int = 0,
+    ):
+        if depth > 5 or url in tried:
+            return
+        tried.add(url)
 
-        # Usiamo le Regex al posto di ElementTree per ignorare i namespace e parser errors.
-        # Estraiamo tutti i tag <loc>...</loc>
-        locs = re.findall(r'<loc>\s*(.*?)\s*</loc>', xml_content, re.IGNORECASE)
-        
+        content = await self._fetch(session, url)
+        if not content:
+            logger.debug(f"[SITEMAP] Fetch vuoto o fallito per: {url}")
+            return
+        logger.debug(f"[SITEMAP] Fetch OK per {url} ({len(content)} chars)")
+
+        # Regex tollerante ai namespace (xmlns, xsi, ecc.) - stessa dell'originale
+        locs = re.findall(r'<loc>\s*(.*?)\s*</loc>', content, re.IGNORECASE)
+
         if locs:
-            logger.info(f"Sitemap {url} letta. Trovati {len(locs)} nodi.")
-
-        skip_ext = ('.jpg', '.jpeg', '.png', '.gif', '.pdf', '.json', '.xml', '.css', '.js', '.webp')
-
-        for loc_url in locs:
-            # Se è un'altra sitemap (es. wp-sitemap-posts-page-1.xml), fai ricorsione
-            if loc_url.lower().endswith('.xml'):
-                await self._parse_sitemap_recursive(session, loc_url, collected, depth + 1)
+            logger.info(f'Sitemap {url} letta. Trovati {len(locs)} nodi.')
+        else:
+            # Potrebbe essere una sitemap HTML (rara, ma esiste)
+            locs = re.findall(r'href=["\'](https?://[^"\']+)["\']', content)
+            if locs:
+                logger.info(f'Sitemap HTML {url} letta. Trovati {len(locs)} link.')
             else:
-                # Se è una pagina normale, aggiungila
-                if not loc_url.lower().endswith(skip_ext):
-                    collected.add(canonicalize_url(loc_url))
+                logger.debug(f'Nessun URL trovato in: {url} (primi 200 char: {content[:200]!r})')
+
+        for loc in locs:
+            loc = loc.strip()
+            if not loc:
+                continue
+            # Sitemap index o sub-sitemap
+            if loc.lower().endswith(('.xml', '.xml.gz')):
+                await self._parse_sitemap_recursive(session, loc, collected, tried, depth + 1)
+            else:
+                if not loc.lower().endswith(_MEDIA_EXT):
+                    collected.add(canonicalize_url(loc))
+
+    # ──────────────────────────────────────────────────────────────────────────
+    # BFS discovery
+    # ──────────────────────────────────────────────────────────────────────────
 
     async def crawl_links_bfs(self, start_url: str) -> List[str]:
-        """BFS asincrono con profondità e ripresa da stato precedente."""
-        logger.info(f"[BFS] Avvio da {start_url} (Max Depth: {BFS_MAX_DEPTH})")
+        """
+        BFS asincrono con:
+        - Rispetto robots.txt (Disallow)
+        - Ripresa da stato precedente (resumability)
+        - Concorrenza controllata (semaforo)
+        - Deduplicazione robusta
+        """
+        logger.info(f"[BFS] Avvio da {start_url} (Max depth: {BFS_MAX_DEPTH}, Max pages: {BFS_MAX_PAGES})")
         base_netloc = urlparse(start_url).netloc
-        
+
+        # Carica stato precedente se disponibile
         state = self.storage.load_bfs_state()
         if state:
-            logger.info("[BFS] Ripresa dallo stato precedente (resumability).")
-            bfs_queue = deque(state["queue"])
-            visited = set(state["visited"])
+            logger.info("[BFS] Ripresa dallo stato precedente.")
+            bfs_queue: deque = deque(tuple(item) for item in state["queue"])
+            visited: Set[str] = set(state["visited"])
         else:
             bfs_queue = deque([(canonicalize_url(start_url), 0)])
-            visited = set()
+            visited: Set[str] = set()
 
-        async with aiohttp.ClientSession(headers=self._get_headers()) as session:
-            robots = await self.fetch_text(session, f"{self.base_url}/robots.txt")
-            disallowed = {
-                line.split(':', 1)[1].strip() 
-                for line in robots.splitlines() 
-                if line.strip().lower().startswith('disallow:') and line.split(':', 1)[1].strip()
-            }
+        connector = aiohttp.TCPConnector(limit=15, ssl=False)
+        async with aiohttp.ClientSession(
+            headers=self._get_headers(), connector=connector
+        ) as session:
+
+            # Leggi robots.txt per i path disallowed
+            disallowed: Set[str] = set()
+            robots = await self._fetch(session, f"{self.base_url}/robots.txt")
+            if robots:
+                for line in robots.splitlines():
+                    line = line.strip()
+                    if line.lower().startswith("disallow:"):
+                        path = line.split(":", 1)[1].strip()
+                        if path and path != "/":
+                            disallowed.add(path)
+
+            sem = asyncio.Semaphore(8)  # Max 8 fetch HTML paralleli
+
+            async def fetch_links(url: str) -> List[str]:
+                async with sem:
+                    html = await self._fetch(session, url, timeout=15)
+                if not html:
+                    return []
+                links = []
+                # Cattura href e src (per es. lazy-loaded)
+                for href in re.findall(r'(?:href|src)=["\']((?:https?://|/)[^"\'#\s]+)["\']', html):
+                    href = href.split('#')[0].strip()
+                    if not href or href.startswith(('mailto:', 'tel:', 'javascript:', 'data:')):
+                        continue
+                    absolute = urljoin(url, href)
+                    parsed = urlparse(absolute)
+                    if parsed.netloc != base_netloc:
+                        continue
+                    if parsed.scheme not in ('http', 'https'):
+                        continue
+                    if absolute.lower().endswith(_MEDIA_EXT):
+                        continue
+                    links.append(canonicalize_url(absolute))
+                return links
 
             while bfs_queue and len(visited) < BFS_MAX_PAGES:
-                url, depth = bfs_queue.popleft()
-                if url in visited: continue
-                
-                # Controllo base robots.txt
-                if any(url.startswith(self.base_url + d) for d in disallowed if d != '/'): continue
+                # Processa un batch di URL alla volta (concorrenza)
+                batch_size = min(8, len(bfs_queue))
+                batch = []
+                for _ in range(batch_size):
+                    if not bfs_queue:
+                        break
+                    url, depth = bfs_queue.popleft()
+                    if url in visited:
+                        continue
+                    if any(url.startswith(self.base_url + d) for d in disallowed):
+                        continue
+                    visited.add(url)
+                    if depth < BFS_MAX_DEPTH:
+                        batch.append((url, depth))
 
-                visited.add(url)
-                
+                if not batch:
+                    continue
+
+                # Fetch parallelo
+                results = await asyncio.gather(*[fetch_links(u) for u, _ in batch])
+
+                for (url, depth), new_links in zip(batch, results):
+                    for link in new_links:
+                        if link not in visited:
+                            bfs_queue.append((link, depth + 1))
+
+                # Salva stato ogni 50 URL visitati
                 if len(visited) % 50 == 0:
                     self.storage.save_bfs_state(list(bfs_queue), visited)
 
-                if depth >= BFS_MAX_DEPTH:
-                    continue
-
-                html = await self.fetch_text(session, url)
-                if not html: continue
-
-                # Regex migliorata: cattura sia href="/relativi" che href="https://assoluti"
-                for href in set(re.findall(r'href=["\']([^"\']+)["\']', html)):
-                    # Rimuove ancore e pulisce
-                    href = href.split('#')[0].strip()
-                    if not href or href.startswith(('mailto:', 'tel:', 'javascript:')):
-                        continue
-                        
-                    absolute = urljoin(url, href)
-                    parsed = urlparse(absolute)
-                    
-                    # Salta link esterni
-                    if parsed.netloc != base_netloc or parsed.scheme not in ('http', 'https'): 
-                        continue
-                    
-                    # Salta file multimediali per non inquinare la coda BFS
-                    if absolute.lower().endswith(('.jpg', '.png', '.pdf', '.zip', '.mp4')):
-                        continue
-                    
-                    canon = canonicalize_url(absolute)
-                    if canon not in visited:
-                        bfs_queue.append((canon, depth + 1))
-                
-                # Cortesia verso il server (previene ban da rate-limit)
-                await asyncio.sleep(0.3) 
+                # Piccola pausa per non martellare il server
+                await asyncio.sleep(0.2)
 
         self.storage.clear_bfs_state()
-        logger.info(f"[BFS] Ricerca terminata. Trovati {len(visited)} URL unici.")
+        logger.info(f"[BFS] Completato. URL unici trovati: {len(visited)}")
         return list(visited)

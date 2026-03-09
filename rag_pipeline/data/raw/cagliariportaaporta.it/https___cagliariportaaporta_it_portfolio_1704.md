@@ -1,6 +1,6 @@
 ---
 url: https://cagliariportaaporta.it/portfolio/1704
-hash: f03f6fab7e597d3d1d4f1578a4666a50
+hash: 0631177aa0cddd3eb52a44fffd4034f4
 ---
 
 A seguito dello sciopero Generale che coinvolgerà l’intera giornata di venerdì 17 p.v. saranno garantiti dal servizio di Igiene Ambientale del Comune di Cagliari alcuni servizi inderogabili, di seguito elencati:
@@ -16,5 +16,6 @@ A seguito dello sciopero Generale che coinvolgerà l’intera giornata di venerd
 
 
 Tutti gli altri servizi potranno subire delle interruzioni
-Per scaricare il comunicato stampa clicca qui
+Per scaricare il comunicato stampa [clicca qui](https://cagliariportaaporta.it/wp-content/uploads/2025/10/comunicato-stampa-sciopero-del-17_10_2025-1.pdf)
 **Il servizio riprenderà le sue normali attività sabato 18 ottobre**
+Menu

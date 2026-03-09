@@ -1,6 +1,6 @@
 ---
 url: https://cagliariportaaporta.it/portfolio/modifica-raccolta-quartiere-marina-e-spostamento-bunder-per-lavori-sulla-via-roma
-hash: f111efda8ad61db337f3ab32d05cccbf
+hash: dbeb1cd69cda76908696154a41a8fd43
 ---
 
 In conseguenza della riapertura del tratto di via Roma fra Piazza Ingrao e sino alla Via dei Mille si avvisano le utenze (che attualmente conferiscono nei Bunder ) **che dal giorno 05/02/2025** il servizio di raccolta “porta a porta” per le Utenze Domestiche e le Utenze Non Domestiche ricadenti nelle vie Roma (tra Piazza Ingrao e Via Dei Mille), Regina Margherita (Piazza Ingrao), Porcile, Lepanto, Concezione e Dei Mille riprenderà il suo normale svolgimento con le modalità previste dal calendario di raccolta.
@@ -39,3 +39,4 @@ Sardegna angolo Via Sant’Eulalia.
   * Le **Utenze** **che usufruivano della Corriera Ecologica di Via Roma fronte civico 89, fermata n.5,** **dal giorno 05/02/2025** conferiscono nella fermata N° 4 di Via Roma fronte civico 57 (angolo Via Concezione).
 
 
+Menu

@@ -1,6 +1,6 @@
 ---
 url: https://cagliariportaaporta.it/cookie-policy
-hash: ab69cf395820f89ce941484053ec5a71
+hash: 874a87764a15359ea73d9e6929ed13cb
 ---
 
 Cookie Policy
@@ -27,3 +27,4 @@ Queste funzionalità includono l’incorporamento di contenuti come video o la c
 ### **Come posso controllare le preferenze sui cookie?**
 Se decidi di modificare le tue preferenze in un secondo momento durante la sessione di navigazione, puoi fare clic sulla scheda “Privacy & Cookie Policy” sullo schermo. Questo visualizzerà nuovamente l’avviso di consenso che ti consentirà di modificare le tue preferenze o ritirare completamente il tuo consenso.
 Oltre a ciò, browser diversi forniscono metodi diversi per bloccare ed eliminare i cookie utilizzati dai siti web. Puoi modificare le impostazioni del tuo browser per bloccare/cancellare i cookie. Per saperne di più su come gestire ed eliminare i cookie, visita wikipedia.org, www.allaboutcookies.org.
+Menu

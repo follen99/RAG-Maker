@@ -1,6 +1,6 @@
 ---
 url: https://cagliariportaaporta.it/portfolio/corrieraecologica
-hash: e7eb15f6d1d2413e9a2a96cbd75ec622
+hash: a3add380c065d7ce32ccc8be6767f9d8
 ---
 
 A seguito degli imminenti lavori sull’asse stradale della Via Roma le soste dedicate alla Corriera Ecologica sono temporaneamente così modificate:
@@ -14,3 +14,4 @@ A seguito degli imminenti lavori sull’asse stradale della Via Roma le soste de
 
 
 Domestiche che non conferiscono presso la Corriera Ecologica, secondo le giornate previste dai calendari di raccolta vigenti (ma nella fascia oraria dalle ore 6,00 alle ore 11,30), da effettuarsi nelle intersezioni delle vie Dei Mille, Concezione, Barcellona, Napoli e Baylle con la Via Sardegna. **Il servizio sarà effettuato entro le ore 11,30.**
+Menu

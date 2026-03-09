@@ -470,20 +470,206 @@
                 </div>
             </div>
 
-            <!-- CARD 8: Link a Sezione Profonda -->
+            <!-- CARD 8: Navigazione Completa (SOSTITUISCI quella esistente) -->
             <div class="card" id="deep">
-                <h2>🔗 Navigazione Profonda</h2>
-                <p>Questa sezione contiene link a pagine di secondo e terzo livello:</p>
+                <h2>🔗 Navigazione Sito</h2>
+                <p>Esplora tutte le sezioni del sito per testare il crawling:</p>
+                
                 <div class="nested-section">
-                    <h4>Livello 1: Area Tecnica</h4>
+                    <h4>🏢 Area Aziendale</h4>
+                    <a href="/pricing" class="btn">💰 Pricing</a>
+                    <a href="/careers" class="btn">🎯 Carriere</a>
+                    <a href="/case-studies" class="btn">🏆 Casi di Successo</a>
+                </div>
+                
+                <div class="nested-section">
+                    <h4>🔧 Area Tecnica</h4>
                     <a href="/tech/stack" class="btn">Stack Tecnologico</a>
                     <a href="/tech/api" class="btn">Documentazione API</a>
                 </div>
+                
                 <div class="nested-section">
-                    <h4>Livello 1: Risorse</h4>
+                    <h4>📚 Risorse</h4>
                     <a href="/resources/blog" class="btn">Blog Tecnico</a>
                     <a href="/resources/webinars" class="btn">Webinar Passati</a>
                 </div>
+            </div>
+
+            <!-- CARD: Contenuto in Shadow DOM (difficile da estrarre) -->
+            <div class="card">
+                <h2>👻 Web Component (Shadow DOM)</h2>
+                <p>Questo contenuto è incapsulato in un Web Component:</p>
+                <tech-stats></tech-stats>
+                <script>
+                    class TechStats extends HTMLElement {
+                        constructor() {
+                            super();
+                            const shadow = this.attachShadow({mode: 'open'});
+                            shadow.innerHTML = `
+                                <style>
+                                    :host { display: block; padding: 1rem; background: #f0f0f0; border-radius: 8px; }
+                                    .stat { display: flex; justify-content: space-between; margin: 0.5rem 0; }
+                                </style>
+                                <div class="stat"><span>Modelli deployati:</span> <strong>47</strong></div>
+                                <div class="stat"><span>Token processati/giorno:</span> <strong>2.3B</strong></div>
+                                <div class="stat"><span>Accuracy media:</span> <strong>94.7%</strong></div>
+                                <div class="stat"><span>Uptime SLA:</span> <strong>99.97%</strong></div>
+                                <p style="margin-top:1rem; font-size:0.9rem; color:#666;">
+                                    Dati aggiornati in tempo reale dal monitoring system
+                                </p>
+                            `;
+                        }
+                    }
+                    customElements.define('tech-stats', TechStats);
+                </script>
+            </div>
+
+            <!-- CARD: Contenuto in Canvas (grafici) -->
+            <div class="card">
+                <h2>📈 Performance Metrics (Canvas)</h2>
+                <p>Grafico renderizzato su Canvas HTML5:</p>
+                <canvas id="perfChart" width="400" height="200"></canvas>
+                <div id="chart-data" style="display:none;">
+                    <!-- Dati nascosti per accessibilità/scraping -->
+                    Dati Q1 2024: Latenza media 45ms, Throughput 12k req/s, Error rate 0.02%
+                    Dati Q2 2024: Latenza media 38ms, Throughput 15k req/s, Error rate 0.01%
+                    Dati Q3 2024: Latenza media 32ms, Throughput 18k req/s, Error rate 0.008%
+                </div>
+                <script>
+                    const ctx = document.getElementById('perfChart').getContext('2d');
+                    // Disegna un semplice grafico a linee
+                    ctx.beginPath();
+                    ctx.moveTo(50, 150);
+                    ctx.lineTo(150, 120);
+                    ctx.lineTo(250, 80);
+                    ctx.lineTo(350, 50);
+                    ctx.strokeStyle = '#667eea';
+                    ctx.lineWidth = 3;
+                    ctx.stroke();
+                    // Labels
+                    ctx.fillStyle = '#333';
+                    ctx.fillText('Q1', 50, 170);
+                    ctx.fillText('Q2', 150, 170);
+                    ctx.fillText('Q3', 250, 170);
+                    ctx.fillText('Q4', 350, 170);
+                    ctx.fillText('Latenza (ms)', 10, 20);
+                </script>
+            </div>
+
+            <!-- CARD: Contenuto in SVG -->
+            <div class="card">
+                <h2>🎨 Infografica Tecnologia (SVG)</h2>
+                <svg viewBox="0 0 400 200" style="width:100%; height:auto;">
+                    <rect x="10" y="10" width="380" height="180" fill="#f8f9fa" rx="10"/>
+                    <text x="200" y="40" text-anchor="middle" font-size="16" font-weight="bold" fill="#333">Architettura Data Flow</text>
+                    <rect x="30" y="60" width="80" height="40" fill="#667eea" rx="5"/>
+                    <text x="70" y="85" text-anchor="middle" fill="white" font-size="12">Ingestion</text>
+                    <rect x="160" y="60" width="80" height="40" fill="#764ba2" rx="5"/>
+                    <text x="200" y="85" text-anchor="middle" fill="white" font-size="12">Processing</text>
+                    <rect x="290" y="60" width="80" height="40" fill="#28a745" rx="5"/>
+                    <text x="330" y="85" text-anchor="middle" fill="white" font-size="12">Storage</text>
+                    <path d="M 110 80 L 160 80" stroke="#333" stroke-width="2" marker-end="url(#arrow)"/>
+                    <path d="M 240 80 L 290 80" stroke="#333" stroke-width="2" marker-end="url(#arrow)"/>
+                    <defs>
+                        <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth">
+                            <path d="M0,0 L0,6 L9,3 z" fill="#333"/>
+                        </marker>
+                    </defs>
+                    <text x="200" y="140" text-anchor="middle" font-size="12" fill="#666">
+                        Throughput: 50MB/s | Latency: &lt;100ms
+                    </text>
+                </svg>
+            </div>
+
+            <!-- CARD: Contenuto in iframe -->
+            <div class="card">
+                <h2>🔒 Security Status (Iframe)</h2>
+                <p>Stato sicurezza caricato da sorgente esterna simulata:</p>
+                <iframe srcdoc='
+                    <html>
+                    <body style="font-family: system-ui; margin:0; padding:1rem; background:#e8f5e9;">
+                        <div style="display:flex; align-items:center; gap:0.5rem; color:#2e7d32;">
+                            <span style="font-size:1.5rem;">🔒</span>
+                            <div>
+                                <div style="font-weight:bold;">Sistema Sicuro</div>
+                                <div style="font-size:0.8rem;">Ultimo scan: 2 ore fa</div>
+                            </div>
+                        </div>
+                        <div style="margin-top:0.5rem; font-size:0.9rem;">
+                            <div>Vulnerabilità: 0 critiche, 2 minori</div>
+                            <div>Penetration test: Superato (ISO 27001)</div>
+                            <div>Encryption: AES-256 at rest, TLS 1.3 in transit</div>
+                        </div>
+                    </body>
+                    </html>
+                ' style="width:100%; height:150px; border:none; border-radius:8px;"></iframe>
+            </div>
+
+            <!-- CARD: Contenuto in details/summary (HTML5 nativo) -->
+            <div class="card">
+                <h2>📋 FAQ Tecniche (Details Element)</h2>
+                <details style="margin:0.5rem 0; padding:0.5rem; background:#f5f5f5; border-radius:4px;">
+                    <summary style="cursor:pointer; font-weight:bold;">Come gestite la scalabilità orizzontale?</summary>
+                    <p style="margin-top:0.5rem; padding-left:1rem;">
+                        Utilizziamo Kubernetes con HPA (Horizontal Pod Autoscaler) basato su metriche custom 
+                        (GPU utilization per inference, queue depth per ingestion). Cluster multi-region su 
+                        AWS (eu-west-1, eu-central-1) con Global Accelerator per routing ottimale.
+                    </p>
+                </details>
+                <details style="margin:0.5rem 0; padding:0.5rem; background:#f5f5f5; border-radius:4px;">
+                    <summary style="cursor:pointer; font-weight:bold;">Qual è la strategia di backup?</summary>
+                    <p style="margin-top:0.5rem; padding-left:1rem;">
+                        Backup incrementali ogni 6 ore, full backup giornaliero. Retention: 30 giorni hot 
+                        (S3 Standard), 1 anno warm (S3 Glacier), 7 anni cold (S3 Glacier Deep Archive) 
+                        per compliance GDPR. RTO: 4 ore, RPO: 15 minuti.
+                    </p>
+                </details>
+                <details style="margin:0.5rem 0; padding:0.5rem; background:#f5.5f5; border-radius:4px;">
+                    <summary style="cursor:pointer; font-weight:bold;">Come garantite la privacy dei dati?</summary>
+                    <p style="margin-top:0.5rem; padding-left:1rem;">
+                        Data anonymization pre-ingestion, PII detection con Presidio, field-level encryption 
+                        per dati sensibili. Audit log immutabili su blockchain interna. DPO dedicato e 
+                        Privacy Impact Assessment per ogni nuovo progetto.
+                    </p>
+                </details>
+            </div>
+
+            <!-- CARD: Tabella con sorting dinamico -->
+            <div class="card">
+                <h2>🏅 Classifica Partner Tecnologici (Sortable Table)</h2>
+                <table id="partnerTable" style="width:100%; border-collapse:collapse;">
+                    <thead>
+                        <tr style="background:#667eea; color:white;">
+                            <th onclick="sortTable(0)" style="cursor:pointer; padding:0.5rem;">Partner ↕</th>
+                            <th onclick="sortTable(1)" style="cursor:pointer; padding:0.5rem;">Tipo ↕</th>
+                            <th onclick="sortTable(2)" style="cursor:pointer; padding:0.5rem;">Certificazione ↕</th>
+                            <th onclick="sortTable(3)" style="cursor:pointer; padding:0.5rem;">Progetti ↕</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>Amazon Web Services</td><td>Cloud Provider</td><td>Advanced Consulting</td><td>45</td></tr>
+                        <tr><td>NVIDIA</td><td>Hardware/AI</td><td>Inception Premier</td><td>23</td></tr>
+                        <tr><td>Snowflake</td><td>Data Warehouse</td><td>Elite Partner</td><td>18</td></tr>
+                        <tr><td>Microsoft Azure</td><td>Cloud Provider</td><td>Gold Partner</td><td>34</td></tr>
+                        <tr><td>Databricks</td><td>Analytics</td><td>Consulting Partner</td><td>12</td></tr>
+                    </tbody>
+                </table>
+                <script>
+                    function sortTable(n) {
+                        const table = document.getElementById("partnerTable");
+                        let rows = Array.from(table.rows).slice(1);
+                        let dir = table.getAttribute('data-sort-dir') === 'asc' ? 'desc' : 'asc';
+                        table.setAttribute('data-sort-dir', dir);
+                        
+                        rows.sort((a, b) => {
+                            let x = a.cells[n].textContent;
+                            let y = b.cells[n].textContent;
+                            return dir === 'asc' ? x.localeCompare(y) : y.localeCompare(x);
+                        });
+                        
+                        rows.forEach(row => table.tBodies[0].appendChild(row));
+                    }
+                </script>
             </div>
         </div>
 
@@ -571,6 +757,7 @@
             `;
             event.target.style.display = 'none';
         }
+
 
         // Expand all accordions on load (per scraper)
         window.addEventListener('load', () => {

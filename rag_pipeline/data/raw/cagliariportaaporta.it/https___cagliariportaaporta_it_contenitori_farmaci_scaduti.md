@@ -1,19 +1,19 @@
 ---
 url: https://cagliariportaaporta.it/contenitori-farmaci-scaduti
-hash: b9123a66b663b6099cccfa741fce9f44
+hash: 8244e05f3020ab6cb2a17315cba3cd54
 ---
 
 # Contenitori Farmaci Scaduti
 In questa sezione puoi visualizzare tutte le farmacie in cui potrai conferire i tuoi farmaci scaduti.  
 ---  
 Farmacia | Via | Civico  
-  * «
-  * ‹
-  * 1
-  * 2
-  * 3
-  * ›
-  * »
+  * [«](https://cagliariportaaporta.it/contenitori-farmaci-scaduti/)
+  * [‹](https://cagliariportaaporta.it/contenitori-farmaci-scaduti/)
+  * [1](https://cagliariportaaporta.it/contenitori-farmaci-scaduti/)
+  * [2](https://cagliariportaaporta.it/contenitori-farmaci-scaduti/)
+  * [3](https://cagliariportaaporta.it/contenitori-farmaci-scaduti/)
+  * [›](https://cagliariportaaporta.it/contenitori-farmaci-scaduti/)
+  * [»](https://cagliariportaaporta.it/contenitori-farmaci-scaduti/)
 
   
 Farmacia Severino | Via Bacaredda | 63  

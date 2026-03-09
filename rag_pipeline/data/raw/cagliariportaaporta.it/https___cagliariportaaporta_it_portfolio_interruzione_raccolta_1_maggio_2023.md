@@ -1,6 +1,6 @@
 ---
 url: https://cagliariportaaporta.it/portfolio/interruzione-raccolta-1-maggio-2023
-hash: b32ed7db8002b0e649b613e0dd106433
+hash: 237ecca87506c374630d23b62417c3e4
 ---
 
 **INTERRUZIONE PARZIALE E VARIAZIONE DEI SERVIZI DI RACCOLTA DIFFERENZIATA DEI RIFIUTI**
@@ -18,3 +18,4 @@ In occasione dei festeggiamenti in onore di Sant’Efisio, previsti lunedì 1° 
 Gli altri servizi di raccolta dei rifiuti in centro storico, pur non ricadendo nel servizio corriera ecologica, potrebbero comunque subire dei ritardi legati ai tempi del passaggio del Santo e conseguente termine della processione.
 **Per l’intera giornata gli Ecocentri di Viale Sant’Elia, via San Paolo e l’Isola Ecologica in via Newton resteranno chiusi.**
 **Nel resto della città, nei quartieri non interessati dalle celebrazioni della festa di Sant’Efisio il servizio di raccolta dei rifiuti verrà svolto regolarmente secondo i calendari di raccolta in possesso delle utenze.**
+Menu

@@ -1,6 +1,6 @@
 ---
 url: https://cagliariportaaporta.it/area-movida
-hash: 0b2a92f08a845b3f0e3b757952c29f77
+hash: 993a27c3792414927503a1e517aeb778
 ---
 
 Area movida
@@ -13,3 +13,4 @@ Dovrà indicare:
   * Mq immobile.
 
 
+Menu

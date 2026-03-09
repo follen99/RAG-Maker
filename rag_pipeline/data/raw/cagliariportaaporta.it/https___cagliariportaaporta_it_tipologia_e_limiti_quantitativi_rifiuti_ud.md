@@ -1,6 +1,6 @@
 ---
 url: https://cagliariportaaporta.it/tipologia-e-limiti-quantitativi-rifiuti-ud
-hash: 689e73c0f2d9e978e73094220e337a5b
+hash: 69aeeeacd55b0803c807c4760c5f4676
 ---
 
 Tipologia e limiti quantitativi Utenze Domestiche
@@ -26,11 +26,12 @@ Imballaggi in plastica | 15 01 02 | 200 litri due volte al mese
 Imballaggi in materiali misti (imballaggi in vetro, in latta e in alluminio) | 15 01 06 | 200 litri due volte al mese  
 Contenitori etichettati T/FC metallici, compresi contenitori a pressione | 15 01 10* | 3 pezzi al giorno - 10 pezzi al mese - 20 pezzi all‘anno  
 Contenitori etichettati T/FC, che hanno contenuto sostanze pericolose | 15 01 11* | 3 pezzi al giorno - 10 pezzi al mese - 20 pezzi all‘anno  
-  * «
-  * ‹
-  * 1
-  * 2
-  * ›
-  * »
+  * [«](https://cagliariportaaporta.it/tipologia-e-limiti-quantitativi-rifiuti-ud/)
+  * [‹](https://cagliariportaaporta.it/tipologia-e-limiti-quantitativi-rifiuti-ud/)
+  * [1](https://cagliariportaaporta.it/tipologia-e-limiti-quantitativi-rifiuti-ud/)
+  * [2](https://cagliariportaaporta.it/tipologia-e-limiti-quantitativi-rifiuti-ud/)
+  * [›](https://cagliariportaaporta.it/tipologia-e-limiti-quantitativi-rifiuti-ud/)
+  * [»](https://cagliariportaaporta.it/tipologia-e-limiti-quantitativi-rifiuti-ud/)
 
-
+  
+Menu

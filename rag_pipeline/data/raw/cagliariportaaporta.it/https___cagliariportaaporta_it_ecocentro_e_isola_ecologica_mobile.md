@@ -1,6 +1,6 @@
 ---
 url: https://cagliariportaaporta.it/ecocentro-e-isola-ecologica-mobile
-hash: e9268056cb849fa0defa4e8845765d40
+hash: f6b1cd47d0ab1c9ff19250ad61130f90
 ---
 
 #### Ecocentro e isola ecologica mobile
@@ -17,3 +17,5 @@ Alle sole utenze domestiche è consentito conferire miscugli o scorie di cemento
 Il conferimento dei materiali edili per ogni utenza deve rispettare i seguenti quantitativi:  
 • Ecocentro Comunale: 0,5 metri cubi al mese e di totali 2 metri cubi all’anno.  
 • Isola Ecologica Mobile: 20 litri al giorno
+TIPOLOGIE E Limiti quantitativi per Ecocentri e isole Ecologiche mobili
+[](https://cagliariportaaporta.it/servizio-dedicato-al-settore-extralberghiero/)

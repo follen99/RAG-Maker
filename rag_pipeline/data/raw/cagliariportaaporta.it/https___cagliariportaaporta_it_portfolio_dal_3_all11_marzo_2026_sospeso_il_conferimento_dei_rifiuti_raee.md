@@ -1,6 +1,6 @@
 ---
 url: https://cagliariportaaporta.it/portfolio/dal-3-all11-marzo-2026-sospeso-il-conferimento-dei-rifiuti-raee
-hash: 447137e7cc440ce1b5129f80294aed4f
+hash: bdc72340969ddd28c5c87e417314c309
 ---
 
 **L’indisponibilità da parte dell’impianto di smaltimento convenzionato ha portato alla temporanea limitazione.**
@@ -14,3 +14,4 @@ Nello specifico, fino all’11 marzo compreso non potranno essere conferiti:
 • i cosiddetti grandi bianchi come frigoriferi, lavatrici, lavastoviglie, ecc.;
 • le pile e le batterie di qualsiasi tipologia e dimensione;
 • i piccoli elettrodomestici quali asciugacapelli, telefonici, personal computers, stampanti, frullatori, ecc.
+Menu

@@ -1,8 +1,10 @@
 ---
 url: https://cagliariportaaporta.it/portfolio/modalita-di-conferimento-al-servizo-di-raccolta-dei-rifiuti-urbani-a-seguito-della-modifica-della-chiusura-della-via-roma-utenze-domestiche-e-non-domestiche-che-utilizzano-i-bunder
-hash: d8e465b0d6726ee2a798fa267355fb7b
+hash: 4ad110c77edf38c456bcc245730e0642
 ---
 
+UTENZE DOMESTICHE E NON DOMESTICHE CHE UTILIZZANO I “BUNDER” PER IL CONFERIMENTO DELLE FRAZIONI ORGANICO E MULTIMATERIALEUTENZE NON DOMESTICHE ALLACCIATE AL SERVIZIO DI CORRIERA ECOLOGICAUTENZE NON DOMESTICHE NON ALLACCIATE AL SERVIZIO DI CORRIERA ECOLOGICA CHE USUFRUISCONO DEL SERVIZIO PORTA A PORTA PER TUTTE LE FRAZIONI DI RIFIUTORITIRO RIFIUTI INGOMBRANTIORDINANZA SINDACALE
+UTENZE DOMESTICHE E NON DOMESTICHE CHE UTILIZZANO I “BUNDER” PER IL CONFERIMENTO DELLE FRAZIONI ORGANICO E MULTIMATERIALE
 **UTENZE DOMESTICHE E NON DOMESTICHE CHE UTILIZZANO I “BUNDER” PER IL CONFERIMENTO DELLE FRAZIONI ORGANICO E MULTIMATERIALE**
 Si informano le gentili utenze che, a seguito dell’avvio dei lavori sul nuovo lotto della via Roma, le modalità di conferimento dei rifiuti delle utenze Domestiche e non Domestiche sono così modificate:
 #### **PUNTI DI ESPOSIZIONE**
@@ -72,6 +74,7 @@ Si informano le gentili utenze che, a seguito dell’avvio dei lavori sul nuovo 
 #### – via Baylle dal civico 24 al civico S4 (lato dispari) e dal civico 24 al civico S4 (lato pari)  
 **IMPORTANTE**!! Le giornate e gli orari di esposizione dei rifiuti imballaggi in plastica, imballaggi in carta e secco indifferenziato sono quelli indicati nel calendario di raccolta già consegnato ad singola utenza.
 **La violazione delle prescrizioni indicate comporterà l’irrogazione delle sanzioni previste dal vigente regolamento comunale.**
+UTENZE NON DOMESTICHE ALLACCIATE AL SERVIZIO DI CORRIERA ECOLOGICA
 Il servizio di corriera ecologica per tutto il periodo dei lavori nel secondo lotto della via Roma proseguirà in maniera esclusiva per le frazioni imballaggi in carta e cartone, imballaggi in plastica, multimateriale, organico e secco indifferenziato secondo il calendario e gli orari già forniti alle utenze non Domestiche.
 **Si ricorda che è VIETATA L’ESPOSIZIONE DEI CONTENITORI SU SUOLO PUBBLICO.**
 **LE FERMATE DELLA CORRIERA SONO COSI’ DISLOCATE:**
@@ -80,6 +83,7 @@ Il servizio di corriera ecologica per tutto il periodo dei lavori nel secondo lo
 **Fermata n. 5** – via Roma angolo via Napoli è stata spostata **PROVVISORIAMENTE** nella via Roma al civico 55, nei pressi dell’intersezione della via Concezione.
 **IMPORTANTE!!!** Le fasce orarie di sosta della corriera ecologica nelle sopracitate fermate rimangono invariate rispetto a quelle indicate nei calendari di raccolta già distribuiti alle utenze.
 **La violazione delle prescrizioni indicate comporterà l’irrogazione delle sanzioni previste dal vigente regolamento comunale.**
+UTENZE NON DOMESTICHE NON ALLACCIATE AL SERVIZIO DI CORRIERA ECOLOGICA CHE USUFRUISCONO DEL SERVIZIO PORTA A PORTA PER TUTTE LE FRAZIONI DI RIFIUTO
 **UTENZE NON DOMESTICHE NON ALLACCIATE AL SERVIZIO DI CORRIERA ECOLOGICA CHE USUFRUISCONO DEL SERVIZIO PORTA A PORTA PER TUTTE LE FRAZIONI DI RIFIUTO**
 Si informano le gentili utenze che le giornate di raccolta dei rifiuti e le fasce orarie sono indicate nel calendario di raccolta già consegnato ad ogni singola utenza. Si ricorda che:
   * I contenitori delle diverse frazioni di rifiuto dovranno essere esposti secondo il calendario sulla via pubblica in prossimità del proprio civico, ad eccezione delle vie pedonali e di quelle di recente pedonalizzate;
@@ -104,7 +108,10 @@ Via Roma dal civico 77 al civico 97 (solo lato dispari)
 – via Baylle dal civico 1 al civico 2S (latodispari) e dal civico 2 al civico 22 (lato pari)  
 – via Sardegna dal civico 1 al civico 6SA (lato dispari) e dal civico 2 al civico 58 (lato pari)  
 **La violazione delle prescrizioni indicate comporterà l’irrogazione delle sanzioni previste dal vigente regolamento comunale.**
+RITIRO RIFIUTI INGOMBRANTI
 **RITIRO RIFIUTI INGOMBRANTI**
 Si informano le gentili utenze che ne hanno diritto che il ritiro al piano dei rifiuti ingombranti è temporaneamente sospeso la dove le stesse utenze per via delle modifiche alla viabilità non possono essere raggiunte dai mezzi adibiti alla raccolta stessa. L’esposizione sulla sede stradale dei rifiuti ingombranti da ritirare su prenotazione deve essere fatta secondo le indicazioni che saranno fornite al momento della prenotazione dal personale gestore del servizio.
 **La violazione delle prescrizioni indicate comporterà l’irrogazione delle sanzioni previste dal vigente regolamento comunale.**
-Scarica L’ordinanza
+ORDINANZA SINDACALE
+[Scarica L’ordinanza](https://cagliariportaaporta.it/wp-content/uploads/2025/02/ord_00338_13-02-2025-raccolta-rifiuti-via-roma.pdf "Ordinanza")
+Menu

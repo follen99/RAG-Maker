@@ -1,6 +1,6 @@
 ---
 url: https://cagliariportaaporta.it/servizio-dedicato-al-settore-extralberghiero
-hash: 731c37b4e5a4944c18b9ac55a5b5050a
+hash: 1d9a76704a9b48fc7b6e91ba6e0d4754
 ---
 
 #### Servizio dedicato al settore Extralberghiero
@@ -42,7 +42,7 @@ informazioni sulla tariffa
 I conferimenti di secco indifferenziato oltre il numero minimo annuale (26 ritiri per il 2024 – soggetto a variazione per il 2025) saranno conteggiati ai fini della determinazione della tariffa rifiuti.
 come richiedere l’autorizzazione
 **Scarica qui il modulo:**  
-• Conferimento Rifiuti presso Isole Ecologiche Mobili  
+[• Conferimento Rifiuti presso Isole Ecologiche Mobili](https://cagliariportaaporta.it/wp-content/uploads/2025/05/Modulo_Accesso_Isola__rev_01_04_2025-4.odt)  
 **Invia il modulo compilato a:**  
 PEC: igienesuolo@comune.cagliari.legalmail.it  
 Email ordinaria: igienedelsuolo@comune.cagliari.it  

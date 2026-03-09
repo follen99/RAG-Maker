@@ -1,6 +1,6 @@
 ---
 url: https://cagliariportaaporta.it/portfolio/servizi-di-igiene-urbana-nella-giornata-del-1-maggio-2025
-hash: 7acfe87c908cee271ee4397b3db899fc
+hash: 4843244cf1a0b1116687196f490c48ab
 ---
 
 # SERVIZI DI IGIENE URBANA NELLA GIORNATA DEL 1 MAGGIO 2025
@@ -22,3 +22,4 @@ hash: 7acfe87c908cee271ee4397b3db899fc
 ### Nelle altre fermate il sevizio non potrà essere svolto a causa della chiusura al traffico veicolare delle strade e la conseguente impossibilità di accesso dei mezzi per la raccolta.
 ### Nella giornata del 1 maggio saranno chiusi al pubblico l’Ecocentro in Viale Sant’Elia, l’Ecocentro in via San Paolo, l‘Isola Ecologica in via Newton e l’Isola Ecologica in piazza Puglia.
 ### Nella parte della città che non è interessata dalla festa di Sant’Efisio il servizio di raccolta dei rifiuti verrà svolto regolarmente secondo i calendari di raccolta in possesso delle utenze.
+Menu

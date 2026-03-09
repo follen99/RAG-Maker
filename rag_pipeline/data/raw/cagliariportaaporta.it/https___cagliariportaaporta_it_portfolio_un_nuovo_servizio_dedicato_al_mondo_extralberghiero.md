@@ -1,6 +1,6 @@
 ---
 url: https://cagliariportaaporta.it/portfolio/un-nuovo-servizio-dedicato-al-mondo-extralberghiero
-hash: 103f7f6d05e674a004707ed22db77b3e
+hash: a2eb3b38e2b3ae3384b228ecc8f1304c
 ---
 
 Per venire incontro alle particolari esigenze del modo extralberghiero, nello scorso mese di dicembre è stata attivata l’isola ecologica di piazza Puglia.
@@ -16,8 +16,8 @@ Il servizio si rivolge agli **utenti TARI intestatari di immobili a destinazione
 **_Le strutture ricettive classificate “utenze non domestiche” ai fini TARI continuano ad essere servite con le frequenze del calendario di raccolta porta a porta._**
 Si ricorda che i conferimenti di rifiuto secco indifferenziato superiori al numero minimo di ritiri stabilito annualmente per le utenze domestiche (26 per il 2024; per il 2025 in corso di definizione) saranno conteggiati ai fini della determinazione della tariffa rifiuti
 Il modulo per essere autorizzati al conferimento alla nuova **isola ecologica** all’interno del **parcheggio di Via Puglia mobile** con le modalità sopra descritte, **è scaricabile dal link**
-https://www.comune.cagliari.it/portale/page/it/conferimento_rifiuti_presso_isole_ecologiche_mobili?contentId=SRV12733
-oppure nella sezione MODULISTICA del sito web www.cagliariportaaporta.it**.**
+<https://www.comune.cagliari.it/portale/page/it/conferimento_rifiuti_presso_isole_ecologiche_mobili?contentId=SRV12733>
+oppure nella sezione MODULISTICA del sito web [www.cagliariportaaporta.it](https://www.cagliariportaaporta.it)**.**
 Una volta compilato il modulo dovrà essere inviato a uno dei seguenti indirizzi di posta elettronica:
   * pec:  _igienesuolo@comune.cagliari.legalmail.it_
   * mail ordinaria:  _igienedelsuolo@comune.cagliari.it_
@@ -25,5 +25,6 @@ Una volta compilato il modulo dovrà essere inviato a uno dei seguenti indirizzi
 
 Sarà cura dei competenti uffici dell’Amministrazione Comunale inviare riscontro di accettazione/diniego sull’istanza trasmessa.
 Scarica i moduli
-#### **Modulo Accesso Isola**
-#### **InformativaPrivacy**
+#### **[Modulo Accesso Isola](https://cagliariportaaporta.it/wp-content/uploads/2025/03/Modulo-Accesso-Isola-rev-04-03-2025-1.pdf)**
+#### **[InformativaPrivacy](https://cagliariportaaporta.it/wp-content/uploads/2025/03/InformativaPrivacy.pdf)**
+Menu

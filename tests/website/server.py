@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Server HTTP semplice per servire il sito di test.
-Supporta range requests per i PDF (utile per testing download parziali).
+Supporta range requests per i PDF e routing dinamico.
 """
 
 import http.server
@@ -24,7 +24,25 @@ class TestSiteHandler(http.server.SimpleHTTPRequestHandler):
         super().end_headers()
 
     def do_GET(self):
-        # Log delle richieste per debug
+        # Routing dinamico per URL clean (senza .html)
+        path = self.path
+        
+        # Mappa URL clean ai file HTML
+        routes = {
+            '/': '/index.html',
+            '/pricing': '/company/pricing.html',
+            '/careers': '/company/careers.html',
+            '/case-studies': '/company/case-studies.html',
+            '/tech/stack': '/tech/stack.html',
+            '/tech/api': '/tech/api.html',
+            '/resources/blog': '/resources/blog.html',
+            '/resources/webinars': '/resources/webinars.html',
+        }
+        
+        if path in routes:
+            self.path = routes[path]
+            print(f"[ROUTE] {path} → {self.path}")
+        
         print(f"[REQUEST] {self.command} {self.path}")
         super().do_GET()
 
@@ -39,11 +57,15 @@ if __name__ == "__main__":
         print(f"\n🚀 TestSite Pro in esecuzione su http://localhost:{PORT}")
         print(f"📁 Directory: {DIRECTORY}")
         print("\nPagine disponibili:")
-        print(f"  - http://localhost:{PORT}/")
-        print(f"  - http://localhost:{PORT}/tech/stack")
-        print(f"  - http://localhost:{PORT}/tech/api")
-        print(f"  - http://localhost:{PORT}/resources/blog")
-        print(f"  - http://localhost:{PORT}/resources/webinars")
+        print(f"  - http://localhost:{PORT}/                    (Homepage)")
+        print(f"  - http://localhost:{PORT}/pricing             (Pricing dinamico)")
+        print(f"  - http://localhost:{PORT}/careers             (Offerte lavoro)")
+        print(f"  - http://localhost:{PORT}/case-studies        (Casi di successo)")
+        print(f"  - http://localhost:{PORT}/tech/stack          (Stack tecnologico)")
+        print(f"  - http://localhost:{PORT}/tech/api            (Documentazione API)")
+        print(f"  - http://localhost:{PORT}/resources/blog      (Blog tecnico)")
+        print(f"  - http://localhost:{PORT}/resources/webinars  (Webinar passati)")
+        print(f"\n📄 PDF disponibili in /docs/")
         print("\nPremi Ctrl+C per fermare\n")
 
         try:

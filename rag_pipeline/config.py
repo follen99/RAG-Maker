@@ -36,7 +36,8 @@ VECTOR_DB_DIR  = os.getenv("VECTOR_DB_DIR",  os.path.join(DATA_DIR, "vectorstore
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
 
 logging.basicConfig(
-    level=getattr(logging, LOG_LEVEL, logging.INFO),
+    # level=getattr(logging, LOG_LEVEL, logging.INFO),
+    level=logging.DEBUG,  # Per sviluppo: log dettagliato. Cambiare in INFO o WARNING per produzione.
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
     datefmt="%Y-%m-%d %H:%M:%S",
 )
@@ -46,8 +47,8 @@ logging.basicConfig(
 # LLM — LM Studio (o qualsiasi backend compatibile OpenAI)
 # ══════════════════════════════════════════════════════════════════════════════
 
-# LM_STUDIO_URL     = os.getenv("LM_STUDIO_URL",     "http://127.0.0.1:1234/v1")
-LM_STUDIO_URL     = os.getenv("LM_STUDIO_URL",     "https://0400-34-7-27-186.ngrok-free.app/v1") # servizio 
+LM_STUDIO_URL     = os.getenv("LM_STUDIO_URL",     "http://127.0.0.1:1234/v1")
+# LM_STUDIO_URL     = os.getenv("LM_STUDIO_URL",     "https://a8f4-34-124-151-68.ngrok-free.app/v1") # servizio 
 LM_STUDIO_API_KEY = os.getenv("LM_STUDIO_API_KEY", "lm-studio")
 MODEL_NAME        = os.getenv("MODEL_NAME",         "Qwn/qwen_qwen3.5-0.8b")  # Modello più leggero, adatto a CPU e contesti limitati
 # MODEL_NAME        = os.getenv("MODEL_NAME",         "qwen_qwen3.5-2b")  # Modello più performante, ma richiede più risorse

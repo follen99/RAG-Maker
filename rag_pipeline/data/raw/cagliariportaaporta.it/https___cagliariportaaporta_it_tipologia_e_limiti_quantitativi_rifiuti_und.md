@@ -1,6 +1,6 @@
 ---
 url: https://cagliariportaaporta.it/tipologia-e-limiti-quantitativi-rifiuti-und
-hash: 53b289aaf1ce2034ddc4c42342393051
+hash: c1b5dddc566897fdcc80bcd0590d4b37
 ---
 
 Tipologia e limiti quantitativi Utenze non Domestiche
@@ -22,4 +22,21 @@ Rifiuti plastici | 20 01 39 | 0,5 metri cubi al giorno - 1 metro cubo al mese - 
 rifiuti metallici | 20 01 40 | 5 pezzi due volte al mese  
 sfalci e potature | 20 02 01 | 0,5 metri cubi al giorno - 3 metri cubi al mese  
 rifiuti non differenziati | 20 03 01 | 45 litri al giorno - 90 litri al mese - 450 litri all’anno  
-ingombranti (non RAEE), rifiuti legnosi e imballaggi in legno, imballaggi in materiale tessile, prodotti tessili, rifiuti plastici, lastre in vetro | 20 03 07 | 5 pezzi al giorno - 10 pezzi al mese - 40 pezzi all'anno
+ingombranti (non RAEE), rifiuti legnosi e imballaggi in legno, imballaggi in materiale tessile, prodotti tessili, rifiuti plastici, lastre in vetro | 20 03 07 | 5 pezzi al giorno - 10 pezzi al mese - 40 pezzi all'anno  
+  * [HOME](https://cagliariportaaporta.it/)
+  * [CITTADINO](https://cagliariportaaporta.it/cittadino/)
+  * [IMPRESA](https://cagliariportaaporta.it/impresa/)
+  * [NEWS E COMUNICAZIONI](https://cagliariportaaporta.it/news-e-comunicazioni/)
+  * [ARERA 2020](https://www.deviziaarera2020.com/cagliari/)
+  * [CENTRO DEL RIUSO](https://cagliariportaaporta.it/centro-del-riuso-2/)
+  * [MODULISTICA](https://cagliariportaaporta.it/modulistica/)
+  * ALTRO
+  * INFORMATIVE
+
+
+###### CENTRO INFORMAZIONI
+Via Ciusa 133
+09131 Cagliari CA
+###### MAIL
+info@cagliariportaaporta.it
+**© All rights reserved. De Vizia**
