@@ -108,6 +108,20 @@ python main.py pydantic-ai --no-files
 
 ---
 
+## Valori modelli
+**`config.py` — updated values:**
+
+| Constant | Before | After | Reason |
+|---|---|---|---|
+| `CTX_WINDOW` | 10 000 | **8 192** | Practical safe window for 0.8B on local hardware |
+| `MAX_INPUT_TOKENS` | 5 000 | **6 000** | CTX_WINDOW − output(512) − system(~200) − history(~1050) |
+| `CHUNK_SIZE_TOKENS` | 3 000 | **2 048** | Must fit inside MAX_INPUT_TOKENS with system prompt headroom |
+| `CHUNK_OVERLAP_TOKENS` | 200 | **200** | ~10 % of chunk size, unchanged |
+| `SUMMARY_TOKENS` | 300 | **150** | Carry-over summary; shorter = less overhead for tiny 0.8B |
+| `MIN_TOKENS` | 200 | **100** | Less aggressive skip threshold |
+
+
+
 ## Step 1 — Crawl & Scraping
 
 **Moduli:** `steps/step1_crawl/`  

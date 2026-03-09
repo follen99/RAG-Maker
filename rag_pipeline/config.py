@@ -54,9 +54,10 @@ MODEL_NAME        = os.getenv("MODEL_NAME",         "Qwn/qwen_qwen3.5-0.8b")  # 
 # MODEL_NAME        = os.getenv("MODEL_NAME",         "qwen_qwen3.5-2b")  # Modello più performante, ma richiede più risorse
 
 # Limiti modello
-CTX_WINDOW      = int(os.getenv("CTX_WINDOW",      15000))   # Contesto fisico del modello
-MAX_INPUT_TOKENS = int(os.getenv("MAX_INPUT_TOKENS", 9000))  # Token massimi in input
-RETRY_DELAY     = int(os.getenv("RETRY_DELAY",      5))      # Secondi di attesa su crash
+# Budget 0.8B locale: CTX_WINDOW - RAG_MAX_TOKENS(512) - system(~200) - history 3 turni(~1050) = ~6430 disponibili per input
+CTX_WINDOW       = int(os.getenv("CTX_WINDOW",       8192))  # Finestra pratica sicura per Qwen3.5-0.8B su hardware locale
+MAX_INPUT_TOKENS = int(os.getenv("MAX_INPUT_TOKENS", 6000))  # Budget input effettivo (CTX_WINDOW meno output + overhead)
+RETRY_DELAY      = int(os.getenv("RETRY_DELAY",      5))     # Secondi di attesa su crash
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -79,10 +80,13 @@ CHUNK_SIZE = int(os.getenv("CHUNK_SIZE", 10))  # URL per batch
 # STEP 2 — Extraction / Chunking
 # ══════════════════════════════════════════════════════════════════════════════
 
-CHUNK_SIZE_TOKENS    = int(os.getenv("CHUNK_SIZE_TOKENS",    3000))  # Token per chunk
-CHUNK_OVERLAP_TOKENS = int(os.getenv("CHUNK_OVERLAP_TOKENS", 200))   # Overlap tra chunk
-SUMMARY_TOKENS       = int(os.getenv("SUMMARY_TOKENS",       300))   # Lunghezza carry-over
-MIN_TOKENS           = int(os.getenv("MIN_TOKENS",           50))    # Soglia minima per processare
+# ── 2.0 Chunking generale ────────────────────────────────────────────────────
+# CHUNK_SIZE_TOKENS deve stare dentro MAX_INPUT_TOKENS lasciando spazio al system prompt (~200 token)
+# 2048 è un buon compromesso: abbastanza capiente, molto sotto il limite pratico del modello
+CHUNK_SIZE_TOKENS    = int(os.getenv("CHUNK_SIZE_TOKENS",    2048))  # Token per chunk (< MAX_INPUT_TOKENS - overhead)
+CHUNK_OVERLAP_TOKENS = int(os.getenv("CHUNK_OVERLAP_TOKENS", 200))   # Overlap tra chunk (~10 % del chunk size)
+SUMMARY_TOKENS       = int(os.getenv("SUMMARY_TOKENS",       150))   # Lunghezza carry-over (riassunto chunk precedente)
+MIN_TOKENS           = int(os.getenv("MIN_TOKENS",           100))   # Soglia minima per processare (file più piccoli ignorati)
 
 # ── 2.1 Normalizer ────────────────────────────────────────────────────────────
 # (nessun parametro aggiuntivo: la normalizzazione è sempre attiva)

@@ -1,4 +1,5 @@
 .venv/
 md_files/
 data/
+data.zip
 __pycache__/

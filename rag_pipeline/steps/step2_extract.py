@@ -1,4 +1,9 @@
-from config import RAW_DIR, PROCESSED_DIR, LM_STUDIO_URL, LM_STUDIO_API_KEY, MODEL_NAME, MAX_INPUT_TOKENS, RETRY_DELAY
+from config import (
+    RAW_DIR, PROCESSED_DIR,
+    LM_STUDIO_URL, LM_STUDIO_API_KEY, MODEL_NAME,
+    MAX_INPUT_TOKENS, RETRY_DELAY,
+    CHUNK_SIZE_TOKENS, CHUNK_OVERLAP_TOKENS, SUMMARY_TOKENS, MIN_TOKENS,
+)
 import os
 import asyncio
 import time
@@ -12,11 +17,7 @@ from pydantic_ai.providers.openai import OpenAIProvider
 
 
 from utils import get_site_name
-# --- Configurazione Chunking ---
-CHUNK_SIZE_TOKENS = 3000        # Dimensione di ogni chunk (lascia spazio per context + output)
-CHUNK_OVERLAP_TOKENS = 200      # Sovrapposizione per mantenere continuità
-SUMMARY_TOKENS = 300            # Dimensione massima riassunto "carry-over"
-MIN_TOKENS = 50                # Soglia minima per processare un file (evita file troppo piccoli)
+# Tutti i parametri di chunking/token sono centralizzati in config.py
 
 @dataclass
 class ChunkResult:
