@@ -106,6 +106,11 @@ python main.py pydantic-ai --steps 1 --force
 python main.py pydantic-ai --no-files
 ```
 
+Esecuzione del chatbot:
+1. Carica modelli: LLM(8192) + Embedder(8192)
+2. Lancia backend: `python3 main.py cagliari-porta-a-porta --steps 4`
+3. Lancia Frontend: `python3 app.py cagliari-porta-a-porta`
+
 ---
 
 ## Valori modelli
