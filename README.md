@@ -60,6 +60,9 @@ rag_pipeline/
         └── models.py              # Dataclass: ChunkResult, DocumentMetadata, SemanticChunk
     └── step3_embed/               # Step 3: embedding chunk e store vettoriale
         └── embedder.py            # Generazione embedding ed export su ChromaDB
+    └── step4_retrieve/            # Step 4: chatbot
+        └── chatbot.py             # Implementazione chatbot
+        └── retriever.py           # Interazione con ChromaDB e generazione embedding query
 ```
 
 ---

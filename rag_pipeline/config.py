@@ -86,7 +86,7 @@ CHUNK_SIZE = int(os.getenv("CHUNK_SIZE", 10))  # URL per batch
 CHUNK_SIZE_TOKENS    = int(os.getenv("CHUNK_SIZE_TOKENS",    2048))  # Token per chunk (< MAX_INPUT_TOKENS - overhead)
 CHUNK_OVERLAP_TOKENS = int(os.getenv("CHUNK_OVERLAP_TOKENS", 200))   # Overlap tra chunk (~10 % del chunk size)
 SUMMARY_TOKENS       = int(os.getenv("SUMMARY_TOKENS",       150))   # Lunghezza carry-over (riassunto chunk precedente)
-MIN_TOKENS           = int(os.getenv("MIN_TOKENS",           100))   # Soglia minima per processare (file più piccoli ignorati)
+MIN_TOKENS           = int(os.getenv("MIN_TOKENS",           200))   # Soglia minima per processare (file più piccoli ignorati)
 
 # ── 2.1 Normalizer ────────────────────────────────────────────────────────────
 # (nessun parametro aggiuntivo: la normalizzazione è sempre attiva)
