@@ -9,10 +9,11 @@ from main import KNOWN_SITES
 app = Flask(__name__)
 chatbot_instance = None
 site_name_display = "Sconosciuto"
+site_key_display = "sconosciuto"
 
 @app.route("/")
 def index():
-    return render_template("index.html", site_name=site_name_display)
+    return render_template("index.html", site_name=site_name_display, site_key=site_key_display)
 
 @app.route("/api/chat", methods=["POST"])
 async def chat():
@@ -42,6 +43,7 @@ if __name__ == "__main__":
     # Risoluzione URL
     sitemap_url = KNOWN_SITES.get(args.site, args.site)
     site_name_display = sitemap_url
+    site_key_display = args.site
 
     print(f"Inizializzazione Chatbot per {sitemap_url}...")
     chatbot_instance = RAGChatbot(sitemap_url)

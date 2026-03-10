@@ -21,7 +21,7 @@ URL sito web
 [Step 3] Chunking & Embedding  →  data/vectorstore/<sito>/
     │
     ▼
-[Step 4] Vector Store & Chatbot  →  (da implementare)
+[Step 4] Vector Store & Chatbot  →  implementato con ui
 ```
 
 Ogni step legge dalla directory prodotta dallo step precedente e scrive nella propria, rendendo la pipeline riprendibile e ogni step eseguibile in isolamento.

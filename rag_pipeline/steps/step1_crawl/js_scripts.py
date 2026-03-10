@@ -100,26 +100,92 @@ await (async () => {
     window.scrollTo(0, 0);
     await sleep(300);
 
-    // ── 4. PAGINATED TABLES (max 8 pagine per tabella) ───────────────────────
-    const TABLE_SELECTORS = [
-        'table.ninja_footable',
-        '.dataTables_wrapper table',
-        'table.dataTable',
-        '[data-paginate]',
+    // ── 4. PAGINATED TABLES ───────────────────────────────────────────────────
+
+    // 4a. FooTable / NinjaTable (AJAX pagination) ─────────────────────────────
+    // FooTable carica le righe via AJAX: ogni click su "next" sostituisce il
+    // contenuto del <tbody> con le righe della pagina successiva. Quindi alla
+    // fine del giro dei click, nel DOM c'è SOLO l'ultima pagina visitata.
+    //
+    // Strategia: per ogni pagina visitata, copiamo le righe in una <table>
+    // sostitutiva che accumuliamo fuori dal DOM. Alla fine sostituiamo il
+    // <tbody> originale con tutte le righe raccolte e rimuoviamo la UI di
+    // paginazione, così il markdown generator vede una tabella piatta completa.
+    for (const table of document.querySelectorAll('table.ninja_footable, table.foo-table, table.footable')) {
+        const tbody = table.querySelector('tbody');
+        const tfoot = table.querySelector('tfoot');
+        if (!tbody || !tfoot) continue;
+
+        // Verifica che ci sia davvero paginazione attiva
+        const firstNext = tfoot.querySelector('li[data-page="next"]:not(.disabled)');
+        if (!firstNext) continue; // tabella a pagina unica, niente da fare
+
+        const allRows = []; // accumulatore righe di tutte le pagine
+
+        const MAX_PAGES = 200; // sicurezza anti-loop
+        for (let page = 0; page < MAX_PAGES; page++) {
+            // Cattura le righe della pagina corrente (quelle visibili nel tbody)
+            tbody.querySelectorAll('tr[data-row_id]').forEach(row => {
+                allRows.push(row.cloneNode(true));
+            });
+
+            // Controlla se esiste un "next" non disabilitato
+            const nextLi = tfoot.querySelector('li[data-page="next"]:not(.disabled)');
+            if (!nextLi) break; // siamo all'ultima pagina, usciamo
+
+            const nextLink = nextLi.querySelector('a.footable-page-link');
+            if (!nextLink) break;
+
+            nextLink.click();
+            await sleep(400); // attende il re-render AJAX di FooTable
+        }
+
+        // Sostituisce il tbody con tutte le righe accumulate
+        tbody.innerHTML = '';
+        allRows.forEach(row => tbody.appendChild(row));
+
+        // Rimuove la UI di paginazione per non inquinare il markdown
+        tfoot.remove();
+    }
+
+    // 4b. DataTables ──────────────────────────────────────────────────────────
+    document.querySelectorAll('.dataTables_wrapper table, table.dataTable').forEach(async table => {
+        const wrapper = table.closest('.dataTables_wrapper') || table.parentElement;
+        const MAX_PAGES = 50;
+        for (let page = 0; page < MAX_PAGES; page++) {
+            const nextBtn = wrapper.querySelector(
+                '.paginate_button.next:not(.disabled):not([disabled])'
+            );
+            if (!nextBtn) break;
+            nextBtn.click();
+            await sleep(400);
+        }
+    });
+
+    // 4c. Paginazione generica (aria-label / data-page) ───────────────────────
+    // Cattura altri sistemi di paginazione personalizzati che usano convenzioni
+    // standard (es. [data-page="next"], [aria-label="Next page"])
+    const genericNextSelectors = [
+        '[data-paginate] [data-page="next"]:not(.disabled)',
+        '[aria-label="Next page"]:not([disabled]):not(.disabled)',
+        '[aria-label="next"]:not([disabled]):not(.disabled)',
+        'button[class*="next"]:not([disabled]):not(.disabled)',
     ];
-    for (const sel of TABLE_SELECTORS) {
-        document.querySelectorAll(sel).forEach(async table => {
-            for (let page = 0; page < 8; page++) {
-                const nextBtn = table.querySelector(
-                    '.paginate_button.next:not(.disabled), ' +
-                    '.pagination .next:not(.disabled), ' +
-                    '[aria-label="Next page"]:not([disabled])'
-                );
-                if (!nextBtn) break;
-                nextBtn.click();
-                await sleep(400);
-            }
-        });
+    // Per evitare di ri-cliccare tabelle già gestite sopra, operiamo solo su
+    // elementi NON figli di tabelle già processate
+    const alreadyHandled = new Set(
+        [...document.querySelectorAll('table.ninja_footable, table.foo-table, table.footable, .dataTables_wrapper')]
+    );
+    for (const sel of genericNextSelectors) {
+        const MAX_PAGES = 30;
+        for (let page = 0; page < MAX_PAGES; page++) {
+            const btn = [...document.querySelectorAll(sel)].find(
+                el => ![...alreadyHandled].some(handled => handled.contains(el))
+            );
+            if (!btn) break;
+            btn.click();
+            await sleep(400);
+        }
     }
 
     // ── 5. CARICAMENTO CONTENUTI "LOAD MORE" ────────────────────────────────
