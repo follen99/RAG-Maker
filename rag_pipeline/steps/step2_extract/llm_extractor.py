@@ -10,6 +10,15 @@ Divisione delle responsabilità:
 
 Per documenti lunghi viene applicato lo stesso meccanismo di chunking con
 rolling summary già presente nel progetto.
+
+Nota tokenizer:
+  Il chunker usa cl100k_base (tiktoken/OpenAI) come stima dei token, ma il
+  modello in produzione è Qwen 8B con tokenizer diverso. Per sicurezza i limiti
+  di chunk (_CLEAN_CHUNK_TOKENS) sono impostati al 70% dell'8k di contesto del
+  modello, lasciando margine per system prompt + output.
+  Se vuoi usare il tokenizer nativo di Qwen installa:
+      pip install transformers
+  e sostituisci SmartChunker con QwenAwareChunker (vedi token_utils.py).
 """
 
 import asyncio
@@ -18,33 +27,36 @@ import re
 from datetime import datetime
 from typing import Optional, Tuple
 
-from config import MAX_INPUT_TOKENS, RETRY_DELAY, SUMMARY_TOKENS
+from config import MAX_INPUT_TOKENS, SUMMARY_TOKENS
 
 from .chunker import SmartChunker
-from .llm_client import build_agent, check_lm_studio_status
+from .llm_client import build_agent
 from .models import DocumentMetadata
 from .token_utils import count_tokens, truncate_content
 
 logger = logging.getLogger(__name__)
 
 # ── Prompt pulizia ────────────────────────────────────────────────────────────
+# Prompt compatto: ogni token del system prompt sottrae spazio al contenuto
+# su un modello 8B con finestra 8k. Versione ridotta rispetto alla v1.
 
 _CLEANING_SYSTEM_PROMPT = (
-    "Sei un pre-processore di testi per sistemi RAG. "
-    "Ricevi Markdown grezzo estratto da una pagina web e devi:\n\n"
-    "1. RIMUOVERE: menu di navigazione, footer, cookie banner, link isolati, "
-    "disclaimer ripetitivi, contenuti pubblicitari, testo decorativo.\n"
-    "2. CONSERVARE: tutto il contenuto informativo (testo, tabelle, liste, codice).\n"
-    "3. STRUTTURARE: usa intestazioni Markdown (## / ###) per delimitare sezioni logiche.\n"
-    "4. NON INVENTARE contenuto. NON riassumere. Riscrivi pulito ciò che c'è.\n\n"
+    "Sei un pre-processore testi per RAG. Ricevi Markdown grezzo da una pagina web.\n\n"
+    "FAI:\n"
+    "1. RIMUOVI menu, footer, cookie banner, link isolati, disclaimer ripetitivi.\n"
+    "2. CONSERVA tutto il contenuto informativo (testo, tabelle, liste, codice).\n"
+    "3. STRUTTURA con ## / ### per le sezioni logiche.\n"
+    "4. NON inventare. NON riassumere. Riscrivi pulito ciò che c'è.\n\n"
     "Alla fine scrivi ESATTAMENTE:\n"
-    "[SUMMARY_FOR_NEXT: <2-3 frasi sul contenuto principale>]\n\n"
-    "Se il testo è completamente privo di contenuto utile, rispondi solo con:\n"
+    "[SUMMARY_FOR_NEXT: <2-3 frasi sul contenuto>]\n\n"
+    "Se il testo è privo di contenuto utile, rispondi solo con:\n"
     "[EMPTY_DOCUMENT]"
 )
 
-_CLEAN_CHUNK_TOKENS = 3000
-_CLEAN_OVERLAP_TOKENS = 150
+# ~70% di 8k context window = ~5600 token disponibili per il contenuto,
+# lasciando ~2400 token per system prompt + output generato.
+_CLEAN_CHUNK_TOKENS  = 3500
+_CLEAN_OVERLAP_TOKENS = 100   # overlap ridotto: meno token sprecati, 8B gestisce bene
 
 _cleaning_agent = build_agent(system_prompt=_CLEANING_SYSTEM_PROMPT)
 
@@ -84,6 +96,10 @@ _DOCTYPE_PATTERNS = [
 class LLMExtractor:
     """
     Coordina pulizia LLM + estrazione metadati deterministica.
+
+    NOTA: il controllo di disponibilità di LM Studio NON viene eseguito qui.
+    È responsabilità dell'orchestratore (ExtractionStep.run) verificare lo
+    stato una sola volta prima di avviare il processing parallelo.
     """
 
     async def process(
@@ -93,12 +109,6 @@ class LLMExtractor:
         Returns:
             (testo_pulito, DocumentMetadata)
         """
-        is_ready, msg = check_lm_studio_status()
-        if not is_ready:
-            logger.error(f"LM Studio non pronto: {msg}")
-            await asyncio.sleep(RETRY_DELAY)
-            return text, DocumentMetadata(source_file=source_file, source_url=source_url)
-
         # 1. Pulizia LLM
         cleaned = await self._clean(text)
 
@@ -144,8 +154,7 @@ class LLMExtractor:
                 cleaned, summary = _split_summary_tag(result.output)
                 parts.append(cleaned)
                 previous_summary = summary[: SUMMARY_TOKENS * 4]
-                if not chunk["is_last"]:
-                    await asyncio.sleep(0.3)
+                # Nessun sleep: il semaforo in ExtractionStep gestisce la concorrenza
             except Exception as exc:
                 logger.error(f"  Errore pulizia chunk {i}: {exc}")
                 parts.append(chunk["text"])

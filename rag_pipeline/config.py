@@ -81,12 +81,33 @@ CHUNK_SIZE = int(os.getenv("CHUNK_SIZE", 10))  # URL per batch
 # ══════════════════════════════════════════════════════════════════════════════
 
 # ── 2.0 Chunking generale ────────────────────────────────────────────────────
+
+# ── Parallelismo Step 2 ────────────────────────────────────────────────────────
+# Numero massimo di file processati in parallelo verso LM Studio.
+# Con Qwen 8B su GPU consumer (es. RTX 3090 / 4090):
+#   - 2: sicuro, buona velocità, basso rischio OOM
+#   - 3: ottimale su GPU con 16+ GB VRAM
+#   - 1: equivale al comportamento precedente (seriale)
+# Con CPU only: tenere a 1.
+MAX_PARALLEL_FILES: int = int(os.getenv("MAX_PARALLEL_FILES", "5"))
+
+# ── PDF Vision — dimensione immagine ─────────────────────────────────────────
+# Lato lungo massimo (pixel) dopo il resize delle pagine PDF prima dell'encoding
+# base64. Valori più bassi = meno token visivi = meno pressione sulla KV-cache.
+#
+# Linee guida per modelli locali:
+#   512  — minimo, testo molto compresso, OK per documenti con font grande
+#   768  — buon compromesso per la maggior parte dei documenti (default)
+#   1024 — alta qualità, potrebbe ancora causare 400 su PDF lunghi con poco contesto
+#
+PDF_MAX_IMAGE_PX: int = int(os.getenv("PDF_MAX_IMAGE_PX", "768"))
+
 # CHUNK_SIZE_TOKENS deve stare dentro MAX_INPUT_TOKENS lasciando spazio al system prompt (~200 token)
 # 2048 è un buon compromesso: abbastanza capiente, molto sotto il limite pratico del modello
 CHUNK_SIZE_TOKENS    = int(os.getenv("CHUNK_SIZE_TOKENS",    2048))  # Token per chunk (< MAX_INPUT_TOKENS - overhead)
 CHUNK_OVERLAP_TOKENS = int(os.getenv("CHUNK_OVERLAP_TOKENS", 200))   # Overlap tra chunk (~10 % del chunk size)
 SUMMARY_TOKENS       = int(os.getenv("SUMMARY_TOKENS",       150))   # Lunghezza carry-over (riassunto chunk precedente)
-MIN_TOKENS           = int(os.getenv("MIN_TOKENS",           200))   # Soglia minima per processare (file più piccoli ignorati)
+MIN_TOKENS           = int(os.getenv("MIN_TOKENS",           50))   # Soglia minima per processare (file più piccoli ignorati)
 
 # ── 2.1 Normalizer ────────────────────────────────────────────────────────────
 # (nessun parametro aggiuntivo: la normalizzazione è sempre attiva)

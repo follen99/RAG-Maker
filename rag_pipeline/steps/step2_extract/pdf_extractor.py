@@ -1,20 +1,35 @@
 """
 pdf_extractor.py — Sub-step 2.3b: Estrazione testo da PDF via LLM vision.
 
-Ogni pagina PDF viene renderizzata in PNG (tramite PyMuPDF) e inviata al
-modello LLM con supporto vision (es. Qwen2.5-VL su LM Studio) attraverso
-l'API OpenAI-compatible con contenuto image_url in base64.
+Ogni pagina PDF viene renderizzata in PNG (tramite PyMuPDF), opzionalmente
+ridimensionata, e inviata al modello LLM con supporto vision (es. Qwen2.5-VL
+su LM Studio) attraverso l'API OpenAI-compatible con contenuto image_url
+in base64.
 
-Il testo estratto include tabelle (convertite in Markdown table syntax) e
-viene restituito già strutturato con heading Markdown, pronto per i
-sub-step successivi (SemanticChunker → MetadataEnricher).
+Il testo estratto viene restituito già strutturato con heading Markdown,
+pronto per i sub-step successivi (SemanticChunker → MetadataEnricher).
 
 Dipendenze runtime:
-    pip install PyMuPDF httpx
+    pip install PyMuPDF httpx Pillow
+
+Modifiche v3:
+  - Rimosso check_lm_studio_status() da process(): viene eseguito una sola
+    volta dall'orchestratore prima del loop.
+  - Aggiunto _resize_image(): le immagini vengono scalate a PDF_MAX_IMAGE_PX
+    lato lungo prima dell'encoding base64. Questo riduce drasticamente il
+    numero di token visivi e previene "failed to find a memory slot" sulla
+    KV-cache di LM Studio dopo N file processati.
+  - `detail` cambiato da "high" a "low": su modelli locali 2B-8B non c'è
+    differenza qualitativa apprezzabile ma il costo in token è molto minore.
+  - In caso di HTTP 400 (KV-cache esaurita) viene applicato un cooldown
+    esponenziale prima del retry, invece di riprovare subito.
+  - Log della dimensione immagine (KB) per facilitare il tuning di PDF_DPI
+    e PDF_MAX_IMAGE_PX.
 """
 
 import asyncio
 import base64
+import io
 import logging
 import re
 from pathlib import Path
@@ -32,46 +47,31 @@ try:
 except ImportError:
     _HTTPX_OK = False
 
+try:
+    from PIL import Image as _PILImage
+    _PIL_OK = True
+except ImportError:
+    _PIL_OK = False
+
 from config import (
     LM_STUDIO_API_KEY,
     LM_STUDIO_URL,
     MODEL_NAME,
     PDF_DPI,
     PDF_MAX_PAGES,
+    PDF_MAX_IMAGE_PX,   # lato lungo max immagine dopo resize (default 1024)
     PDF_VISION_MAX_TOKENS,
     RETRY_DELAY,
     PDF_PROVIDER,
     GEMINI_API_KEY,
     GEMINI_MODEL_NAME,
 )
-from .llm_client import check_lm_studio_status
 from .models import DocumentMetadata
 from .token_utils import count_tokens
 
 logger = logging.getLogger(__name__)
 
 # ── Prompt di sistema per l'estrazione da pagina PDF ─────────────────────────
-"""
-_PDF_SYSTEM_PROMPT = (
-    "Sei un estrattore di dati da documenti PDF per sistemi RAG. "
-    "Ricevi l'immagine di una pagina PDF e devi:\n\n"
-    "1. ESTRARRE tutto il testo visibile nella pagina.\n"
-    "2. TABELLE: convertile in formato Markdown (pipe syntax | col1 | col2 |). "
-    "Se una tabella è incompleta (continua nella pagina successiva), "
-    "aggiungila comunque con una nota '<!-- tabella continua -->'.\n"
-    "3. INTESTAZIONI: usa Markdown (# / ## / ###) per titoli e sottotitoli "
-    "riconoscibili dalla formattazione visiva.\n"
-    "4. LISTE: usa - o 1. per elenchi puntati e numerati.\n"
-    "5. NON INVENTARE dati. Estrai solo ciò che è visibile nella pagina.\n"
-    "6. IGNORA: numeri di pagina isolati, intestazioni/piè di pagina "
-    "ripetitivi (es. nome documento + data), watermark.\n\n"
-    "Alla fine scrivi ESATTAMENTE:\n"
-    "[SUMMARY_FOR_NEXT: <2-3 frasi sul contenuto appena estratto>]\n\n"
-    "Se la pagina è vuota, è solo un'immagine/grafico senza testo, "
-    "o il contenuto è illeggibile, rispondi solo con:\n"
-    "[EMPTY_PAGE]"
-)
-"""
 
 _PDF_SYSTEM_PROMPT = (
     "Sei un estrattore di testo da immagini di documenti.\n\n"
@@ -102,6 +102,49 @@ _PDF_SYSTEM_PROMPT = (
 _SUMMARY_RE = re.compile(r"\[SUMMARY_FOR_NEXT:\s*(.*?)\]", re.DOTALL | re.IGNORECASE)
 
 
+def check_pdf_deps() -> Tuple[bool, str]:
+    """Verifica che PyMuPDF e httpx siano installati."""
+    if not _PYMUPDF_OK:
+        return False, "PyMuPDF non installato (pip install PyMuPDF)"
+    if not _HTTPX_OK:
+        return False, "httpx non installato (pip install httpx)"
+    if not _PIL_OK:
+        logger.warning("[PDF] Pillow non installato: resize immagini disabilitato "
+                       "(pip install Pillow). Le immagini potrebbero saturare la KV-cache.")
+    return True, "OK"
+
+
+def _resize_image(img_bytes: bytes, max_px: int) -> bytes:
+    """
+    Ridimensiona l'immagine PNG in modo che il lato lungo non superi max_px.
+    Se Pillow non è disponibile restituisce i bytes originali.
+    Il resize avviene solo se necessario (no upscaling).
+    """
+    if not _PIL_OK or max_px <= 0:
+        return img_bytes
+
+    img = _PILImage.open(io.BytesIO(img_bytes))
+    w, h = img.size
+    longest = max(w, h)
+
+    if longest <= max_px:
+        return img_bytes  # già dentro il limite
+
+    scale = max_px / longest
+    new_w, new_h = int(w * scale), int(h * scale)
+    img = img.resize((new_w, new_h), _PILImage.LANCZOS)
+
+    buf = io.BytesIO()
+    img.save(buf, format="PNG", optimize=True)
+    resized = buf.getvalue()
+
+    logger.debug(
+        f"  [PDF] Resize immagine: {w}×{h} → {new_w}×{new_h} "
+        f"({len(img_bytes)//1024} KB → {len(resized)//1024} KB)"
+    )
+    return resized
+
+
 # ══════════════════════════════════════════════════════════════════════════════
 
 class PdfLLMExtractor:
@@ -110,6 +153,8 @@ class PdfLLMExtractor:
 
     Ogni pagina viene renderizzata separatamente e inviata al modello
     con il contesto della pagina precedente (rolling summary).
+
+    Il controllo di disponibilità LM Studio è delegato all'orchestratore.
     """
 
     def __init__(
@@ -151,16 +196,9 @@ class PdfLLMExtractor:
             logger.error("[PDF] httpx non installato. Esegui: pip install httpx")
             return "", empty_meta
 
-        if PDF_PROVIDER == "gemini":
-            if not GEMINI_API_KEY:
-                logger.error("[PDF] GEMINI_API_KEY non configurata. Impostala nel file .env o usa PDF_PROVIDER=local")
-                return "", empty_meta
-        else:
-            is_ready, msg = check_lm_studio_status()
-            if not is_ready:
-                logger.error(f"[PDF] LM Studio non pronto: {msg}")
-                await asyncio.sleep(RETRY_DELAY)
-                return "", empty_meta
+        if PDF_PROVIDER == "gemini" and not GEMINI_API_KEY:
+            logger.error("[PDF] GEMINI_API_KEY non configurata.")
+            return "", empty_meta
 
         # ── 1. Rendering pagine ──────────────────────────────────────────────
         logger.info(f"  [PDF] Rendering {filename} @ {self.dpi} dpi…")
@@ -171,7 +209,7 @@ class PdfLLMExtractor:
 
         logger.info(f"  [PDF] {len(images)} pagine → estrazione LLM")
 
-        # ── 2. Estrazione pagina per pagina ──────────────────────────────────
+        # ── 2. Estrazione pagina per pagina (sequenziale: rolling summary) ───
         parts: List[str] = []
         previous_summary: str = ""
 
@@ -192,8 +230,7 @@ class PdfLLMExtractor:
         # ── 3. Assemblaggio e metadati ───────────────────────────────────────
         full_text = "\n\n---\n\n".join(parts)
 
-        # Riuso _extract_metadata dal modulo llm_extractor (euristica regex)
-        from .llm_extractor import _extract_metadata  # import locale evita dipendenza circolare
+        from .llm_extractor import _extract_metadata
         metadata = _extract_metadata(full_text, filename, source_url)
         metadata.source_type = "pdf"
         metadata.char_count  = len(full_text)
@@ -216,7 +253,7 @@ class PdfLLMExtractor:
                 )
                 total = self.max_pages
 
-            scale = self.dpi / 72.0  # i PDF usano 72 dpi come unità base
+            scale = self.dpi / 72.0
             mat   = fitz.Matrix(scale, scale)
 
             for page_num in range(total):
@@ -250,13 +287,12 @@ class PdfLLMExtractor:
         total_pages: int,
         previous_summary: str,
     ) -> Tuple[str, str]:
-        """
-        Invia la pagina all'LLM vision e restituisce
-        (testo_estratto, summary_per_pagina_successiva).
-        """
+        # Ridimensiona prima dell'encoding: riduce i token visivi e previene
+        # "failed to find a memory slot" sulla KV-cache di LM Studio.
+        img_bytes = _resize_image(img_bytes, PDF_MAX_IMAGE_PX)
         img_b64 = base64.b64encode(img_bytes).decode("utf-8")
+        logger.debug(f"    [PDF] Immagine pagina {page_num}: {len(img_bytes)//1024} KB")
 
-        # Testo contestuale con rolling summary
         user_text = f"[Pagina {page_num} di {total_pages}]"
         if previous_summary:
             user_text += f"\n\n[Contesto pagina precedente: {previous_summary}]"
@@ -274,14 +310,16 @@ class PdfLLMExtractor:
                             "type": "image_url",
                             "image_url": {
                                 "url": f"data:image/png;base64,{img_b64}",
-                                "detail": "high",
+                                # "low" usa molti meno token visivi rispetto a "high";
+                                # su modelli locali 2B-8B la qualità estratta è equivalente.
+                                "detail": "low",
                             },
                         },
                     ],
                 },
             ],
             "max_tokens": PDF_VISION_MAX_TOKENS,
-            "temperature": 0.1,  # Bassa temperatura: estrazione fedele, non creativa
+            "temperature": 0.1,
         }
 
         max_attempts = 3
@@ -309,12 +347,24 @@ class PdfLLMExtractor:
                     await asyncio.sleep(RETRY_DELAY * (attempt + 1))
 
             except httpx.HTTPStatusError as exc:
+                status = exc.response.status_code
                 logger.warning(
-                    f"    [PDF] HTTP {exc.response.status_code} pagina {page_num} "
+                    f"    [PDF] HTTP {status} pagina {page_num} "
                     f"(tentativo {attempt + 1}/{max_attempts})"
                 )
                 if attempt < max_attempts - 1:
-                    await asyncio.sleep(RETRY_DELAY)
+                    if status == 400:
+                        # 400 = KV-cache esaurita o immagine troppo grande per il
+                        # contesto residuo. Cooldown esponenziale per dare al
+                        # modello il tempo di liberare slot prima del retry.
+                        cooldown = RETRY_DELAY * (2 ** attempt)
+                        logger.info(
+                            f"    [PDF] KV-cache esaurita — cooldown {cooldown}s "
+                            f"prima del retry"
+                        )
+                        await asyncio.sleep(cooldown)
+                    else:
+                        await asyncio.sleep(RETRY_DELAY)
 
             except Exception as exc:
                 logger.warning(
@@ -337,10 +387,6 @@ class PdfLLMExtractor:
         total_pages: int,
         previous_summary: str,
     ) -> Tuple[str, str]:
-        """
-        Invia la pagina a Google Gemini (API cloud) e restituisce
-        (testo_estratto, summary_per_pagina_successiva).
-        """
         img_b64 = base64.b64encode(img_bytes).decode("utf-8")
 
         user_text = f"[Pagina {page_num} di {total_pages}]"
@@ -348,12 +394,13 @@ class PdfLLMExtractor:
             user_text += f"\n\n[Contesto pagina precedente: {previous_summary}]"
         user_text += "\n\nEstrai il contenuto di questa pagina."
 
-        # Combiniamo il system prompt e il prompt utente per compatibilità con modelli 
-        # come Gemma che non supportano "systemInstruction" via API.
         combined_text = f"{_PDF_SYSTEM_PROMPT}\n\n{user_text}"
 
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL_NAME}:generateContent?key={GEMINI_API_KEY}"
-        
+        url = (
+            f"https://generativelanguage.googleapis.com/v1beta/models/"
+            f"{GEMINI_MODEL_NAME}:generateContent?key={GEMINI_API_KEY}"
+        )
+
         payload = {
             "contents": [
                 {
@@ -369,74 +416,51 @@ class PdfLLMExtractor:
                 }
             ],
             "generationConfig": {
-                "temperature": 0.1,
                 "maxOutputTokens": PDF_VISION_MAX_TOKENS,
-            }
+                "temperature": 0.1,
+            },
         }
 
         max_attempts = 3
         for attempt in range(max_attempts):
             try:
-                async with httpx.AsyncClient(timeout=180.0) as client:
-                    resp = await client.post(
-                        url,
-                        json=payload,
-                        headers={"Content-Type": "application/json"},
-                    )
+                async with httpx.AsyncClient(timeout=120.0) as client:
+                    resp = await client.post(url, json=payload)
                     resp.raise_for_status()
                     data = resp.json()
-                    
-                    if "candidates" in data and len(data["candidates"]) > 0:
-                        content = data["candidates"][0]["content"]["parts"][0]["text"]
-                        return _split_summary(content)
-                    else:
-                        logger.warning(f"    [PDF] Risposta imprevista da Gemini per pagina {page_num}: {data}")
+                    content = data["candidates"][0]["content"]["parts"][0]["text"]
+                    return _split_summary(content)
 
             except httpx.TimeoutException:
-                logger.warning(f"    [PDF] Timeout Gemini per pagina {page_num} (tentativo {attempt + 1}/{max_attempts})")
+                logger.warning(
+                    f"    [PDF/Gemini] Timeout pagina {page_num} "
+                    f"(tentativo {attempt + 1}/{max_attempts})"
+                )
                 if attempt < max_attempts - 1:
                     await asyncio.sleep(RETRY_DELAY * (attempt + 1))
 
-            except httpx.HTTPStatusError as exc:
-                logger.warning(f"    [PDF] HTTP {exc.response.status_code} da Gemini per pagina {page_num} (tentativo {attempt + 1}/{max_attempts}): {exc.response.text}")
-                if attempt < max_attempts - 1:
-                    await asyncio.sleep(RETRY_DELAY)
-
             except Exception as exc:
-                logger.warning(f"    [PDF] Errore Gemini per pagina {page_num} (tentativo {attempt + 1}/{max_attempts}): {exc}")
+                logger.warning(
+                    f"    [PDF/Gemini] Errore pagina {page_num} "
+                    f"(tentativo {attempt + 1}/{max_attempts}): {exc}"
+                )
                 if attempt < max_attempts - 1:
                     await asyncio.sleep(RETRY_DELAY)
 
-        logger.error(f"    [PDF] Estrazione Gemini fallita per pagina {page_num} dopo {max_attempts} tentativi")
+        logger.error(
+            f"    [PDF/Gemini] Estrazione fallita per pagina {page_num} "
+            f"dopo {max_attempts} tentativi"
+        )
         return "", ""
 
-# ── Funzioni helper module-level ──────────────────────────────────────────────
 
-def _split_summary(content: str) -> Tuple[str, str]:
-    """
-    Separa il testo estratto dal tag [SUMMARY_FOR_NEXT: ...].
+# ── Helpers ───────────────────────────────────────────────────────────────────
 
-    Returns:
-        (testo_pulito, summary)
-    """
-    m = _SUMMARY_RE.search(content)
-    summary = m.group(1).strip() if m else ""
-    text    = _SUMMARY_RE.sub("", content).strip()
-    return text, summary
-
-
-def check_pdf_deps() -> Tuple[bool, str]:
-    """
-    Verifica la disponibilità delle dipendenze runtime per l'estrazione PDF.
-
-    Returns:
-        (ok, messaggio_errore)
-    """
-    missing = []
-    if not _PYMUPDF_OK:
-        missing.append("PyMuPDF  →  pip install PyMuPDF")
-    if not _HTTPX_OK:
-        missing.append("httpx    →  pip install httpx")
-    if missing:
-        return False, "Dipendenze mancanti:\n  " + "\n  ".join(missing)
-    return True, "OK"
+def _split_summary(text: str) -> Tuple[str, str]:
+    """Estrae [SUMMARY_FOR_NEXT: ...] dall'output LLM."""
+    m = _SUMMARY_RE.search(text)
+    if m:
+        summary = m.group(1).strip()
+        clean = _SUMMARY_RE.sub("", text).strip()
+        return clean, summary
+    return text.strip(), ""
