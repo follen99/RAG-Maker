@@ -22,12 +22,14 @@ Formato enriched_text (iniettato prima del testo del chunk):
     <testo del chunk>
 """
 
-import json
 import logging
 import os
-from typing import List
+from typing import List, TYPE_CHECKING
 
-from config import MANIFEST_FILENAME, METADATA_INJECT_IN_CHUNK
+from config import METADATA_INJECT_IN_CHUNK
+
+if TYPE_CHECKING:
+    from pipeline_registry import PipelineRegistry
 
 from .models import DocumentMetadata, SemanticChunk
 from .token_utils import count_tokens
@@ -37,17 +39,18 @@ logger = logging.getLogger(__name__)
 
 class MetadataEnricher:
     """
-    Arricchisce i chunk con metadati e gestisce il manifest del sito.
+    Arricchisce i chunk con metadati e li salva su disco + DB SQLite.
+
+    Il manifest non è più un file JSON: i metadati dei chunk vengono
+    scritti direttamente in ``PipelineRegistry`` (pipeline.db),
+    condiviso tra Step 2 e Step 3.
     """
 
-    def __init__(self, output_dir: str):
+    def __init__(self, output_dir: str, registry: "PipelineRegistry"):
         self.output_dir = output_dir
         self.chunks_dir = os.path.join(output_dir, "chunks")
-        self.manifest_path = os.path.join(output_dir, MANIFEST_FILENAME)
         os.makedirs(self.chunks_dir, exist_ok=True)
-
-        # Carica manifest esistente (per run incrementali)
-        self._manifest: List[dict] = self._load_manifest()
+        self._registry = registry
 
     # ── API pubblica ──────────────────────────────────────────────────────────
 
@@ -96,20 +99,17 @@ class MetadataEnricher:
     def save_chunks(self, chunks: List[SemanticChunk]) -> None:
         """
         Salva ogni chunk come file .md individuale nella dir chunks/
-        e aggiorna il manifest.json.
+        e aggiorna il registro SQLite (pipeline.db).
         """
         for chunk in chunks:
             self._save_chunk_file(chunk)
-            entry = chunk.to_manifest_entry()
-            # Rimuovi eventuale entry precedente dello stesso chunk_id
-            self._manifest = [
-                e for e in self._manifest if e.get("chunk_id") != chunk.chunk_id
-            ]
-            self._manifest.append(entry)
 
-        self._save_manifest()
+        entries = [chunk.to_manifest_entry() for chunk in chunks]
+        self._registry.save_chunks_batch(entries)
+
         logger.info(
-            f"  [ENRICH] {len(chunks)} chunk salvati | manifest: {len(self._manifest)} entry totali"
+            f"  [ENRICH] {len(chunks)} chunk salvati | "
+            f"totale nel DB: {self._registry.chunk_count()}"
         )
 
     # ── helpers ───────────────────────────────────────────────────────────────
@@ -186,16 +186,3 @@ class MetadataEnricher:
         with open(filepath, "w", encoding="utf-8") as fh:
             fh.write(content)
 
-    def _load_manifest(self) -> List[dict]:
-        if os.path.exists(self.manifest_path):
-            try:
-                with open(self.manifest_path, "r", encoding="utf-8") as fh:
-                    return json.load(fh)
-            except Exception as exc:
-                logger.warning(f"[MANIFEST] Impossibile caricare: {exc}")
-        return []
-
-    def _save_manifest(self) -> None:
-        with open(self.manifest_path, "w", encoding="utf-8") as fh:
-            json.dump(self._manifest, fh, ensure_ascii=False, indent=2)
-        logger.debug(f"[MANIFEST] Salvato: {self.manifest_path}")

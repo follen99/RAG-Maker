@@ -16,14 +16,15 @@ Sub-step per file .pdf (scaricati da Crawl4AI):
                             prefisso ``PDF__`` per tracciabilità sull'origine
 
 Funzionalità aggiuntive:
-  • ProcessingRegistry   — Checkpoint su disco dopo ogni file; tracking
-                           incrementale per saltare file già processati.
-  • overwrite mode       — Se True, azzera il registro e ri-processa tutto.
+  • PipelineRegistry   — Database SQLite (pipeline.db) condiviso con Step 3;
+                         checkpoint atomico dopo ogni file; tracking incrementale
+                         per saltare file già processati.
+  • overwrite mode     — Se True, azzera il registro e ri-processa tutto.
 
 Output:
   data/processed/<sito>/chunks/              — Un .md per chunk con YAML header
-  data/processed/<sito>/manifest.json        — Indice filtrabile per retrieval
-  data/processed/<sito>/processing_registry.json — Tracking incrementale
+  data/processed/<sito>/pipeline.db          — Registro SQLite (sostituisce
+                                               manifest.json + processing_registry.json)
 """
 
 import asyncio
@@ -52,7 +53,7 @@ from .llm_extractor import LLMExtractor
 from .metadata_enricher import MetadataEnricher
 from .normalizer import Normalizer
 from .pdf_extractor import PdfLLMExtractor, check_pdf_deps
-from .processing_registry import ProcessingRegistry
+from .processing_registry import ProcessingRegistry  # shim → PipelineRegistry
 from .semantic_chunker import chunk_document
 from .token_utils import count_tokens
 
@@ -108,8 +109,9 @@ class ExtractionStep:
         self._llm_extractor = LLMExtractor()
         self._pdf_extractor = PdfLLMExtractor()
         self._lang_filter   = _build_language_filter(LANG_FILTER_ENABLED)
-        self._enricher      = MetadataEnricher(self.output_dir)
-        self._registry      = ProcessingRegistry(self.output_dir)
+        # Registry SQLite condiviso tra estrazione (step 2) ed embedding (step 3)
+        self._registry      = ProcessingRegistry(self.site_name, self.output_dir)
+        self._enricher      = MetadataEnricher(self.output_dir, self._registry)
 
     # ── Entry point ──────────────────────────────────────────────────────────
 

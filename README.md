@@ -1,14 +1,12 @@
 ---
-title: "Titolo dell'articolo"
-subtitle: "Sottotitolo opzionale"
+title: "RAG maker"
+subtitle: "Pipeline per trasformare un sito web in un chatbot RAG"
 author:
-  - Mario Rossi
-  - Anna Bianchi
-affiliation: "Università degli Studi di Napoli"
+  - Giuliano Ranauro
+affiliation: "Università degli Studi del Sannio"
 date: "Marzo 2026"
 abstract: |
-  Questo è il testo dell'abstract. Descrive brevemente
-  il contenuto dell'articolo in modo sintetico.
+  Pipeline per la trasformazione automatica di un sito web in un chatbot RAG, con scraping, pulizia LLM, embedding e retrieval. Modulare, containerizzabile e ottimizzata per modelli locali.
 toc: false
 ---
 
@@ -73,6 +71,42 @@ Le sezioni principali della configurazione includono:
     - **`storage.py`:** Salva ogni pagina come file `.md` in `data/raw/<site_name>/`, aggiungendo un header YAML con l'URL sorgente e un hash del contenuto. Persiste anche lo stato del BFS per permettere il ripristino in caso di interruzioni.
 
 ### 4.2. Step 2: Extraction & Cleaning (`steps/step2_extract.py`)
+
+--- 
+### Cambiamenti sul database condiviso tra step 2 e step 3:
+
+**New file: pipeline_registry.py**  
+Core SQLite registry shared between Step 2 and Step 3. Uses WAL mode (no persistent locks after a crash, concurrent reads safe). Two tables:
+- `files` — tracks extraction status (`extract_status`) and embedding status (`embed_status`) per source file per site
+- `chunks` — replaces `manifest.json`; each chunk has an `embedded` flag (0/1) enabling per-chunk incremental checkpointing
+
+**config.py**  
+- Added `PIPELINE_DB_FILENAME = "pipeline.db"` (configurable via env)  
+- Added `EMBED_OVERWRITE` flag (force re-embedding all chunks)  
+- Kept `PROCESSING_REGISTRY_FILENAME` and `MANIFEST_FILENAME` as deprecated legacy constants
+
+**steps/step2_extract/processing_registry.py**  
+Replaced with a 10-line shim that re-exports `PipelineRegistry` as `ProcessingRegistry`. All existing import paths continue to work.
+
+**steps/step2_extract/metadata_enricher.py**  
+Now accepts `registry: PipelineRegistry` in constructor. Calls `registry.save_chunks_batch()` instead of writing `manifest.json`. The `.md` chunk files on disk are preserved as before.
+
+**steps/step2_extract/extractor.py**  
+- `ProcessingRegistry(output_dir)` → `ProcessingRegistry(site_name, output_dir)`  
+- `MetadataEnricher(output_dir)` → `MetadataEnricher(output_dir, registry)` (shared registry instance)
+
+**steps/step3_embed/embedder.py**  
+Complete rewrite using `PipelineRegistry`:
+- Reads only `get_chunks_to_embed()` (delta, not full manifest) → incremental embedding
+- Calls `mark_chunks_embedded(batch_ids)` after each successful batch → crash-safe checkpoint
+- Accepts `overwrite` param → calls `reset_embed_status()` to force re-embedding
+- Logs `already embedded / pending` counts at startup
+
+**main.py**  
+Added `--embed-overwrite` CLI flag, passed to `EmbeddingStep(sitemap_url, overwrite=args.embed_overwrite)`.
+
+**Per-site isolation**: each site's `pipeline.db` lives in `data/processed/<site>/pipeline.db`. Two `PipelineRegistry` instances for different sites use the same schema but all queries are filtered by `site` column — data never mixes.
+---
 
 **Responsabilità:** Trasformare i file Markdown grezzi in chunk semantici puliti e arricchiti di metadati. **Questo è il cuore intelligente della pipeline.**
 

@@ -7,7 +7,7 @@ Sub-step per file .md (da Crawl4AI):
   2.3  llm_extractor.py      -- Pulizia LLM + estrazione metadati strutturati
   2.4  language_filter.py    -- Rilevazione lingua sito + filtro paragrafi
   2.5  semantic_chunker.py   -- Chunking su confini Markdown, fallback token-based
-  2.6  metadata_enricher.py  -- Iniezione metadati + manifest.json per retrieval
+  2.6  metadata_enricher.py  -- Iniezione metadati + salvataggio in pipeline.db
 
 Sub-step per file .pdf (allegati scaricati da Crawl4AI):
   2.3b pdf_extractor.py      -- Rendering PNG (PyMuPDF) + estrazione LLM vision
@@ -15,7 +15,7 @@ Sub-step per file .pdf (allegati scaricati da Crawl4AI):
   2.6  metadata_enricher.py  -- identico al path .md (chunk_id con prefisso PDF__)
 
 Tracking incrementale:
-  processing_registry.py     -- Registro JSON su disco; checkpoint dopo ogni file
+  processing_registry.py     -- Shim: ri-esporta PipelineRegistry (SQLite, pipeline.db)
 
 Unico punto d'ingresso pubblico: ExtractionStep (coerente con step1_crawl).
 """

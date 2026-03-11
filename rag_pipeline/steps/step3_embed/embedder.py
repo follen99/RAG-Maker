@@ -1,137 +1,206 @@
-import os
-import json
+"""
+embedder.py — Step 3: Embedding & indicizzazione su ChromaDB.
+
+Novità rispetto alla versione precedente
+─────────────────────────────────────────
+• Usa PipelineRegistry (SQLite) al posto del manifest.json.
+• Embedding incrementale: vengono processati solo i chunk non ancora
+  embeddati (embedded=0 nel DB). Un'interruzione imprevista non perde
+  il lavoro già fatto (ogni batch viene marcato subito nel DB).
+• Supporto --overwrite via EMBED_OVERWRITE: resetta embedded=0 per
+  tutti i chunk del sito prima di ricominciare.
+• Multi-progetto: ogni sito ha il suo DB separato in pipeline.db.
+"""
+
 import logging
-from typing import List, Dict, Any
+import os
+from collections import defaultdict
+from typing import Dict, List
 
 from openai import AsyncOpenAI
 import chromadb
 
 import config
+from pipeline_registry import PipelineRegistry
 from utils import get_site_name
 
 logger = logging.getLogger(__name__)
 
+
 class EmbeddingStep:
-    def __init__(self, sitemap_url: str):
-        self.site_name = get_site_name(sitemap_url)
+    def __init__(self, sitemap_url: str, overwrite: bool = config.EMBED_OVERWRITE):
+        self.site_name    = get_site_name(sitemap_url)
         self.processed_dir = os.path.join(config.PROCESSED_DIR, self.site_name)
-        self.chunks_dir = os.path.join(self.processed_dir, "chunks")
-        self.manifest_path = os.path.join(self.processed_dir, config.MANIFEST_FILENAME)
         self.vector_db_dir = os.path.join(config.VECTOR_DB_DIR, self.site_name)
+        self.overwrite    = overwrite
+
+        # Registro condiviso con Step 2
+        self._registry = PipelineRegistry(self.site_name, self.processed_dir)
 
     async def run(self) -> None:
         logger.info("--- STEP 3: Embedding & Vector DB ---")
-        if not os.path.exists(self.manifest_path):
-            logger.error(f"Manifest not found: {self.manifest_path}. Eseguire prima lo Step 2.")
+
+        # ── Overwrite: resetta stato embedding, riprocessa tutto ─────────────
+        if self.overwrite:
+            logger.info("[Embedding] Modalità overwrite — reset embedded=0 per tutti i chunk.")
+            self._registry.reset_embed_status()
+
+        # ── Recupera solo i chunk non ancora embeddati ────────────────────────
+        pending = self._registry.get_chunks_to_embed()
+
+        stats = self._registry.embed_stats()
+        logger.info(
+            f"Chunk nel DB: totali={stats['total']} "
+            f"già embeddati={stats['embedded']} "
+            f"da embeddare={stats['pending']}"
+        )
+
+        if not pending:
+            logger.info("Nessun chunk da embeddare. Step 3 completato (nessuna variazione).")
             return
 
-        logger.info("Caricamento del manifest in corso...")
-        with open(self.manifest_path, "r", encoding="utf-8") as f:
-            manifest = json.load(f)
-
-        if not manifest:
-            logger.warning("Manifest vuoto. Nessun chunk da processare.")
-            return
-            
-        logger.info(f"Connessione a LM Studio {config.LM_STUDIO_URL} per embedding con modello {config.EMBEDDING_MODEL}...")
-        
-        # Inizializza il client OpenAI per LM Studio
+        # ── Client LM Studio ──────────────────────────────────────────────────
+        logger.info(
+            f"Connessione a LM Studio {config.LM_STUDIO_URL} "
+            f"con modello {config.EMBEDDING_MODEL}…"
+        )
         client = AsyncOpenAI(
             base_url=config.LM_STUDIO_URL,
-            api_key=config.LM_STUDIO_API_KEY
+            api_key=config.LM_STUDIO_API_KEY,
         )
 
-        logger.info(f"Inizializzazione database vettoriale in {self.vector_db_dir}...")
+        # ── ChromaDB ──────────────────────────────────────────────────────────
+        logger.info(f"Inizializzazione database vettoriale in {self.vector_db_dir}…")
         os.makedirs(self.vector_db_dir, exist_ok=True)
         chroma_client = chromadb.PersistentClient(path=self.vector_db_dir)
-        
-        # Collection name for chroma must be valid (3-63 chars, alphanumeric, starts/ends config pattern)
-        collection_name = self.site_name.replace(".", "-").replace("_", "-")
-        if len(collection_name) < 3:
-            collection_name += "-col"
-        elif len(collection_name) > 63:
-            collection_name = collection_name[:63]
-            
-        # Ensure it doesn't end with hyphen
-        collection_name = collection_name.strip("-")
 
+        collection_name = self._make_collection_name(self.site_name)
         collection = chroma_client.get_or_create_collection(
             name=collection_name,
-            metadata={"hnsw:space": "cosine"}
+            metadata={"hnsw:space": "cosine"},
         )
 
-        texts: List[str] = []
-        metadatas: List[Dict[str, Any]] = []
-        ids: List[str] = []
+        # ── Leggi testi dai file .md on-disk ──────────────────────────────────
+        chunks_dir = os.path.join(self.processed_dir, "chunks")
+        texts:     List[str] = []
+        ids:       List[str] = []
+        metadatas: List[dict] = []
+        valid_items: List[dict] = []
 
-        logger.info(f"Lettura testi da {len(manifest)} chunk...")
-        for item in manifest:
-            chunk_id = item["chunk_id"]
-            chunk_file = os.path.join(self.chunks_dir, f"{chunk_id}.md")
+        for item in pending:
+            chunk_id  = item["chunk_id"]
+            safe_name = chunk_id.replace("/", "_").replace("\\", "_")
+            chunk_file = os.path.join(chunks_dir, f"{safe_name}.md")
+
             if not os.path.exists(chunk_file):
                 logger.warning(f"File mancante per il chunk {chunk_id}, ignorato.")
                 continue
-                
+
             with open(chunk_file, "r", encoding="utf-8") as cf:
                 content = cf.read()
-                
+
             clean_text = self._strip_yaml_header(content)
-            
             texts.append(clean_text)
-            
-            # ChromaDB accepts metadatas as str, int, float, bool
-            meta = {
+            ids.append(chunk_id)
+            metadatas.append({
                 "chunk_index": int(item.get("chunk_index", 0)),
                 "total_chunks": int(item.get("total_chunks", 1)),
                 "source_file": str(item.get("source_file", "")),
                 "source_url": str(item.get("source_url", "")),
                 "doc_type": str(item.get("doc_type", "unknown")),
-                "language": str(item.get("language", "unknown")),
+                "language": str(item.get("language", "")),
                 "date": str(item.get("date", "")),
                 "title": str(item.get("title", "")),
-            }
-            metadatas.append(meta)
-            ids.append(chunk_id)
+            })
+            valid_items.append(item)
+
+        total = len(texts)
+        logger.info(f"Embedding e salvataggio di {total} chunk (batch_size={config.EMBEDDING_BATCH_SIZE})…")
+
+        # ── Dizionario per tracciare quali file hanno tutti i chunk embeddati ─
+        # source_file → (embeddati_in_questo_run, totale_chunk_del_file)
+        file_chunk_totals: Dict[str, int] = {}
+        for item in valid_items:
+            sf = item.get("source_file", "")
+            if sf:
+                file_chunk_totals[sf] = int(item.get("total_chunks", 1))
+
+        file_embedded_counts: Dict[str, int] = defaultdict(int)
 
         batch_size = config.EMBEDDING_BATCH_SIZE
-        total = len(texts)
-        logger.info(f"Embedding e salvataggio di {total} documenti (batch_size={batch_size})...")
-        
-        # Process and ingest in batches
-        for i in range(0, total, batch_size):
-            batch_texts = texts[i:i + batch_size]
-            batch_ids = ids[i:i + batch_size]
-            batch_metadatas = metadatas[i:i + batch_size]
+        n_batches  = (total + batch_size - 1) // batch_size
 
-            # Generate embeddings via LM Studio
+        for i in range(0, total, batch_size):
+            batch_texts     = texts[i:i + batch_size]
+            batch_ids       = ids[i:i + batch_size]
+            batch_metadatas = metadatas[i:i + batch_size]
+            batch_items     = valid_items[i:i + batch_size]
+
             try:
                 response = await client.embeddings.create(
                     input=batch_texts,
-                    model=config.EMBEDDING_MODEL
+                    model=config.EMBEDDING_MODEL,
                 )
-                
-                # Extract embeddings from response
-                embeddings_list = [item.embedding for item in response.data]
+                embeddings_list = [e.embedding for e in response.data]
 
-                # Upsert into Chroma database
                 collection.upsert(
                     ids=batch_ids,
                     documents=batch_texts,
                     embeddings=embeddings_list,
-                    metadatas=batch_metadatas
+                    metadatas=batch_metadatas,
                 )
-                
-                logger.info(f"Processato batch {i // batch_size + 1}/{(total + batch_size - 1) // batch_size}")
-                
-            except Exception as e:
-                logger.error(f"Errore durante la generazione dell'embedding per il batch {i // batch_size + 1}: {e}")
 
-        logger.info(f"Step 3 completato! {total} vettori salvati in: {self.vector_db_dir}")
+                # ── Checkpoint: marca i chunk di questo batch come embeddati ─
+                self._registry.mark_chunks_embedded(batch_ids)
 
-    def _strip_yaml_header(self, text: str) -> str:
-        """Rimuove l'header YAML che inizia e finisce con '---'."""
+                # Conta i chunk embeddati per file sorgente
+                for item in batch_items:
+                    sf = item.get("source_file", "")
+                    if sf:
+                        file_embedded_counts[sf] += 1
+
+                batch_num = i // batch_size + 1
+                logger.info(f"Batch {batch_num}/{n_batches} completato ({len(batch_ids)} chunk)")
+
+            except Exception as exc:
+                logger.error(
+                    f"Errore nel batch {i // batch_size + 1}: {exc}",
+                    exc_info=True,
+                )
+
+        # ── Aggiorna embed_status per i file con tutti i chunk embeddati ──────
+        for source_file, n_done in file_embedded_counts.items():
+            expected = file_chunk_totals.get(source_file, 0)
+            if expected > 0 and n_done >= expected:
+                # Risali al filename originale dal source_file (es. "PDF__stem" o "https___...")
+                # Il campo source_file nei chunk è lo stesso filename usato in files.filename
+                self._registry.mark_file_embedded(source_file)
+
+        final_stats = self._registry.embed_stats()
+        logger.info(
+            f"Step 3 completato! "
+            f"Embeddati={final_stats['embedded']}/{final_stats['total']} | "
+            f"vectorstore: {self.vector_db_dir}"
+        )
+
+    # ── Helpers ───────────────────────────────────────────────────────────────
+
+    @staticmethod
+    def _make_collection_name(site_name: str) -> str:
+        """Normalizza il nome del sito a un nome valido per ChromaDB (3-63 char)."""
+        name = site_name.replace(".", "-").replace("_", "-").strip("-")
+        if len(name) < 3:
+            name += "-col"
+        elif len(name) > 63:
+            name = name[:63].rstrip("-")
+        return name
+
+    @staticmethod
+    def _strip_yaml_header(text: str) -> str:
+        """Rimuove l'header YAML delimitato da '---'."""
         if text.startswith("---"):
             parts = text.split("---", 2)
             if len(parts) >= 3:
                 return parts[2].strip()
         return text.strip()
+

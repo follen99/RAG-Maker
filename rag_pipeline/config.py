@@ -108,8 +108,8 @@ SEMANTIC_MIN_CHUNK_TOKENS = int(os.getenv("SEMANTIC_MIN_CHUNK_TOKENS", "100"))
 SEMANTIC_MAX_CHUNK_TOKENS = int(os.getenv("SEMANTIC_MAX_CHUNK_TOKENS", "1500"))
 
 # ── 2.6 Metadata Enricher ────────────────────────────────────────────────────
-METADATA_INJECT_IN_CHUNK = os.getenv("METADATA_INJECT_IN_CHUNK", "true").lower() == "true"
-MANIFEST_FILENAME        = os.getenv("MANIFEST_FILENAME", "manifest.json")
+METADATA_INJECT_IN_CHUNK = os.getenv("METADATA_INJECT_IN_CHUNK", "true").lower() == "true"# MANIFEST_FILENAME è mantenuto per compatibilità con codice legacy e lettura
+# da file esistenti, ma il manifest è ora gestito dal DB SQLite (pipeline.db).MANIFEST_FILENAME        = os.getenv("MANIFEST_FILENAME", "manifest.json")
 
 # ── 2.7 PDF Extraction ───────────────────────────────────────────────────────
 PDF_EXTRACTION_ENABLED = os.getenv("PDF_EXTRACTION_ENABLED", "true").lower() == "true"
@@ -128,12 +128,22 @@ PDF_MAX_PAGES      = int(os.getenv("PDF_MAX_PAGES",      "20"))
 # non dovrebbe superare ~1500 token netti; 2000 lascia margine.
 PDF_VISION_MAX_TOKENS = int(os.getenv("PDF_VISION_MAX_TOKENS", "2000"))
 
-# ── 2.8 Processing Registry (tracking incrementale) ──────────────────────────
-# Nome del file JSON che traccia i file già processati per run incrementali.
+# ── 2.8 Pipeline Registry (tracking incrementale condiviso Step 2 + Step 3) ──
+# Il registro è ora un database SQLite (pipeline.db) per sito, nella directory
+# data/processed/<site>/. Nessun file JSON separato per manifest o registry.
+PIPELINE_DB_FILENAME = os.getenv("PIPELINE_DB_FILENAME", "pipeline.db")
+
+# PROCESSING_REGISTRY_FILENAME mantenuto per compatibilità con eventuali
+# riferimenti legacy, ma non viene più usato dalla pipeline.
 PROCESSING_REGISTRY_FILENAME = os.getenv("PROCESSING_REGISTRY_FILENAME", "processing_registry.json")
+
 # Se True, ogni run ri-processa tutti i file ignorando il registro.
 # Corrisponde al flag --overwrite nella CLI.
 OVERWRITE_EXISTING = os.getenv("OVERWRITE_EXISTING", "false").lower() == "true"
+
+# Se True, forza il re-embedding di tutti i chunk anche se già embeddati.
+# Utile dopo aver cambiato modello di embedding o ricreato il vectorstore.
+EMBED_OVERWRITE = os.getenv("EMBED_OVERWRITE", "false").lower() == "true"
 
 
 # ══════════════════════════════════════════════════════════════════════════════
