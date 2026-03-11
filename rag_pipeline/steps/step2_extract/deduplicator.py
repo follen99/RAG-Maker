@@ -4,9 +4,11 @@ deduplicator.py — Sub-step 2.2: Deduplicazione documenti intra-sito.
 Scenario target: stesso sito, stesso run — una notizia pubblicata in più
 categorie, o pagine con contenuto quasi identico (es. versione stampabile).
 
-Strategie:
+Strategie (sempre attive quando il sub-step è abilitato):
   1. Hash esatto (SHA-256): documenti identici al 100%.
   2. MinHash + LSH (Jaccard su shingle di 5 parole): near-duplicates.
+     Se datasketch non è installato, MinHash viene disabilitato con un warning
+     e solo l'hash esatto rimane attivo.
 
 Lo stato è in-memory per la durata dello step. Non viene persistito su
 disco perché la deduplicazione cross-run non è un requisito.
@@ -45,19 +47,15 @@ class Deduplicator:
         self,
         threshold: float = 0.85,
         num_perm: int = 128,
-        exact_enabled: bool = True,
-        minhash_enabled: bool = True,
     ):
         self.threshold = threshold
         self.num_perm = num_perm
-        self.exact_enabled = exact_enabled
-        self.minhash_enabled = minhash_enabled and _MINHASH_AVAILABLE
 
         # sha256 → doc_id
         self._exact_hashes: Dict[str, str] = {}
 
         self._lsh: Optional["MinHashLSH"] = None
-        if self.minhash_enabled:
+        if _MINHASH_AVAILABLE:
             self._lsh = MinHashLSH(threshold=self.threshold, num_perm=self.num_perm)
 
         self._registered: Set[str] = set()
@@ -71,14 +69,13 @@ class Deduplicator:
         """
         clean = self._normalize(text)
 
-        if self.exact_enabled:
-            h = self._sha256(clean)
-            if h in self._exact_hashes:
-                original = self._exact_hashes[h]
-                logger.debug(f"[DEDUP] Esatto: {doc_id} == {original}")
-                return True, f"exact_duplicate_of:{original}"
+        h = self._sha256(clean)
+        if h in self._exact_hashes:
+            original = self._exact_hashes[h]
+            logger.debug(f"[DEDUP] Esatto: {doc_id} == {original}")
+            return True, f"exact_duplicate_of:{original}"
 
-        if self.minhash_enabled and self._lsh is not None:
+        if self._lsh is not None:
             mh = self._minhash(clean)
             results = self._lsh.query(mh)
             if results:
@@ -94,10 +91,9 @@ class Deduplicator:
             return
         clean = self._normalize(text)
 
-        if self.exact_enabled:
-            self._exact_hashes[self._sha256(clean)] = doc_id
+        self._exact_hashes[self._sha256(clean)] = doc_id
 
-        if self.minhash_enabled and self._lsh is not None:
+        if self._lsh is not None:
             key = doc_id.replace(" ", "_")
             try:
                 self._lsh.insert(key, self._minhash(clean))

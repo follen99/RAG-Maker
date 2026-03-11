@@ -21,17 +21,18 @@ Sub-step per file .pdf:
   enrich_save   (2.6) — identico al path .md
 
 Configurazione (config.py / .env):
-  STEP2_ENABLED_SUBSTEPS = "normalize,deduplicate,llm_clean,lang_filter,chunk,enrich_save"
+  STEP2_ENABLED_SUBSTEPS = "normalize,deduplicate,llm_clean,pdf_extract,lang_filter,chunk,enrich_save"
   Stringa vuota ("") = salta l'intero Step 2.
-  pdf_extract viene abilitato automaticamente se PDF_EXTRACTION_ENABLED=true
-  e "enrich_save" è in STEP2_ENABLED_SUBSTEPS.
+
+  pdf_extract viene eseguito solo sui file .pdf presenti nella dir downloads/.
+  Se pdf_extract non è in STEP2_ENABLED_SUBSTEPS, i file PDF vengono ignorati.
 
 Regole di compatibilità con Step 3:
   - "enrich_save" deve essere sempre presente per produrre chunk nel DB.
-  - Se "llm_clean" è assente, il testo normalizzato va direttamente al chunker.
-  - Se "normalize" è assente, il testo raw viene usato tal quale (sconsigliato).
   - Se "chunk" è assente ma "enrich_save" è presente, il testo viene salvato
     come chunk singolo (compatibilità garantita ma qualità RAG ridotta).
+  - Se "normalize" è assente, il testo raw viene usato tal quale (sconsigliato).
+  - Se "llm_clean" è assente, il testo normalizzato va direttamente al chunker.
 
 Timing:
   Al termine viene loggato il tempo totale e per ogni sub-step.
@@ -46,15 +47,11 @@ from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Optional, Set, Tuple
 
 from config import (
-    DEDUP_EXACT_HASH,
-    DEDUP_MINHASH_ENABLED,
     DEDUP_MINHASH_THRESHOLD,
     DEDUP_MINHASH_NUM_PERM,
-    LANG_FILTER_ENABLED,
     LANG_FILTER_MIN_CONFIDENCE,
     MIN_TOKENS,
     OVERWRITE_EXISTING,
-    PDF_EXTRACTION_ENABLED,
     PROCESSED_DIR,
     RAW_DIR,
     MAX_PARALLEL_FILES,
@@ -107,9 +104,7 @@ _LLM_SUBSTEPS: frozenset = frozenset({SUBSTEP_LLM_CLEAN, SUBSTEP_PDF_EXTRACT})
 # ── Timing ────────────────────────────────────────────────────────────────────
 
 class StepTimer:
-    """
-    Accumula i tempi di esecuzione per sub-step (thread/async safe per append).
-    """
+    """Accumula i tempi di esecuzione per sub-step (thread/async safe per append)."""
 
     def __init__(self) -> None:
         self._totals: Dict[str, float] = defaultdict(float)
@@ -172,9 +167,8 @@ class _FileCtx:
 
 # ── Helper ────────────────────────────────────────────────────────────────────
 
-def _build_language_filter(enabled: bool) -> "Optional[LanguageFilter]":
-    if not enabled:
-        return None
+def _build_language_filter() -> LanguageFilter:
+    """Costruisce il LanguageFilter leggendo la config di ambiente."""
     site_lang     = os.getenv("LANG_SITE_LANGUAGE") or None
     raw_secondary = os.getenv("LANG_ACCEPTED_SECONDARY", "en")
     accepted      = {l.strip() for l in raw_secondary.split(",") if l.strip()}
@@ -199,7 +193,7 @@ class ExtractionStep:
       5. Inserirlo nella pipeline corretta (_MD_PIPELINE e/o _PDF_PIPELINE)
       6. Aggiungerlo a STEP2_ENABLED_SUBSTEPS nel config per abilitarlo
 
-    Come rimuovere (disabilitare) un sub-step:
+    Come disabilitare un sub-step:
       Rimuovere il suo ID da STEP2_ENABLED_SUBSTEPS — zero modifiche al codice.
     """
 
@@ -216,13 +210,11 @@ class ExtractionStep:
         self._deduplicator  = Deduplicator(
             threshold=DEDUP_MINHASH_THRESHOLD,
             num_perm=DEDUP_MINHASH_NUM_PERM,
-            exact_enabled=DEDUP_EXACT_HASH,
-            minhash_enabled=DEDUP_MINHASH_ENABLED,
         )
         self._dedup_lock    = asyncio.Lock()
         self._llm_extractor = LLMExtractor()
         self._pdf_extractor = PdfLLMExtractor()
-        self._lang_filter   = _build_language_filter(LANG_FILTER_ENABLED)
+        self._lang_filter   = _build_language_filter()
         self._registry      = ProcessingRegistry(self.site_name, self.output_dir)
         self._enricher      = MetadataEnricher(self.output_dir, self._registry)
         self._semaphore     = asyncio.Semaphore(max(1, MAX_PARALLEL_FILES))
@@ -249,14 +241,21 @@ class ExtractionStep:
             logger.warning(f"[Config] Sub-step non riconosciuti ignorati: {unknown}")
             self._enabled -= unknown
 
-        # ── Auto-inject pdf_extract ────────────────────────────────────────────────────
-        # pdf_extract non va inserito in STEP2_ENABLED_SUBSTEPS: viene abilitato
-        # automaticamente se PDF_EXTRACTION_ENABLED=true ed enrich_save e' attivo.
-        # Disabilitarlo richiede PDF_EXTRACTION_ENABLED=false.
-        if PDF_EXTRACTION_ENABLED and SUBSTEP_ENRICH_SAVE in self._enabled:
-            self._enabled.add(SUBSTEP_PDF_EXTRACT)
+        # ── Validazione coerenza ───────────────────────────────────────────────
+        if self._enabled and SUBSTEP_ENRICH_SAVE not in self._enabled:
+            logger.warning(
+                "[Config] 'enrich_save' non è in STEP2_ENABLED_SUBSTEPS: "
+                "Step 3 non troverà dati nel DB. Aggiungilo o svuota la lista."
+            )
+        if SUBSTEP_CHUNK in self._enabled and SUBSTEP_ENRICH_SAVE not in self._enabled:
+            logger.warning(
+                "[Config] 'chunk' attivo senza 'enrich_save': i chunk prodotti "
+                "non verranno salvati."
+            )
 
-        # ── Ordine di esecuzione per tipo file ────────────────────────────
+        # ── Ordine di esecuzione per tipo file ─────────────────────────────────
+        # I sub-step non in self._enabled vengono silenziosamente saltati in
+        # _process_file: non serve duplicare la logica di abilitazione qui.
         self._MD_PIPELINE: Tuple[str, ...] = (
             SUBSTEP_NORMALIZE,
             SUBSTEP_DEDUP,
@@ -311,8 +310,9 @@ class ExtractionStep:
         md_files: List[str] = sorted(
             f for f in os.listdir(self.input_dir) if f.endswith(_MD_EXT)
         )
+        # I PDF vengono raccolti solo se pdf_extract è abilitato
         pdf_files: List[str] = []
-        if PDF_EXTRACTION_ENABLED and os.path.isdir(self.downloads_dir):
+        if SUBSTEP_PDF_EXTRACT in self._enabled and os.path.isdir(self.downloads_dir):
             pdf_files = sorted(
                 f for f in os.listdir(self.downloads_dir) if f.endswith(_PDF_EXT)
             )
@@ -402,17 +402,6 @@ class ExtractionStep:
                         self._registry.mark(filename, "filtered", source_type=source_type)
                         return "filtered"
 
-                # Avviso se i chunk non verranno salvati
-                if (
-                    SUBSTEP_CHUNK    in self._enabled and
-                    SUBSTEP_ENRICH_SAVE not in self._enabled and
-                    ctx.raw_chunks
-                ):
-                    logger.warning(
-                        f"  [WARN] {filename}: 'chunk' attivo ma 'enrich_save' "
-                        f"disabilitato — Step 3 non troverà dati per questo file."
-                    )
-
                 self._registry.mark(
                     filename, "ok",
                     chunks=len(ctx.raw_chunks),
@@ -496,8 +485,6 @@ class ExtractionStep:
 
     async def _sub_lang_filter(self, ctx: _FileCtx) -> None:
         """2.4 — Rilevazione lingua e filtraggio paragrafi non attesi."""
-        if self._lang_filter is None:
-            return
         text = ctx.text or ctx.raw_content
         lang, conf = self._lang_filter.detect(text)
         if ctx.metadata and not ctx.metadata.language:
@@ -524,7 +511,7 @@ class ExtractionStep:
                 ctx.raw_chunks = [("", text)]
                 logger.debug("  [2.6] nessun chunk: testo intero usato come chunk singolo")
 
-        # Fallback: metadati minimi se llm_clean è stato saltato
+        # Fallback: metadati minimi se llm_clean (e pdf_extract) sono stati saltati
         if ctx.metadata is None:
             ctx.metadata = DocumentMetadata(
                 source_file  = ctx.filename,

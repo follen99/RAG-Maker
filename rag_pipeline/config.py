@@ -76,119 +76,71 @@ CONCURRENT_DOWNLOADS = int(os.getenv("CONCURRENT_DOWNLOADS", 5))
 CHUNK_SIZE = int(os.getenv("CHUNK_SIZE", 10))  # URL per batch
 
 
-# ── Sub-step Step 2 ──────────────────────────────────────────────────────────
-# Elenco dei sub-step da eseguire, in ordine, separati da virgola.
-# Rimuovere un ID dalla lista per saltare quel sub-step.
+# ══════════════════════════════════════════════════════════════════════════════
+# STEP 2 — Extract & Process
+# ══════════════════════════════════════════════════════════════════════════════
+
+# Elenco dei sub-step da eseguire, nell'ordine desiderato, separati da virgola.
+# Sub-step disponibili per file .md:
+#   normalize, deduplicate, llm_clean, lang_filter, chunk, enrich_save
+# Sub-step disponibili per file .pdf:
+#   pdf_extract, lang_filter, chunk, enrich_save
+#   (pdf_extract viene eseguito solo sui file .pdf, ignorato per i .md)
+#
 # Stringa vuota ("") = salta l'intero Step 2.
-#
-# ID validi (in ordine di esecuzione):
-#   normalize      — normalizzazione UTF-8/unicode/whitespace
-#   deduplicate    — deduplicazione SHA-256 + MinHash/LSH
-#   llm_clean      — pulizia boilerplate via LLM (richiede LM Studio)
-#   lang_filter    — filtro lingua
-#   chunk          — chunking semantico / token-based
-#   enrich_save    — arricchimento metadati + salvataggio su disco e DB
-#
-# Per i PDF, "pdf_extract" viene aggiunto automaticamente al posto di
-# "llm_clean" quando PDF_EXTRACTION_ENABLED=true.
-#
-# Esempi:
-#   Solo chunking (testo già pulito):
-#     STEP2_ENABLED_SUBSTEPS=normalize,chunk,enrich_save
-#   Salta la pulizia LLM (più veloce, qualità minore):
-#     STEP2_ENABLED_SUBSTEPS=normalize,deduplicate,lang_filter,chunk,enrich_save
-#   Step 2 completo (default):
-#     STEP2_ENABLED_SUBSTEPS=normalize,deduplicate,llm_clean,lang_filter,chunk,enrich_save
+# NOTA: "enrich_save" deve essere sempre presente per produrre output per Step 3.
+#       Se "chunk" è assente ma "enrich_save" è presente, il testo viene salvato
+#       come chunk singolo (qualità RAG ridotta ma compatibilità garantita).
 STEP2_ENABLED_SUBSTEPS: str = os.getenv(
     "STEP2_ENABLED_SUBSTEPS",
-    "normalize,deduplicate,llm_clean,lang_filter,chunk,enrich_save",
-    # "normalize,deduplicate,lang_filter,chunk,enrich_save",
+    # "normalize,deduplicate,llm_clean,pdf_extract,lang_filter,chunk,enrich_save",
+    "normalize,deduplicate,pdf_extract,lang_filter,chunk,enrich_save",
 )
 
 # ── Parallelismo Step 2 ────────────────────────────────────────────────────────
-# Numero massimo di file processati in parallelo verso LM Studio.
-# Con Qwen 8B su GPU consumer (es. RTX 3090 / 4090):
-#   - 2: sicuro, buona velocità, basso rischio OOM
-#   - 3: ottimale su GPU con 16+ GB VRAM
-#   - 1: equivale al comportamento precedente (seriale)
-# Con CPU only: tenere a 1.
 MAX_PARALLEL_FILES: int = int(os.getenv("MAX_PARALLEL_FILES", "5"))
 
-# ── PDF Vision — dimensione immagine ─────────────────────────────────────────
-# Lato lungo massimo (pixel) dopo il resize delle pagine PDF prima dell'encoding
-# base64. Valori più bassi = meno token visivi = meno pressione sulla KV-cache.
-#
-# Linee guida per modelli locali:
-#   512  — minimo, testo molto compresso, OK per documenti con font grande
-#   768  — buon compromesso per la maggior parte dei documenti (default)
-#   1024 — alta qualità, potrebbe ancora causare 400 su PDF lunghi con poco contesto
-#
-PDF_MAX_IMAGE_PX: int = int(os.getenv("PDF_MAX_IMAGE_PX", "768"))
-
-# CHUNK_SIZE_TOKENS deve stare dentro MAX_INPUT_TOKENS lasciando spazio al system prompt (~200 token)
-# 2048 è un buon compromesso: abbastanza capiente, molto sotto il limite pratico del modello
-CHUNK_SIZE_TOKENS    = int(os.getenv("CHUNK_SIZE_TOKENS",    2048))  # Token per chunk (< MAX_INPUT_TOKENS - overhead)
-CHUNK_OVERLAP_TOKENS = int(os.getenv("CHUNK_OVERLAP_TOKENS", 200))   # Overlap tra chunk (~10 % del chunk size)
-SUMMARY_TOKENS       = int(os.getenv("SUMMARY_TOKENS",       150))   # Lunghezza carry-over (riassunto chunk precedente)
-MIN_TOKENS           = int(os.getenv("MIN_TOKENS",           50))   # Soglia minima per processare (file più piccoli ignorati)
-
-# ── 2.1 Normalizer ────────────────────────────────────────────────────────────
-# (nessun parametro aggiuntivo: la normalizzazione è sempre attiva)
+# ── Token budgets ─────────────────────────────────────────────────────────────
+# CHUNK_SIZE_TOKENS deve stare dentro MAX_INPUT_TOKENS lasciando spazio
+# al system prompt (~200 token). 2048 è un buon compromesso.
+CHUNK_SIZE_TOKENS    = int(os.getenv("CHUNK_SIZE_TOKENS",    2048))
+CHUNK_OVERLAP_TOKENS = int(os.getenv("CHUNK_OVERLAP_TOKENS", 200))
+SUMMARY_TOKENS       = int(os.getenv("SUMMARY_TOKENS",       150))
+MIN_TOKENS           = int(os.getenv("MIN_TOKENS",           50))
 
 # ── 2.2 Deduplicator ─────────────────────────────────────────────────────────
-DEDUP_EXACT_HASH        = os.getenv("DEDUP_EXACT_HASH", "true").lower() == "true"
-DEDUP_MINHASH_ENABLED   = os.getenv("DEDUP_MINHASH_ENABLED", "true").lower() == "true"
 DEDUP_MINHASH_THRESHOLD = float(os.getenv("DEDUP_MINHASH_THRESHOLD", "0.85"))
 DEDUP_MINHASH_NUM_PERM  = int(os.getenv("DEDUP_MINHASH_NUM_PERM", "128"))
 
-# ── 2.4 Language Filter ──────────────────────────────────────────────────────
-LANG_FILTER_ENABLED        = os.getenv("LANG_FILTER_ENABLED", "true").lower() == "true"
+# ── 2.4 Language Filter ───────────────────────────────────────────────────────
 LANG_FILTER_MIN_CONFIDENCE = float(os.getenv("LANG_FILTER_MIN_CONFIDENCE", "0.85"))
-LANG_FILTER_MAX_SECONDARY  = float(os.getenv("LANG_FILTER_MAX_SECONDARY", "0.15"))
 
-# ── 2.5 Semantic Chunker ─────────────────────────────────────────────────────
+# ── 2.5 Semantic Chunker ──────────────────────────────────────────────────────
 CHUNKING_STRATEGY         = os.getenv("CHUNKING_STRATEGY", "semantic")  # "semantic" | "token"
 SEMANTIC_MIN_CHUNK_TOKENS = int(os.getenv("SEMANTIC_MIN_CHUNK_TOKENS", "100"))
 SEMANTIC_MAX_CHUNK_TOKENS = int(os.getenv("SEMANTIC_MAX_CHUNK_TOKENS", "1500"))
 
-# ── 2.6 Metadata Enricher ────────────────────────────────────────────────────
-METADATA_INJECT_IN_CHUNK = os.getenv("METADATA_INJECT_IN_CHUNK", "true").lower() == "true"# MANIFEST_FILENAME è mantenuto per compatibilità con codice legacy e lettura
-# da file esistenti, ma il manifest è ora gestito dal DB SQLite (pipeline.db).MANIFEST_FILENAME        = os.getenv("MANIFEST_FILENAME", "manifest.json")
+# ── 2.6 Metadata Enricher ─────────────────────────────────────────────────────
+METADATA_INJECT_IN_CHUNK = os.getenv("METADATA_INJECT_IN_CHUNK", "true").lower() == "true"
 
-# ── 2.7 PDF Extraction ───────────────────────────────────────────────────────
-PDF_EXTRACTION_ENABLED = os.getenv("PDF_EXTRACTION_ENABLED", "true").lower() == "true"
-PDF_PROVIDER           = os.getenv("PDF_PROVIDER",           "local")  # "local" o "gemini"
-GEMINI_API_KEY         = os.getenv("GEMINI_API_KEY",         "")
-GEMINI_MODEL_NAME      = os.getenv("GEMINI_MODEL_NAME",      "gemma-3-27b-it")
-# DPI di rendering delle pagine PDF → PNG.
+# ── 2.7 PDF Extraction ────────────────────────────────────────────────────────
+PDF_PROVIDER      = os.getenv("PDF_PROVIDER", "local")  # "local" | "gemini"
+GEMINI_API_KEY    = os.getenv("GEMINI_API_KEY", "")
+GEMINI_MODEL_NAME = os.getenv("GEMINI_MODEL_NAME", "gemma-3-27b-it")
 # 150 dpi: buon rapporto qualità/dimensione per modelli vision su hardware locale.
-# Aumentare a 200-300 dpi solo se il modello fatica a leggere testi piccoli.
-PDF_DPI            = int(os.getenv("PDF_DPI",            "150"))
-# Limite pagine per PDF: evita OOM su documenti molto lunghi.
-# Le pagine in eccesso vengono scartate con un warning nel log.
-PDF_MAX_PAGES      = int(os.getenv("PDF_MAX_PAGES",      "20"))
-# Token massimi di output per pagina nella chiamata vision.
-# Con Qwen3.5 0.8B/2B e contesto 8K la risposta per singola pagina
-# non dovrebbe superare ~1500 token netti; 2000 lascia margine.
+PDF_DPI               = int(os.getenv("PDF_DPI",               "150"))
+PDF_MAX_PAGES         = int(os.getenv("PDF_MAX_PAGES",         "20"))
+PDF_MAX_IMAGE_PX      = int(os.getenv("PDF_MAX_IMAGE_PX",      "768"))
 PDF_VISION_MAX_TOKENS = int(os.getenv("PDF_VISION_MAX_TOKENS", "2000"))
 
-# ── 2.8 Pipeline Registry (tracking incrementale condiviso Step 2 + Step 3) ──
-# Il registro è ora un database SQLite (pipeline.db) per sito, nella directory
-# data/processed/<site>/. Nessun file JSON separato per manifest o registry.
+# ── Pipeline Registry (tracking incrementale condiviso Step 2 + Step 3) ───────
 PIPELINE_DB_FILENAME = os.getenv("PIPELINE_DB_FILENAME", "pipeline.db")
 
-# PROCESSING_REGISTRY_FILENAME mantenuto per compatibilità con eventuali
-# riferimenti legacy, ma non viene più usato dalla pipeline.
-PROCESSING_REGISTRY_FILENAME = os.getenv("PROCESSING_REGISTRY_FILENAME", "processing_registry.json")
-
-# Se True, ogni run ri-processa tutti i file ignorando il registro.
-# Corrisponde al flag --overwrite nella CLI.
+# Se True, ogni run ri-processa tutti i file ignorando il registro (--overwrite).
 OVERWRITE_EXISTING = os.getenv("OVERWRITE_EXISTING", "false").lower() == "true"
 
-# Se True, forza il re-embedding di tutti i chunk anche se già embeddati.
-# Utile dopo aver cambiato modello di embedding o ricreato il vectorstore.
+# Se True, forza il re-embedding di tutti i chunk (utile dopo cambio modello).
 EMBED_OVERWRITE = os.getenv("EMBED_OVERWRITE", "false").lower() == "true"
-
 
 # ══════════════════════════════════════════════════════════════════════════════
 # STEP 3 — Embedding
