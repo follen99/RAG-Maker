@@ -93,12 +93,21 @@ CHUNK_SIZE = int(os.getenv("CHUNK_SIZE", 10))  # URL per batch
 #       come chunk singolo (qualità RAG ridotta ma compatibilità garantita).
 STEP2_ENABLED_SUBSTEPS: str = os.getenv(
     "STEP2_ENABLED_SUBSTEPS",
-    # "normalize,deduplicate,llm_clean,pdf_extract,lang_filter,chunk,enrich_save",
-    "normalize,deduplicate,pdf_extract,lang_filter,chunk,enrich_save",
+    # "normalize,link_filter,deduplicate,llm_clean,pdf_extract,lang_filter,chunk,enrich_save",
+    "normalize,link_filter,deduplicate,pdf_extract,lang_filter,chunk,enrich_save",
 )
 
 # ── Parallelismo Step 2 ────────────────────────────────────────────────────────
 MAX_PARALLEL_FILES: int = int(os.getenv("MAX_PARALLEL_FILES", "5"))
+
+# ── 2.1b Link Filter ──────────────────────────────────────────────────────────
+# Frazione massima di righe-link tollerata prima di scartare il file.
+# Abbassare per un filtro più aggressivo (es. 0.4 = max 40% righe-link).
+LINK_FILTER_MAX_LINK_RATIO    = float(os.getenv("LINK_FILTER_MAX_LINK_RATIO",    "0.5"))
+# Token minimi di testo informativo residuo dopo la rimozione dei link.
+# Alzare per un filtro più aggressivo (es. 60 = almeno 60 token non-link).
+LINK_FILTER_MIN_USEFUL_TOKENS = int(os.getenv("LINK_FILTER_MIN_USEFUL_TOKENS",   "40"))
+
 
 # ── Token budgets ─────────────────────────────────────────────────────────────
 # CHUNK_SIZE_TOKENS deve stare dentro MAX_INPUT_TOKENS lasciando spazio
@@ -106,7 +115,7 @@ MAX_PARALLEL_FILES: int = int(os.getenv("MAX_PARALLEL_FILES", "5"))
 CHUNK_SIZE_TOKENS    = int(os.getenv("CHUNK_SIZE_TOKENS",    2048))
 CHUNK_OVERLAP_TOKENS = int(os.getenv("CHUNK_OVERLAP_TOKENS", 200))
 SUMMARY_TOKENS       = int(os.getenv("SUMMARY_TOKENS",       150))
-MIN_TOKENS           = int(os.getenv("MIN_TOKENS",           50))
+MIN_TOKENS           = int(os.getenv("MIN_TOKENS",           550))
 
 # ── 2.2 Deduplicator ─────────────────────────────────────────────────────────
 DEDUP_MINHASH_THRESHOLD = float(os.getenv("DEDUP_MINHASH_THRESHOLD", "0.85"))

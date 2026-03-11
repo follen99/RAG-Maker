@@ -7,7 +7,8 @@ Architettura a sub-step configurabili:
   solo una modifica a STEP2_ENABLED_SUBSTEPS nel config.
 
 Sub-step per file .md (da Crawl4AI):
-  normalize     (2.1) — UTF-8, unicode NFC, whitespace
+  normalize     (2.1) — UTF-8, unicode NFC, whitespace + espansione tabelle KV
+  link_filter   (2.1b)— Scarta file a basso contenuto (solo link / navigazione)
   deduplicate   (2.2) — SHA-256 esatto + MinHash/LSH
   llm_clean     (2.3) — Pulizia boilerplate LLM + metadati deterministici
   lang_filter   (2.4) — Rilevazione lingua e filtro paragrafi
@@ -21,7 +22,7 @@ Sub-step per file .pdf:
   enrich_save   (2.6) — identico al path .md
 
 Configurazione (config.py / .env):
-  STEP2_ENABLED_SUBSTEPS = "normalize,deduplicate,llm_clean,pdf_extract,lang_filter,chunk,enrich_save"
+  STEP2_ENABLED_SUBSTEPS = "normalize,link_filter,deduplicate,llm_clean,pdf_extract,lang_filter,chunk,enrich_save"
   Stringa vuota ("") = salta l'intero Step 2.
 
   pdf_extract viene eseguito solo sui file .pdf presenti nella dir downloads/.
@@ -61,6 +62,7 @@ from utils import get_site_name
 
 from .deduplicator import Deduplicator
 from .language_filter import LanguageFilter
+from .link_filter import LinkFilter
 from .llm_client import check_lm_studio_status
 from .llm_extractor import LLMExtractor
 from .metadata_enricher import MetadataEnricher
@@ -78,17 +80,19 @@ _PDF_EXT = ".pdf"
 
 # ── Sub-step ID canonici ──────────────────────────────────────────────────────
 
-SUBSTEP_NORMALIZE   = "normalize"
-SUBSTEP_DEDUP       = "deduplicate"
-SUBSTEP_LLM_CLEAN   = "llm_clean"
-SUBSTEP_PDF_EXTRACT = "pdf_extract"
-SUBSTEP_LANG_FILTER = "lang_filter"
-SUBSTEP_CHUNK       = "chunk"
-SUBSTEP_ENRICH_SAVE = "enrich_save"
+SUBSTEP_NORMALIZE    = "normalize"
+SUBSTEP_LINK_FILTER  = "link_filter"
+SUBSTEP_DEDUP        = "deduplicate"
+SUBSTEP_LLM_CLEAN    = "llm_clean"
+SUBSTEP_PDF_EXTRACT  = "pdf_extract"
+SUBSTEP_LANG_FILTER  = "lang_filter"
+SUBSTEP_CHUNK        = "chunk"
+SUBSTEP_ENRICH_SAVE  = "enrich_save"
 
 # Ordine canonico usato per il log del timing
 ALL_SUBSTEPS: Tuple[str, ...] = (
     SUBSTEP_NORMALIZE,
+    SUBSTEP_LINK_FILTER,
     SUBSTEP_DEDUP,
     SUBSTEP_LLM_CLEAN,
     SUBSTEP_PDF_EXTRACT,
@@ -207,6 +211,7 @@ class ExtractionStep:
 
         # ── Componenti ────────────────────────────────────────────────────────
         self._normalizer    = Normalizer()
+        self._link_filter   = LinkFilter()
         self._deduplicator  = Deduplicator(
             threshold=DEDUP_MINHASH_THRESHOLD,
             num_perm=DEDUP_MINHASH_NUM_PERM,
@@ -223,6 +228,7 @@ class ExtractionStep:
         # ── Registro sub-step ─────────────────────────────────────────────────
         self._substep_fns: Dict[str, Callable] = {
             SUBSTEP_NORMALIZE:   self._sub_normalize,
+            SUBSTEP_LINK_FILTER: self._sub_link_filter,
             SUBSTEP_DEDUP:       self._sub_deduplicate,
             SUBSTEP_LLM_CLEAN:   self._sub_llm_clean,
             SUBSTEP_PDF_EXTRACT: self._sub_pdf_extract,
@@ -258,6 +264,7 @@ class ExtractionStep:
         # _process_file: non serve duplicare la logica di abilitazione qui.
         self._MD_PIPELINE: Tuple[str, ...] = (
             SUBSTEP_NORMALIZE,
+            SUBSTEP_LINK_FILTER,
             SUBSTEP_DEDUP,
             SUBSTEP_LLM_CLEAN,
             SUBSTEP_LANG_FILTER,
@@ -424,12 +431,21 @@ class ExtractionStep:
     # ══════════════════════════════════════════════════════════════════════════
 
     async def _sub_normalize(self, ctx: _FileCtx) -> None:
-        """2.1 — Normalizzazione UTF-8, unicode NFC, whitespace."""
+        """2.1 — Normalizzazione UTF-8, unicode NFC, whitespace + espansione tabelle KV."""
         ctx.source_url, ctx.text = self._normalizer.normalize(ctx.raw_content)
         if not ctx.text.strip() or count_tokens(ctx.text) < MIN_TOKENS:
             ctx.filtered_reason = "vuoto o troppo corto dopo normalizzazione"
             return
         logger.info("  [2.1] Normalizzato")
+
+    async def _sub_link_filter(self, ctx: _FileCtx) -> None:
+        """2.1b — Scarta file composti quasi interamente da link (menu, navigazione)."""
+        text = ctx.text or ctx.raw_content
+        should_drop, reason = self._link_filter.should_filter(text)
+        if should_drop:
+            ctx.filtered_reason = f"contenuto insufficiente: {reason}"
+            return
+        logger.info("  [2.1b] Link filter OK")
 
     async def _sub_deduplicate(self, ctx: _FileCtx) -> None:
         """2.2 — Deduplicazione SHA-256 + MinHash/LSH."""
