@@ -381,9 +381,15 @@ class ExtractionStep:
         Esegue i sub-step abilitati nell'ordine definito da `pipeline`.
         I sub-step non abilitati vengono saltati silenziosamente.
         """
+        # Se un file viene skippato allora non va mai ritentato
+        # se invece il file è segnato come "error" allora va ritentato (es. per errori temporanei di rete)
         if self._registry.is_processed(filename):
-            logger.info(f"[SKIP] {filename} (già nel registro)")
-            return "skipped"
+            status = self._registry.get_status(filename)  # da aggiungere al registry
+            if status == "error":
+                logger.info(f"[RETRY] {filename} (errore precedente)")
+            else:
+                logger.info(f"[SKIP] {filename} (già nel registro)")
+                return "skipped"
 
         async with self._semaphore:
             ctx = _FileCtx(filename=filename, source_type=source_type)
