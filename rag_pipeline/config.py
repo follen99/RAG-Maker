@@ -76,11 +76,34 @@ CONCURRENT_DOWNLOADS = int(os.getenv("CONCURRENT_DOWNLOADS", 5))
 CHUNK_SIZE = int(os.getenv("CHUNK_SIZE", 10))  # URL per batch
 
 
-# ══════════════════════════════════════════════════════════════════════════════
-# STEP 2 — Extraction / Chunking
-# ══════════════════════════════════════════════════════════════════════════════
-
-# ── 2.0 Chunking generale ────────────────────────────────────────────────────
+# ── Sub-step Step 2 ──────────────────────────────────────────────────────────
+# Elenco dei sub-step da eseguire, in ordine, separati da virgola.
+# Rimuovere un ID dalla lista per saltare quel sub-step.
+# Stringa vuota ("") = salta l'intero Step 2.
+#
+# ID validi (in ordine di esecuzione):
+#   normalize      — normalizzazione UTF-8/unicode/whitespace
+#   deduplicate    — deduplicazione SHA-256 + MinHash/LSH
+#   llm_clean      — pulizia boilerplate via LLM (richiede LM Studio)
+#   lang_filter    — filtro lingua
+#   chunk          — chunking semantico / token-based
+#   enrich_save    — arricchimento metadati + salvataggio su disco e DB
+#
+# Per i PDF, "pdf_extract" viene aggiunto automaticamente al posto di
+# "llm_clean" quando PDF_EXTRACTION_ENABLED=true.
+#
+# Esempi:
+#   Solo chunking (testo già pulito):
+#     STEP2_ENABLED_SUBSTEPS=normalize,chunk,enrich_save
+#   Salta la pulizia LLM (più veloce, qualità minore):
+#     STEP2_ENABLED_SUBSTEPS=normalize,deduplicate,lang_filter,chunk,enrich_save
+#   Step 2 completo (default):
+#     STEP2_ENABLED_SUBSTEPS=normalize,deduplicate,llm_clean,lang_filter,chunk,enrich_save
+STEP2_ENABLED_SUBSTEPS: str = os.getenv(
+    "STEP2_ENABLED_SUBSTEPS",
+    "normalize,deduplicate,llm_clean,lang_filter,chunk,enrich_save",
+    # "normalize,deduplicate,lang_filter,chunk,enrich_save",
+)
 
 # ── Parallelismo Step 2 ────────────────────────────────────────────────────────
 # Numero massimo di file processati in parallelo verso LM Studio.

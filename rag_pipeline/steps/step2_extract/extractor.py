@@ -1,41 +1,49 @@
 """
 extractor.py — Orchestratore Step 2: Extraction & Cleaning.
 
+Architettura a sub-step configurabili:
+  Ogni sub-step è identificato da un ID stringa e mappato a un metodo.
+  Aggiungere/rimuovere sub-step non richiede modifiche al codice,
+  solo una modifica a STEP2_ENABLED_SUBSTEPS nel config.
+
 Sub-step per file .md (da Crawl4AI):
-  2.1  Normalizer         — UTF-8, unicode NFC, whitespace, caratteri tipografici
-  2.2  Deduplicator       — SHA-256 esatto + MinHash/LSH (in-memory, intra-sito)
-  2.3  LLMExtractor       — Pulizia boilerplate LLM + metadati deterministici
-  2.4  LanguageFilter     — Lingua sito pre-impostata o auto-rilevata
-  2.5  SemanticChunker    — Split su heading/paragrafi, fallback token-based
-  2.6  MetadataEnricher   — Iniezione metadati nei chunk + manifest.json
+  normalize     (2.1) — UTF-8, unicode NFC, whitespace
+  deduplicate   (2.2) — SHA-256 esatto + MinHash/LSH
+  llm_clean     (2.3) — Pulizia boilerplate LLM + metadati deterministici
+  lang_filter   (2.4) — Rilevazione lingua e filtro paragrafi
+  chunk         (2.5) — Split semantico / token-based
+  enrich_save   (2.6) — Iniezione metadati + salvataggio disco/DB
 
-Sub-step per file .pdf (scaricati da Crawl4AI):
-  2.3b PdfLLMExtractor    — Rendering PNG + estrazione LLM vision + metadati
-  2.5  SemanticChunker    — identico al path .md
-  2.6  MetadataEnricher   — identico al path .md; chunk_id contiene il
-                            prefisso ``PDF__`` per tracciabilità sull'origine
+Sub-step per file .pdf:
+  pdf_extract  (2.3b) — Rendering PNG + estrazione LLM vision
+  lang_filter   (2.4) — identico al path .md
+  chunk         (2.5) — identico al path .md
+  enrich_save   (2.6) — identico al path .md
 
-Funzionalità aggiuntive:
-  • PipelineRegistry   — Database SQLite (pipeline.db) condiviso con Step 3;
-                         checkpoint atomico dopo ogni file; tracking incrementale
-                         per saltare file già processati.
-  • overwrite mode     — Se True, azzera il registro e ri-processa tutto.
+Configurazione (config.py / .env):
+  STEP2_ENABLED_SUBSTEPS = "normalize,deduplicate,llm_clean,lang_filter,chunk,enrich_save"
+  Stringa vuota ("") = salta l'intero Step 2.
+  pdf_extract viene abilitato automaticamente se PDF_EXTRACTION_ENABLED=true
+  e "enrich_save" è in STEP2_ENABLED_SUBSTEPS.
 
-Ottimizzazioni v2:
-  • Parallelismo inter-documento via asyncio.Semaphore (MAX_PARALLEL_FILES).
-  • LM Studio health-check eseguito una sola volta prima del loop.
-  • Deduplicatore protetto da asyncio.Lock per evitare race conditions.
-  • asyncio.sleep di cortesia rimossi/ridotti.
+Regole di compatibilità con Step 3:
+  - "enrich_save" deve essere sempre presente per produrre chunk nel DB.
+  - Se "llm_clean" è assente, il testo normalizzato va direttamente al chunker.
+  - Se "normalize" è assente, il testo raw viene usato tal quale (sconsigliato).
+  - Se "chunk" è assente ma "enrich_save" è presente, il testo viene salvato
+    come chunk singolo (compatibilità garantita ma qualità RAG ridotta).
 
-Output:
-  data/processed/<sito>/chunks/              — Un .md per chunk con YAML header
-  data/processed/<sito>/pipeline.db          — Registro SQLite (sostituisce
-                                               manifest.json + processing_registry.json)
+Timing:
+  Al termine viene loggato il tempo totale e per ogni sub-step.
 """
 
 import asyncio
 import logging
 import os
+import time
+from collections import defaultdict
+from dataclasses import dataclass, field
+from typing import Callable, Dict, List, Optional, Set, Tuple
 
 from config import (
     DEDUP_EXACT_HASH,
@@ -44,47 +52,132 @@ from config import (
     DEDUP_MINHASH_NUM_PERM,
     LANG_FILTER_ENABLED,
     LANG_FILTER_MIN_CONFIDENCE,
-    LANG_FILTER_MAX_SECONDARY,
     MIN_TOKENS,
     OVERWRITE_EXISTING,
     PDF_EXTRACTION_ENABLED,
     PROCESSED_DIR,
     RAW_DIR,
-    MAX_PARALLEL_FILES,   # <-- nuovo parametro di config (default 3)
+    MAX_PARALLEL_FILES,
+    STEP2_ENABLED_SUBSTEPS,
 )
 from utils import get_site_name
 
 from .deduplicator import Deduplicator
 from .language_filter import LanguageFilter
-from .llm_client import build_agent, check_lm_studio_status
+from .llm_client import check_lm_studio_status
 from .llm_extractor import LLMExtractor
 from .metadata_enricher import MetadataEnricher
+from .models import DocumentMetadata
 from .normalizer import Normalizer
 from .pdf_extractor import PdfLLMExtractor, check_pdf_deps
-from .processing_registry import ProcessingRegistry  # shim → PipelineRegistry
+from .processing_registry import ProcessingRegistry
 from .semantic_chunker import chunk_document
 from .token_utils import count_tokens
 
 logger = logging.getLogger(__name__)
 
-# Estensioni gestite da questo step
 _MD_EXT  = ".md"
 _PDF_EXT = ".pdf"
 
+# ── Sub-step ID canonici ──────────────────────────────────────────────────────
 
-def _build_language_filter(enabled: bool) -> "LanguageFilter | None":
+SUBSTEP_NORMALIZE   = "normalize"
+SUBSTEP_DEDUP       = "deduplicate"
+SUBSTEP_LLM_CLEAN   = "llm_clean"
+SUBSTEP_PDF_EXTRACT = "pdf_extract"
+SUBSTEP_LANG_FILTER = "lang_filter"
+SUBSTEP_CHUNK       = "chunk"
+SUBSTEP_ENRICH_SAVE = "enrich_save"
+
+# Ordine canonico usato per il log del timing
+ALL_SUBSTEPS: Tuple[str, ...] = (
+    SUBSTEP_NORMALIZE,
+    SUBSTEP_DEDUP,
+    SUBSTEP_LLM_CLEAN,
+    SUBSTEP_PDF_EXTRACT,
+    SUBSTEP_LANG_FILTER,
+    SUBSTEP_CHUNK,
+    SUBSTEP_ENRICH_SAVE,
+)
+
+# Sub-step che richiedono LM Studio attivo
+_LLM_SUBSTEPS: frozenset = frozenset({SUBSTEP_LLM_CLEAN, SUBSTEP_PDF_EXTRACT})
+
+
+# ── Timing ────────────────────────────────────────────────────────────────────
+
+class StepTimer:
     """
-    Costruisce il LanguageFilter con le impostazioni appropriate per un sito
-    principalmente italiano con possibili parti in inglese.
+    Accumula i tempi di esecuzione per sub-step (thread/async safe per append).
     """
+
+    def __init__(self) -> None:
+        self._totals: Dict[str, float] = defaultdict(float)
+        self._counts: Dict[str, int]   = defaultdict(int)
+
+    class _Ctx:
+        __slots__ = ("_timer", "_name", "_t0")
+
+        def __init__(self, timer: "StepTimer", name: str) -> None:
+            self._timer = timer
+            self._name  = name
+            self._t0    = 0.0
+
+        def __enter__(self) -> "_Ctx":
+            self._t0 = time.perf_counter()
+            return self
+
+        def __exit__(self, *_) -> None:
+            elapsed = time.perf_counter() - self._t0
+            self._timer._totals[self._name] += elapsed
+            self._timer._counts[self._name] += 1
+
+    def measure(self, name: str) -> "_Ctx":
+        return self._Ctx(self, name)
+
+    def log_summary(self, total_elapsed: float) -> None:
+        logger.info("┌─ Timing sub-step ──────────────────────────────────────────")
+        for name in ALL_SUBSTEPS:
+            if name not in self._totals:
+                continue
+            t   = self._totals[name]
+            n   = self._counts[name]
+            avg = t / n if n else 0.0
+            pct = (t / total_elapsed * 100) if total_elapsed > 0 else 0.0
+            logger.info(
+                f"│  {name:<15}  {t:8.2f}s tot  {avg:6.2f}s/file  "
+                f"{n:4d} file  {pct:5.1f}%"
+            )
+        logger.info(f"└─ Totale Step 2 : {total_elapsed:.2f}s")
+
+
+# ── Stato per file ────────────────────────────────────────────────────────────
+
+@dataclass
+class _FileCtx:
+    """
+    Contesto accumulato durante il processing di un singolo file.
+    Ogni sub-step legge e/o modifica questo oggetto.
+    """
+    filename:    str
+    source_type: str                        # "web" | "pdf"
+    raw_content: str        = ""            # contenuto grezzo letto da disco
+    source_url:  str        = ""
+    text:        str        = ""            # testo corrente (dopo normalize/clean)
+    metadata:    Optional[DocumentMetadata] = None
+    raw_chunks:  List[Tuple[str, str]]      = field(default_factory=list)
+    content_hash: str       = ""
+    filtered_reason: Optional[str]          = None   # non-None → interrompi pipeline
+
+
+# ── Helper ────────────────────────────────────────────────────────────────────
+
+def _build_language_filter(enabled: bool) -> "Optional[LanguageFilter]":
     if not enabled:
         return None
-
-    site_lang = os.getenv("LANG_SITE_LANGUAGE") or None
-
+    site_lang     = os.getenv("LANG_SITE_LANGUAGE") or None
     raw_secondary = os.getenv("LANG_ACCEPTED_SECONDARY", "en")
-    accepted = {lang.strip() for lang in raw_secondary.split(",") if lang.strip()}
-
+    accepted      = {l.strip() for l in raw_secondary.split(",") if l.strip()}
     return LanguageFilter(
         site_language=site_lang,
         accepted_secondary=accepted,
@@ -92,14 +185,22 @@ def _build_language_filter(enabled: bool) -> "LanguageFilter | None":
     )
 
 
+# ══════════════════════════════════════════════════════════════════════════════
+
 class ExtractionStep:
     """
     Step 2 della pipeline RAG.
-    Ogni istanza gestisce un singolo sito.
-    Elabora sia file .md (output di Crawl4AI) che .pdf (allegati scaricati).
 
-    Il processing avviene in parallelo su MAX_PARALLEL_FILES file alla volta
-    tramite asyncio.Semaphore; il Deduplicator è protetto da asyncio.Lock.
+    Come aggiungere un sub-step:
+      1. Scegliere un ID stringa univoco (es. "my_filter")
+      2. Aggiungere l'ID a ALL_SUBSTEPS nell'ordine desiderato
+      3. Implementare: async def _sub_my_filter(self, ctx: _FileCtx) -> None
+      4. Registrarlo in self._substep_fns dentro __init__
+      5. Inserirlo nella pipeline corretta (_MD_PIPELINE e/o _PDF_PIPELINE)
+      6. Aggiungerlo a STEP2_ENABLED_SUBSTEPS nel config per abilitarlo
+
+    Come rimuovere (disabilitare) un sub-step:
+      Rimuovere il suo ID da STEP2_ENABLED_SUBSTEPS — zero modifiche al codice.
     """
 
     def __init__(self, sitemap_url: str, overwrite: bool = OVERWRITE_EXISTING):
@@ -110,6 +211,7 @@ class ExtractionStep:
         self.overwrite     = overwrite
         os.makedirs(self.output_dir, exist_ok=True)
 
+        # ── Componenti ────────────────────────────────────────────────────────
         self._normalizer    = Normalizer()
         self._deduplicator  = Deduplicator(
             threshold=DEDUP_MINHASH_THRESHOLD,
@@ -117,97 +219,137 @@ class ExtractionStep:
             exact_enabled=DEDUP_EXACT_HASH,
             minhash_enabled=DEDUP_MINHASH_ENABLED,
         )
-        # Lock per proteggere il Deduplicator (non thread-safe) in contesto async
         self._dedup_lock    = asyncio.Lock()
-
         self._llm_extractor = LLMExtractor()
         self._pdf_extractor = PdfLLMExtractor()
         self._lang_filter   = _build_language_filter(LANG_FILTER_ENABLED)
-        # Registry SQLite condiviso tra estrazione (step 2) ed embedding (step 3)
         self._registry      = ProcessingRegistry(self.site_name, self.output_dir)
         self._enricher      = MetadataEnricher(self.output_dir, self._registry)
+        self._semaphore     = asyncio.Semaphore(max(1, MAX_PARALLEL_FILES))
+        self._timer         = StepTimer()
 
-        # Semaforo: limita le chiamate LLM concorrenti verso LM Studio
-        _parallelism = max(1, getattr(__import__("config"), "MAX_PARALLEL_FILES", 3))
-        self._semaphore = asyncio.Semaphore(_parallelism)
+        # ── Registro sub-step ─────────────────────────────────────────────────
+        self._substep_fns: Dict[str, Callable] = {
+            SUBSTEP_NORMALIZE:   self._sub_normalize,
+            SUBSTEP_DEDUP:       self._sub_deduplicate,
+            SUBSTEP_LLM_CLEAN:   self._sub_llm_clean,
+            SUBSTEP_PDF_EXTRACT: self._sub_pdf_extract,
+            SUBSTEP_LANG_FILTER: self._sub_lang_filter,
+            SUBSTEP_CHUNK:       self._sub_chunk,
+            SUBSTEP_ENRICH_SAVE: self._sub_enrich_save,
+        }
+
+        # ── Sub-step abilitati da config ──────────────────────────────────────
+        raw = STEP2_ENABLED_SUBSTEPS.strip()
+        self._enabled: Set[str] = (
+            {s.strip() for s in raw.split(",") if s.strip()} if raw else set()
+        )
+        unknown = self._enabled - set(ALL_SUBSTEPS)
+        if unknown:
+            logger.warning(f"[Config] Sub-step non riconosciuti ignorati: {unknown}")
+            self._enabled -= unknown
+
+        # ── Auto-inject pdf_extract ────────────────────────────────────────────────────
+        # pdf_extract non va inserito in STEP2_ENABLED_SUBSTEPS: viene abilitato
+        # automaticamente se PDF_EXTRACTION_ENABLED=true ed enrich_save e' attivo.
+        # Disabilitarlo richiede PDF_EXTRACTION_ENABLED=false.
+        if PDF_EXTRACTION_ENABLED and SUBSTEP_ENRICH_SAVE in self._enabled:
+            self._enabled.add(SUBSTEP_PDF_EXTRACT)
+
+        # ── Ordine di esecuzione per tipo file ────────────────────────────
+        self._MD_PIPELINE: Tuple[str, ...] = (
+            SUBSTEP_NORMALIZE,
+            SUBSTEP_DEDUP,
+            SUBSTEP_LLM_CLEAN,
+            SUBSTEP_LANG_FILTER,
+            SUBSTEP_CHUNK,
+            SUBSTEP_ENRICH_SAVE,
+        )
+        self._PDF_PIPELINE: Tuple[str, ...] = (
+            SUBSTEP_PDF_EXTRACT,
+            SUBSTEP_LANG_FILTER,
+            SUBSTEP_CHUNK,
+            SUBSTEP_ENRICH_SAVE,
+        )
+
+        active = [s for s in ALL_SUBSTEPS if s in self._enabled]
+        logger.info(
+            "[Step 2] Sub-step attivi: "
+            + (", ".join(active) if active else "— nessuno (step saltato)")
+        )
 
     # ── Entry point ──────────────────────────────────────────────────────────
 
     async def run(self) -> None:
+        step_start = time.perf_counter()
+
         logger.info("=" * 60)
         logger.info(f"STEP 2: EXTRACTION & CLEANING [{self.site_name}]")
         logger.info("=" * 60)
+
+        if not self._enabled:
+            logger.info("[Step 2] Nessun sub-step abilitato — step saltato.")
+            return
 
         if not os.path.exists(self.input_dir):
             logger.error(f"Directory non trovata: {self.input_dir}")
             return
 
-        # ── Overwrite: azzera il registro e ri-processa tutto ────────────────
         if self.overwrite:
-            logger.info("[Registry] Modalità overwrite attiva — registro azzerato.")
+            logger.info("[Registry] Modalità overwrite — registro azzerato.")
             self._registry.clear()
 
-        # ── Health-check LM Studio UNA SOLA VOLTA ───────────────────────────
-        is_ready, msg = check_lm_studio_status()
-        if not is_ready:
-            logger.error(f"LM Studio non raggiungibile: {msg}. Aborting step 2.")
-            return
-        logger.info(f"[LM Studio] OK — {msg}")
+        # Health-check LM Studio solo se almeno un sub-step LLM è abilitato
+        if self._enabled & _LLM_SUBSTEPS:
+            is_ready, msg = check_lm_studio_status()
+            if not is_ready:
+                logger.error(f"LM Studio non raggiungibile: {msg}. Aborting.")
+                return
+            logger.info(f"[LM Studio] OK — {msg}")
 
         # ── Raccolta file ────────────────────────────────────────────────────
-        all_files = sorted(os.listdir(self.input_dir))
-        md_files  = [f for f in all_files if f.endswith(_MD_EXT)]
-
-        # I PDF vengono scaricati da step1 nella sotto-cartella downloads/
+        md_files: List[str] = sorted(
+            f for f in os.listdir(self.input_dir) if f.endswith(_MD_EXT)
+        )
+        pdf_files: List[str] = []
         if PDF_EXTRACTION_ENABLED and os.path.isdir(self.downloads_dir):
-            pdf_files = sorted(f for f in os.listdir(self.downloads_dir) if f.endswith(_PDF_EXT))
-        else:
-            pdf_files = []
+            pdf_files = sorted(
+                f for f in os.listdir(self.downloads_dir) if f.endswith(_PDF_EXT)
+            )
 
         if not md_files and not pdf_files:
-            logger.warning(
-                f"Nessun file .md in {self.input_dir} "
-                f"e nessun .pdf in {self.downloads_dir}"
-            )
+            logger.warning("Nessun file .md o .pdf trovato.")
             return
 
-        logger.info(
-            f"File trovati: {len(md_files)} .md  |  {len(pdf_files)} .pdf"
-            + (" (PDF disabilitati o downloads/ assente)" if not pdf_files and PDF_EXTRACTION_ENABLED else "")
-        )
+        logger.info(f"File trovati: {len(md_files)} .md  |  {len(pdf_files)} .pdf")
 
-        # Controllo dipendenze PDF una sola volta
         if pdf_files:
-            deps_ok, deps_msg = check_pdf_deps()
-            if not deps_ok:
-                logger.warning(f"[PDF] Estrazione PDF saltata — {deps_msg}")
+            ok, msg = check_pdf_deps()
+            if not ok:
+                logger.warning(f"[PDF] Saltati — {msg}")
                 pdf_files = []
 
-        # Statistiche registro
-        reg_stats = self._registry.stats()
-        if any(reg_stats.values()):
+        stats = self._registry.stats()
+        if any(stats.values()):
             logger.info(
-                f"[Registry] Già nel registro — "
-                f"ok={reg_stats['ok']}  "
-                f"filtrati={reg_stats['filtered']}  "
-                f"errori={reg_stats['error']}"
+                f"[Registry] ok={stats['ok']}  "
+                f"filtrati={stats['filtered']}  "
+                f"errori={stats['error']}"
             )
 
-        # ── Elaborazione parallela .md ───────────────────────────────────────
-        md_tasks = [self._process_md_file(f) for f in md_files]
-        md_results = await asyncio.gather(*md_tasks, return_exceptions=True)
+        # ── Esecuzione parallela ──────────────────────────────────────────────
+        tasks = (
+            [self._process_file(f, "web", self._MD_PIPELINE)  for f in md_files] +
+            [self._process_file(f, "pdf", self._PDF_PIPELINE) for f in pdf_files]
+        )
+        results = await asyncio.gather(*tasks, return_exceptions=True)
 
-        # ── Elaborazione parallela .pdf ──────────────────────────────────────
-        pdf_tasks = [self._process_pdf_file(f) for f in pdf_files]
-        pdf_results = await asyncio.gather(*pdf_tasks, return_exceptions=True)
+        # ── Report finale ─────────────────────────────────────────────────────
+        counts: Dict[str, int] = defaultdict(int)
+        for r in results:
+            counts["error" if isinstance(r, Exception) else r] += 1
 
-        # ── Conteggio risultati ──────────────────────────────────────────────
-        counts = {"processed": 0, "skipped": 0, "filtered": 0, "error": 0}
-        for outcome in list(md_results) + list(pdf_results):
-            if isinstance(outcome, Exception):
-                counts["error"] += 1
-            else:
-                counts[outcome] = counts.get(outcome, 0) + 1
+        total_elapsed = time.perf_counter() - step_start
 
         logger.info("=" * 60)
         logger.info(
@@ -217,202 +359,189 @@ class ExtractionStep:
             f"filtrati={counts['filtered']}  "
             f"errori={counts['error']}"
         )
+        self._timer.log_summary(total_elapsed)
         logger.info("=" * 60)
 
-    # ── Pipeline per file .md ─────────────────────────────────────────────────
+    # ── Pipeline generica ─────────────────────────────────────────────────────
 
-    async def _process_md_file(self, filename: str) -> str:
+    async def _process_file(
+        self,
+        filename: str,
+        source_type: str,
+        pipeline: Tuple[str, ...],
+    ) -> str:
         """
-        Elabora un singolo file .md attraverso i sub-step 2.1 – 2.6.
-        L'accesso al semaforo limita la concorrenza verso LM Studio.
-        """
-        # Controllo fast-path PRIMA di acquisire il semaforo
-        if self._registry.is_processed(filename):
-            logger.info(f"[SKIP] {filename} (già nel registro)")
-            return "skipped"
-
-        async with self._semaphore:
-            input_path = os.path.join(self.input_dir, filename)
-            logger.info(f"\nProcessing .md: {filename}")
-
-            try:
-                with open(input_path, "r", encoding="utf-8") as fh:
-                    raw_content = fh.read()
-
-                # ── 2.1 Normalizzazione ──────────────────────────────────────────
-                source_url, normalized = self._normalizer.normalize(raw_content)
-                if not normalized.strip() or count_tokens(normalized) < MIN_TOKENS:
-                    logger.info(f"  [SKIP] {filename} — vuoto o troppo corto")
-                    self._registry.mark(filename, "filtered", source_type="web")
-                    return "filtered"
-                logger.info("  [2.1] Normalizzato")
-
-                # ── 2.2 Deduplicazione (protetta da lock) ────────────────────────
-                async with self._dedup_lock:
-                    is_dup, dup_reason = self._deduplicator.is_duplicate(normalized, filename)
-                if is_dup:
-                    logger.info(f"  [DEDUP] {filename} — {dup_reason}")
-                    self._registry.mark(filename, "filtered", source_type="web")
-                    return "filtered"
-
-                async with self._dedup_lock:
-                    content_hash = self._deduplicator.content_hash(normalized)
-                logger.info("  [2.2] Deduplicazione OK")
-
-                # ── 2.3 LLM: pulizia + metadati deterministici ──────────────────
-                logger.info("  [2.3] Pulizia LLM…")
-                cleaned_text, metadata = await self._llm_extractor.process(
-                    normalized, filename, source_url
-                )
-                if not cleaned_text.strip():
-                    logger.info(f"  [EMPTY] {filename} dopo pulizia LLM")
-                    self._registry.mark(filename, "filtered", source_type="web")
-                    return "filtered"
-
-                metadata.content_hash = content_hash
-                metadata.char_count   = len(cleaned_text)
-                metadata.token_count  = count_tokens(cleaned_text)
-                metadata.source_type  = "web"
-                logger.info(
-                    f"  [2.3] Pulito | titolo='{metadata.title}' "
-                    f"tipo={metadata.doc_type} data={metadata.date or '—'}"
-                )
-
-                # ── 2.4 Filtro lingua ────────────────────────────────────────────
-                cleaned_text = self._apply_language_filter(filename, cleaned_text, metadata)
-                if cleaned_text is None:
-                    self._registry.mark(filename, "filtered", source_type="web")
-                    return "filtered"
-
-                # ── 2.5 Chunking semantico ───────────────────────────────────────
-                raw_chunks = chunk_document(cleaned_text)
-                logger.info(f"  [2.5] {len(raw_chunks)} chunk")
-
-                # ── 2.6 Arricchimento e salvataggio ─────────────────────────────
-                semantic_chunks = self._enricher.enrich(raw_chunks, metadata)
-                self._enricher.save_chunks(semantic_chunks)
-                logger.info("  [2.6] Salvati + manifest aggiornato")
-
-                # Registra nel deduplicatore PRIMA di segnare nel registry
-                async with self._dedup_lock:
-                    self._deduplicator.register(normalized, filename)
-
-                self._registry.mark(
-                    filename, "ok",
-                    chunks=len(semantic_chunks),
-                    source_type="web",
-                )
-
-                logger.info(f"  [DONE] {filename}")
-                return "processed"
-
-            except Exception as exc:
-                logger.error(f"[FAILED] {filename}: {exc}", exc_info=True)
-                self._registry.mark(filename, "error", source_type="web")
-                if "Connection refused" in str(exc):
-                    await asyncio.sleep(5)
-                return "error"
-
-    # ── Pipeline per file .pdf ────────────────────────────────────────────────
-
-    async def _process_pdf_file(self, filename: str) -> str:
-        """
-        Elabora un singolo file .pdf:
-          2.3b PdfLLMExtractor → testo Markdown
-          2.4  LanguageFilter  (opzionale)
-          2.5  SemanticChunker
-          2.6  MetadataEnricher
-
-        Il source_file nei metadati è impostato a ``PDF__<stem>`` in modo
-        che i chunk abbiano un ID che identifica inequivocabilmente l'origine PDF.
+        Esegue i sub-step abilitati nell'ordine definito da `pipeline`.
+        I sub-step non abilitati vengono saltati silenziosamente.
         """
         if self._registry.is_processed(filename):
             logger.info(f"[SKIP] {filename} (già nel registro)")
             return "skipped"
 
         async with self._semaphore:
-            pdf_path = os.path.join(self.downloads_dir, filename)
-            # Prefisso "PDF__" nel source_file → chunk_id = "PDF__docname__chunk_0000"
-            tagged_name = f"PDF__{os.path.splitext(filename)[0]}"
-
-            logger.info(f"\nProcessing .pdf: {filename}")
+            ctx = _FileCtx(filename=filename, source_type=source_type)
+            logger.info(f"\nProcessing [{source_type.upper()}]: {filename}")
 
             try:
-                # ── 2.3b LLM vision: rendering + estrazione Markdown ────────────
-                logger.info("  [2.3b] Estrazione LLM vision…")
-                extracted_text, metadata = await self._pdf_extractor.process(
-                    pdf_path, tagged_name, source_url=""
-                )
+                # Lettura raw per i file .md (i PDF vengono letti da _sub_pdf_extract)
+                if source_type == "web":
+                    path = os.path.join(self.input_dir, filename)
+                    with open(path, "r", encoding="utf-8") as fh:
+                        ctx.raw_content = fh.read()
 
-                if not extracted_text.strip():
-                    logger.info(f"  [EMPTY] {filename} — nessun contenuto estratto")
-                    self._registry.mark(filename, "filtered", source_type="pdf")
-                    return "filtered"
+                for substep_id in pipeline:
+                    if substep_id not in self._enabled:
+                        logger.debug(f"  [skip] {substep_id} (non abilitato)")
+                        continue
 
-                if count_tokens(extracted_text) < MIN_TOKENS:
-                    logger.info(f"  [SKIP] {filename} — contenuto troppo breve")
-                    self._registry.mark(filename, "filtered", source_type="pdf")
-                    return "filtered"
+                    with self._timer.measure(substep_id):
+                        await self._substep_fns[substep_id](ctx)
 
-                logger.info(
-                    f"  [2.3b] Estratto | titolo='{metadata.title}' "
-                    f"token={metadata.token_count}"
-                )
+                    if ctx.filtered_reason is not None:
+                        logger.info(f"  [FILTERED] {filename} — {ctx.filtered_reason}")
+                        self._registry.mark(filename, "filtered", source_type=source_type)
+                        return "filtered"
 
-                # ── 2.4 Filtro lingua (opzionale, stesso comportamento dei .md) ──
-                extracted_text = self._apply_language_filter(filename, extracted_text, metadata)
-                if extracted_text is None:
-                    self._registry.mark(filename, "filtered", source_type="pdf")
-                    return "filtered"
-
-                # ── 2.5 Chunking semantico ───────────────────────────────────────
-                raw_chunks = chunk_document(extracted_text)
-                logger.info(f"  [2.5] {len(raw_chunks)} chunk")
-
-                # ── 2.6 Arricchimento e salvataggio ─────────────────────────────
-                semantic_chunks = self._enricher.enrich(raw_chunks, metadata)
-                self._enricher.save_chunks(semantic_chunks)
-                logger.info("  [2.6] Salvati + manifest aggiornato")
+                # Avviso se i chunk non verranno salvati
+                if (
+                    SUBSTEP_CHUNK    in self._enabled and
+                    SUBSTEP_ENRICH_SAVE not in self._enabled and
+                    ctx.raw_chunks
+                ):
+                    logger.warning(
+                        f"  [WARN] {filename}: 'chunk' attivo ma 'enrich_save' "
+                        f"disabilitato — Step 3 non troverà dati per questo file."
+                    )
 
                 self._registry.mark(
                     filename, "ok",
-                    chunks=len(semantic_chunks),
-                    source_type="pdf",
+                    chunks=len(ctx.raw_chunks),
+                    source_type=source_type,
                 )
-
                 logger.info(f"  [DONE] {filename}")
                 return "processed"
 
             except Exception as exc:
                 logger.error(f"[FAILED] {filename}: {exc}", exc_info=True)
-                self._registry.mark(filename, "error", source_type="pdf")
+                self._registry.mark(filename, "error", source_type=source_type)
                 if "Connection refused" in str(exc):
                     await asyncio.sleep(5)
                 return "error"
 
-    # ── Helpers condivisi ─────────────────────────────────────────────────────
+    # ══════════════════════════════════════════════════════════════════════════
+    # Sub-step
+    # Firma:  async def _sub_<id>(self, ctx: _FileCtx) -> None
+    # Per filtrare: ctx.filtered_reason = "<motivo>"  (interrompe la pipeline)
+    # ══════════════════════════════════════════════════════════════════════════
 
-    def _apply_language_filter(
-        self, filename: str, text: str, metadata
-    ) -> "str | None":
-        """
-        Applica il filtro lingua (sub-step 2.4) al testo.
+    async def _sub_normalize(self, ctx: _FileCtx) -> None:
+        """2.1 — Normalizzazione UTF-8, unicode NFC, whitespace."""
+        ctx.source_url, ctx.text = self._normalizer.normalize(ctx.raw_content)
+        if not ctx.text.strip() or count_tokens(ctx.text) < MIN_TOKENS:
+            ctx.filtered_reason = "vuoto o troppo corto dopo normalizzazione"
+            return
+        logger.info("  [2.1] Normalizzato")
 
-        Returns:
-            Testo filtrato, oppure None se il documento va scartato.
-        """
+    async def _sub_deduplicate(self, ctx: _FileCtx) -> None:
+        """2.2 — Deduplicazione SHA-256 + MinHash/LSH."""
+        text = ctx.text or ctx.raw_content
+        async with self._dedup_lock:
+            is_dup, reason = self._deduplicator.is_duplicate(text, ctx.filename)
+        if is_dup:
+            ctx.filtered_reason = reason
+            return
+        async with self._dedup_lock:
+            ctx.content_hash = self._deduplicator.content_hash(text)
+        logger.info("  [2.2] Deduplicazione OK")
+
+    async def _sub_llm_clean(self, ctx: _FileCtx) -> None:
+        """2.3 — Pulizia boilerplate via LLM + metadati deterministici."""
+        text = ctx.text or ctx.raw_content
+        cleaned, metadata = await self._llm_extractor.process(
+            text, ctx.filename, ctx.source_url
+        )
+        if not cleaned.strip():
+            ctx.filtered_reason = "nessun contenuto utile dopo pulizia LLM"
+            return
+        metadata.content_hash = ctx.content_hash
+        metadata.char_count   = len(cleaned)
+        metadata.token_count  = count_tokens(cleaned)
+        metadata.source_type  = ctx.source_type
+        ctx.text     = cleaned
+        ctx.metadata = metadata
+        logger.info(
+            f"  [2.3] Pulito | titolo='{metadata.title}' "
+            f"tipo={metadata.doc_type} data={metadata.date or '—'}"
+        )
+
+    async def _sub_pdf_extract(self, ctx: _FileCtx) -> None:
+        """2.3b — Rendering pagine PDF + estrazione LLM vision."""
+        pdf_path    = os.path.join(self.downloads_dir, ctx.filename)
+        tagged_name = f"PDF__{os.path.splitext(ctx.filename)[0]}"
+        extracted, metadata = await self._pdf_extractor.process(
+            pdf_path, tagged_name, source_url=""
+        )
+        if not extracted.strip():
+            ctx.filtered_reason = "nessun contenuto estratto dal PDF"
+            return
+        if count_tokens(extracted) < MIN_TOKENS:
+            ctx.filtered_reason = "contenuto PDF troppo breve"
+            return
+        ctx.text     = extracted
+        ctx.metadata = metadata
+        logger.info(
+            f"  [2.3b] Estratto | titolo='{metadata.title}' "
+            f"token={metadata.token_count}"
+        )
+
+    async def _sub_lang_filter(self, ctx: _FileCtx) -> None:
+        """2.4 — Rilevazione lingua e filtraggio paragrafi non attesi."""
         if self._lang_filter is None:
-            return text
-
+            return
+        text = ctx.text or ctx.raw_content
         lang, conf = self._lang_filter.detect(text)
-        if not metadata.language:
-            metadata.language = lang
-
-        should_drop, lang_reason = self._lang_filter.should_filter(text, lang, conf)
+        if ctx.metadata and not ctx.metadata.language:
+            ctx.metadata.language = lang
+        should_drop, reason = self._lang_filter.should_filter(text, lang, conf)
         if should_drop:
-            logger.info(f"  [LANG] {filename} scartato — {lang_reason}")
-            return None
-
-        filtered = self._lang_filter.filter_paragraphs(text)
+            ctx.filtered_reason = f"lingua non accettata: {reason}"
+            return
+        ctx.text = self._lang_filter.filter_paragraphs(text)
         logger.info(f"  [2.4] Lingua: {lang} (conf={conf:.2f})")
-        return filtered
+
+    async def _sub_chunk(self, ctx: _FileCtx) -> None:
+        """2.5 — Chunking semantico su heading Markdown, fallback token-based."""
+        text = ctx.text or ctx.raw_content
+        ctx.raw_chunks = chunk_document(text)
+        logger.info(f"  [2.5] {len(ctx.raw_chunks)} chunk")
+
+    async def _sub_enrich_save(self, ctx: _FileCtx) -> None:
+        """2.6 — Iniezione metadati + salvataggio chunk su disco e DB SQLite."""
+        # Fallback: se chunk è disabilitato, testo intero come chunk singolo
+        if not ctx.raw_chunks:
+            text = ctx.text or ctx.raw_content
+            if text.strip():
+                ctx.raw_chunks = [("", text)]
+                logger.debug("  [2.6] nessun chunk: testo intero usato come chunk singolo")
+
+        # Fallback: metadati minimi se llm_clean è stato saltato
+        if ctx.metadata is None:
+            ctx.metadata = DocumentMetadata(
+                source_file  = ctx.filename,
+                source_url   = ctx.source_url,
+                source_type  = ctx.source_type,
+                char_count   = len(ctx.text or ctx.raw_content),
+                token_count  = count_tokens(ctx.text or ctx.raw_content),
+                content_hash = ctx.content_hash,
+            )
+
+        semantic_chunks = self._enricher.enrich(ctx.raw_chunks, ctx.metadata)
+        self._enricher.save_chunks(semantic_chunks)
+
+        # Registra nel deduplicatore solo dopo il salvataggio riuscito
+        if ctx.content_hash:
+            text = ctx.text or ctx.raw_content
+            async with self._dedup_lock:
+                self._deduplicator.register(text, ctx.filename)
+
+        logger.info(f"  [2.6] {len(semantic_chunks)} chunk salvati")
