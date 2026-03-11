@@ -31,3 +31,7 @@ chromadb
 # Per il frontend
 flask[async]
 asgiref
+
+# PDF
+PyMuPDF
+httpx

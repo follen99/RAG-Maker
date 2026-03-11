@@ -5,3 +5,5 @@ processed/
 raw/
 data.zip
 __pycache__/
+.env
+llm_context.md

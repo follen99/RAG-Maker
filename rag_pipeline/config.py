@@ -36,8 +36,8 @@ VECTOR_DB_DIR  = os.getenv("VECTOR_DB_DIR",  os.path.join(DATA_DIR, "vectorstore
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
 
 logging.basicConfig(
-    # level=getattr(logging, LOG_LEVEL, logging.INFO),
-    level=logging.DEBUG,  # Per sviluppo: log dettagliato. Cambiare in INFO o WARNING per produzione.
+    level=getattr(logging, LOG_LEVEL, logging.INFO),
+    #level=logging.DEBUG,  # Per sviluppo: log dettagliato. Cambiare in INFO o WARNING per produzione.
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
     datefmt="%Y-%m-%d %H:%M:%S",
 )
@@ -110,6 +110,30 @@ SEMANTIC_MAX_CHUNK_TOKENS = int(os.getenv("SEMANTIC_MAX_CHUNK_TOKENS", "1500"))
 # ── 2.6 Metadata Enricher ────────────────────────────────────────────────────
 METADATA_INJECT_IN_CHUNK = os.getenv("METADATA_INJECT_IN_CHUNK", "true").lower() == "true"
 MANIFEST_FILENAME        = os.getenv("MANIFEST_FILENAME", "manifest.json")
+
+# ── 2.7 PDF Extraction ───────────────────────────────────────────────────────
+PDF_EXTRACTION_ENABLED = os.getenv("PDF_EXTRACTION_ENABLED", "true").lower() == "true"
+PDF_PROVIDER           = os.getenv("PDF_PROVIDER",           "local")  # "local" o "gemini"
+GEMINI_API_KEY         = os.getenv("GEMINI_API_KEY",         "")
+GEMINI_MODEL_NAME      = os.getenv("GEMINI_MODEL_NAME",      "gemma-3-27b-it")
+# DPI di rendering delle pagine PDF → PNG.
+# 150 dpi: buon rapporto qualità/dimensione per modelli vision su hardware locale.
+# Aumentare a 200-300 dpi solo se il modello fatica a leggere testi piccoli.
+PDF_DPI            = int(os.getenv("PDF_DPI",            "150"))
+# Limite pagine per PDF: evita OOM su documenti molto lunghi.
+# Le pagine in eccesso vengono scartate con un warning nel log.
+PDF_MAX_PAGES      = int(os.getenv("PDF_MAX_PAGES",      "20"))
+# Token massimi di output per pagina nella chiamata vision.
+# Con Qwen3.5 0.8B/2B e contesto 8K la risposta per singola pagina
+# non dovrebbe superare ~1500 token netti; 2000 lascia margine.
+PDF_VISION_MAX_TOKENS = int(os.getenv("PDF_VISION_MAX_TOKENS", "2000"))
+
+# ── 2.8 Processing Registry (tracking incrementale) ──────────────────────────
+# Nome del file JSON che traccia i file già processati per run incrementali.
+PROCESSING_REGISTRY_FILENAME = os.getenv("PROCESSING_REGISTRY_FILENAME", "processing_registry.json")
+# Se True, ogni run ri-processa tutti i file ignorando il registro.
+# Corrisponde al flag --overwrite nella CLI.
+OVERWRITE_EXISTING = os.getenv("OVERWRITE_EXISTING", "false").lower() == "true"
 
 
 # ══════════════════════════════════════════════════════════════════════════════

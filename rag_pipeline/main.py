@@ -54,7 +54,16 @@ async def main() -> None:
         "--force",
         action="store_true",
         default=False,
-        help="Forza il re-crawl anche delle pagine già scaricate",
+        help="Forza il re-crawl anche delle pagine già scaricate (step 1)",
+    )
+    parser.add_argument(
+        "--overwrite",
+        action="store_true",
+        default=False,
+        help=(
+            "Step 2: ri-processa tutti i file anche se già nel registro.\n"
+            "Utile dopo modifiche al prompting o alla pipeline di estrazione."
+        ),
     )
     parser.add_argument(
         "--test-url",
@@ -84,6 +93,7 @@ async def main() -> None:
     print(f"Steps      : {steps_to_run}")
     print(f"Downloads  : {'disabilitato (--no-files)' if not download_files else 'abilitato'}")
     print(f"Force      : {args.force}")
+    print(f"Overwrite  : {args.overwrite}")
     if args.test_url:
         print(f"Test URL   : {args.test_url}")
     print()
@@ -99,7 +109,7 @@ async def main() -> None:
 
     # ── Step 2: Extraction ────────────────────────────────────────────────────
     if "2" in steps_to_run:
-        extractor = ExtractionStep(sitemap_url)
+        extractor = ExtractionStep(sitemap_url, overwrite=args.overwrite)
         await extractor.run()
 
     # ── Step 3: Embedding ─────────────────────────────────────────────────────

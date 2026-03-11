@@ -1,276 +1,196 @@
-# rag_pipeline
+---
+title: "Titolo dell'articolo"
+subtitle: "Sottotitolo opzionale"
+author:
+  - Mario Rossi
+  - Anna Bianchi
+affiliation: "Università degli Studi di Napoli"
+date: "Marzo 2026"
+abstract: |
+  Questo è il testo dell'abstract. Descrive brevemente
+  il contenuto dell'articolo in modo sintetico.
+toc: false
+---
 
-Pipeline modulare per la costruzione automatica di un sistema **Retrieval-Augmented Generation (RAG)** a partire da un sito web. L'obiettivo finale è trasformare qualsiasi sito in input in un chatbot interrogabile, il tutto containerizzato in Docker.
+# Documentazione Approfondita: RAG Pipeline
+
+## 1. Panoramica Generale
+
+**rag_pipeline** è una pipeline modulare e containerizzabile progettata per trasformare automaticamente il contenuto di un intero sito web in un chatbot interattivo basato sull'architettura **Retrieval-Augmented Generation (RAG)**.
+
+L'obiettivo principale è fornire un flusso di lavoro completo e riproducibile che, partendo da un URL (sitemap o homepage), esegua le seguenti operazioni fondamentali:
+1.  **Scraping e Crawling** dell'intero sito per estrarne il contenuto testuale.
+2.  **Pulizia, Normalizzazione e Chunking** intelligente del testo, ottimizzandolo per la ricerca semantica.
+3.  **Generazione di Embedding** e archiviazione in un database vettoriale.
+4.  **Avvio di un Chatbot RAG** che risponde alle domande degli utenti basandosi esclusivamente sulle informazioni indicizzate.
+
+La pipeline è pensata per essere eseguita interamente in locale, sfruttando modelli LLM (Large Language Model) e di embedding eseguiti tramite **LM Studio**, garantendo la privacy dei dati e l'indipendenza da servizi cloud esterni. La struttura modulare e la configurazione centralizzata la rendono facilmente estendibile e adattabile a diverse esigenze.
 
 ---
 
-## Architettura generale
+## 2. Architettura e Flusso di Lavoro
 
-La pipeline è composta da step sequenziali e indipendenti, ognuno responsabile di una fase della trasformazione. L'entry point è `main.py`, che accetta come argomento l'URL di una sitemap (o un nome breve configurato) e un elenco di step da eseguire.
+La pipeline è organizzata in quattro step sequenziali e indipendenti. Ogni step legge i dati prodotti dal precedente e scrive i propri output in una directory dedicata, rendendo l'intero processo riprendibile e facilmente debugghabile.
 
-```
-URL sito web
-    │
-    ▼
-[Step 1] Crawl & Scraping  →  data/raw/<sito>/
-    │
-    ▼
-[Step 2] Extraction & Cleaning  →  data/processed/<sito>/
-    │
-    ▼
-[Step 3] Chunking & Embedding  →  data/vectorstore/<sito>/
-    │
-    ▼
-[Step 4] Vector Store & Chatbot  →  implementato con ui
-```
+![Architettura della RAG Pipeline](assets/pipeline_representation.png)
 
-Ogni step legge dalla directory prodotta dallo step precedente e scrive nella propria, rendendo la pipeline riprendibile e ogni step eseguibile in isolamento.
+**Directory dei Dati:**
+- `data/raw/<site_name>/`: Contiene i file Markdown grezzi di ogni pagina web, con un header YAML.
+- `data/processed/<site_name>/chunks/`: Contiene i file Markdown dei singoli chunk, arricchiti con metadati e pronti per l'embedding.
+- `data/processed/<site_name>/manifest.json`: Un indice di tutti i chunk con i relativi metadati (URL, titolo, lingua, tipo, etc.).
+- `data/vectorstore/<site_name>/`: Directory del database vettoriale ChromaDB per il sito.
 
 ---
 
-## Struttura del progetto
+## 3. Configurazione Centralizzata (`config.py`)
 
-```
-rag_pipeline/
-├── main.py                        # Entry point CLI
-├── config.py                      # Configurazione centralizzata (override via .env)
-├── utils.py                       # Utility condivise (URL parsing, normalizzazione)
-├── requirements.txt
-├── .env.example                   # Template variabili d'ambiente
-└── steps/
-    ├── step1_crawl/               # Step 1: crawling e scraping
-    │   ├── crawler.py             # Orchestratore principale
-    │   ├── discovery.py           # Scoperta URL (sitemap + BFS)
-    │   ├── downloader.py          # Download asincrono file allegati
-    │   ├── storage.py             # Persistenza su disco e stato BFS
-    │   ├── js_scripts.py          # Script JS iniettati nel browser
-    │   └── utils.py               # Utility locali (URL canonicalization)
-    └── step2_extract/             # Step 2: pulizia, dedup, chunking semantico
-        ├── extractor.py           # Orchestratore (coordina i 6 sub-step)
-        ├── normalizer.py          # 2.1 — Normalizzazione UTF-8/Unicode
-        ├── deduplicator.py        # 2.2 — Deduplicazione SHA-256 + MinHash/LSH
-        ├── llm_extractor.py       # 2.3 — Pulizia LLM + metadati deterministici
-        ├── language_filter.py     # 2.4 — Rilevazione e filtro lingua
-        ├── semantic_chunker.py    # 2.5 — Chunking semantico su heading/paragrafi
-        ├── metadata_enricher.py   # 2.6 — Iniezione metadati + manifest.json
-        ├── chunker.py             # Chunker token-based con overlap (usato come fallback)
-        ├── llm_client.py          # Agent LLM singleton (pydantic-ai) + health check
-        ├── token_utils.py         # Conteggio e troncatura token (tiktoken)
-        ├── context_manager.py     # Cache rolling summary tra chunk LLM
-        └── models.py              # Dataclass: ChunkResult, DocumentMetadata, SemanticChunk
-    └── step3_embed/               # Step 3: embedding chunk e store vettoriale
-        └── embedder.py            # Generazione embedding ed export su ChromaDB
-    └── step4_retrieve/            # Step 4: chatbot
-        └── chatbot.py             # Implementazione chatbot
-        └── retriever.py           # Interazione con ChromaDB e generazione embedding query
-```
+Tutte le costanti e i parametri della pipeline sono gestiti centralmente in `config.py`. Questo approccio semplifica la personalizzazione e garantisce la coerenza tra i vari moduli. I valori possono essere sovrascritti tramite variabili d'ambiente o un file `.env`.
+
+Le sezioni principali della configurazione includono:
+
+- **Paths (`BASE_DIR`, `DATA_DIR`, `RAW_DIR`, ...):** Definiscono la struttura delle directory per l'input e l'output dei dati.
+- **LLM (`LM_STUDIO_URL`, `MODEL_NAME`, `CTX_WINDOW`, `MAX_INPUT_TOKENS`):** Configura la connessione a LM Studio e i limiti del modello di linguaggio (es. Qwen2.5-0.8B).
+- **Step 1 - Crawl (`BFS_MAX_DEPTH`, `DOWNLOADABLE_EXTENSIONS`, `CONCURRENT_DOWNLOADS`):** Parametri per il crawler, la profondità di scansione e il download di file.
+- **Step 2 - Extraction (`CHUNK_SIZE_TOKENS`, `DEDUP_*`, `LANG_FILTER_*`, `SEMANTIC_*`):** Parametri per la deduplicazione, il filtraggio linguistico, il chunking e la generazione dei metadati.
+- **Step 3 - Embedding (`EMBEDDING_MODEL`, `EMBEDDING_DIM`, `EMBEDDING_BATCH_SIZE`):** Configurazione per il modello di embedding (es. Qwen3-Embedding-0.6B).
+- **Step 4 - Retrieval (`RAG_TOP_K`, `RAG_SCORE_THRESHOLD`, `RAG_TEMPERATURE`, `RAG_SYSTEM_PROMPT`):** Parametri per il recupero dei documenti e la generazione della risposta da parte del chatbot.
 
 ---
 
-## Configurazione
+## 4. Moduli e Step Dettagliati
 
-Tutte le costanti sono definite in `config.py` nella root. I valori di default possono essere sovrascritti creando un file `.env` (vedere `.env.example`):
+### 4.1. Step 1: Crawl & Scraping
 
-```bash
-cp .env.example .env
-# modificare i valori nel .env
-```
+**Responsabilità:** Scaricare l'intero contenuto testuale di un sito web in formato Markdown.
 
-Variabili principali:
+- **`steps/step1_crawl/` (codice non mostrato nel contesto, ma descritto nel README):**
+    - **`discovery.py`:** Gestisce la scoperta degli URL. Tenta prima di parsare la **sitemap XML**. Se fallisce o è incompleta, avvia una scansione **BFS (Breadth-First Search)** a partire dalla homepage, rispettando i limiti di profondità (`BFS_MAX_DEPTH`) e numero di pagine (`BFS_MAX_PAGES`). Gli URL vengono canonizzati per rimuovere frammenti e parametri di tracking ed evitare duplicati.
+    - **`crawler.py` (Orchestratore):** Utilizza **Crawl4AI** (basato su Playwright) per eseguire il rendering delle pagine in un browser headless. Prima dello scraping, inietta script JavaScript (`js_scripts.py`) per:
+        - Simulare lo scroll per caricare contenuti lazy.
+        - Espandere sezioni collassate (accordion, tabs).
+        - Rimuovere elementi di disturbo (navbar, footer, cookie banner).
+    - **`downloader.py`:** Identifica i link a file allegati (PDF, DOCX, etc.) e li scarica in modo asincrono e parallelo.
+    - **`storage.py`:** Salva ogni pagina come file `.md` in `data/raw/<site_name>/`, aggiungendo un header YAML con l'URL sorgente e un hash del contenuto. Persiste anche lo stato del BFS per permettere il ripristino in caso di interruzioni.
 
-| Variabile | Default | Descrizione |
+### 4.2. Step 2: Extraction & Cleaning (`steps/step2_extract.py`)
+
+**Responsabilità:** Trasformare i file Markdown grezzi in chunk semantici puliti e arricchiti di metadati. **Questo è il cuore intelligente della pipeline.**
+
+- **`ExtractionStep` (Classe Principale):** Orchestratore che coordina i sei sub-step per ogni file.
+
+- **2.1 Normalizzatore (`normalizer.py` - implementato in `SmartChunker` e funzioni di utilità):** Pulisce il testo in modo deterministico: normalizzazione Unicode (NFC), rimozione di caratteri di controllo, conversione di virgolette e trattini tipografici, riduzione di spazi e righe vuote multiple.
+
+- **2.2 Deduplicatore (`deduplicator.py` - logica non visibile ma menzionata):** Prima di inviare il testo all'LLM, verifica se il documento è già stato processato in questa esecuzione usando due metodi:
+    - **Hash SHA-256:** Per duplicati esatti (stessa pagina da URL diversi).
+    - **MinHash/LSH:** Per near-duplicate (pagine con contenuto molto simile ma non identico).
+
+- **2.3 Pulizia LLM (`llm_extractor.py` - implementato via `extractor_agent`):** È l'unico punto in cui viene utilizzato l'LLM.
+    - Il testo normalizzato viene inviato al modello locale (Qwen2.5-0.8B) con un **system prompt** molto specifico che gli ordina di rimuovere rumore residuo (menu, footer, banner), mantenere il contenuto informativo e ristrutturarlo con intestazioni Markdown.
+    - Per documenti lunghi, viene utilizzato un **chunking intelligente (`SmartChunker`)** che divide il testo in parti, mantenendo la coerenza tramite un **riassunto rolling (`SUMMARY_FOR_NEXT`)** passato da un chunk all'altro. Questo garantisce che l'LLM abbia il contesto necessario anche quando processa parti successive di un lungo documento.
+    - **Importante:** L'LLM **non** estrae metadati. Questo viene fatto in modo deterministico nello step successivo.
+
+- **2.4 Filtro Lingua (`language_filter.py` - logica non visibile ma menzionata):** Utilizza `langdetect` per identificare la lingua del documento. I documenti in lingue inattese (configurabili) vengono scartati.
+
+- **2.5 Chunking Semantico (`semantic_chunker.py` - implementato in `SmartChunker` e `process_file`):**
+    - Il testo pulito dall'LLM viene suddiviso in chunk rispettando la struttura logica del documento (intestazioni Markdown `H1`, `H2`, `H3`).
+    - Se una sezione è troppo lunga, viene ulteriormente suddivisa per paragrafi.
+    - Se il documento è privo di struttura (es. un lungo testo senza heading), si attiva un fallback basato sul conteggio token con overlap.
+    - Il risultato è una serie di chunk semanticamente autonomi.
+
+- **2.6 Arricchimento Metadati e Salvataggio (`metadata_enricher.py` - implementato in `_combine_chunk_results` e `process_file`):**
+    - I metadati del documento padre (URL, titolo, lingua, tipo) vengono estratti deterministicamente dal testo pulito tramite regex (es. il primo H1 come titolo).
+    - Questi metadati vengono **iniettati come prefisso** in ogni chunk (`enriched_text`). Questo permette al vettore del chunk di catturare anche il contesto globale del documento.
+    - Ogni chunk viene salvato come file `.md` individuale.
+    - Viene generato un `manifest.json` globale, che funge da indice ricco e filtrabile per tutti i chunk del sito.
+
+### 4.3. Step 3: Embedding & Vector Store (`steps/step3_embed/`)
+
+**Responsabilità:** Creare una rappresentazione vettoriale dei chunk e archiviarli in un database per il retrieval.
+
+- **`embedder.py` (non mostrato nel contesto, ma descritto):**
+    - Legge il `manifest.json` e i file dei chunk dalla directory `processed`.
+    - Per ogni chunk, genera un **embedding** vettoriale chiamando il modello di embedding (es. Qwen3-Embedding-0.6B) esposto da LM Studio, tramite un client compatibile con l'API di OpenAI.
+    - Inserisce i vettori e i metadati associati in una **collection ChromaDB** dedicata al sito, salvata in `data/vectorstore/<site_name>/`.
+
+### 4.4. Step 4: Retrieval & Chatbot RAG (`steps/step4_retrieve/`)
+
+**Responsabilità:** Implementare il chatbot interattivo che risponde alle domande degli utenti basandosi sui dati indicizzati.
+
+- **`retriever.py` - Classe `Retriever`:**
+    - Gestisce la connessione a ChromaDB e la generazione di embedding per le query.
+    - Il metodo `retrieve(query, ...)`:
+        1.  Genera l'embedding della query usando lo stesso modello di embedding dello Step 3.
+        2.  Esegue una similarità coseno su ChromaDB per trovare i chunk più rilevanti.
+        3.  Supporta filtri opzionali sui metadati (`where` clause).
+        4.  Applica una soglia di similarità (`score_threshold`) per filtrare i risultati meno pertinenti.
+        5.  Restituisce una lista di oggetti `RetrievedChunk` contenenti testo, punteggio e metadati.
+
+- **`chatbot.py` - Classe `RAGChatbot`:**
+    - **`__init__`:** Inizializza un `Retriever` e un client `AsyncOpenAI` per comunicare con l'LLM di LM Studio. Mantiene una cronologia (`self._history`) della conversazione.
+    - **`answer(user_query)`:** È il cuore del ciclo RAG per una singola domanda.
+        1.  **Recupera:** Chiama il `retriever` per ottenere i chunk rilevanti.
+        2.  **Stampa:** Mostra all'utente le sorgenti (`_print_sources`) da cui attingerà la risposta.
+        3.  **Costruisce il Contesto:** Assembla i chunk recuperati in un unico blocco di testo (`_build_context`).
+        4.  **Costruisce i Messaggi:** Crea la lista di messaggi per l'LLM (`_build_messages`) includendo: system prompt, cronologia recente, il contesto appena creato e la domanda dell'utente.
+        5.  **Genera:** Invia i messaggi all'LLM (Qwen2.5-0.8B) con i parametri di temperatura e max tokens definiti in `config.py`.
+        6.  **Aggiorna:** Aggiunge la domanda e la risposta alla cronologia, troncandola se necessario per non superare la finestra di contesto.
+    - **`run_chat_loop` (Funzione):** Avvia un loop interattivo sulla riga di comando, gestendo l'input dell'utente, i comandi (es. `quit`, `reset`) e chiamando il metodo `answer()` del chatbot.
+
+---
+
+## 5. Modelli e Ottimizzazioni
+
+La pipeline è stata ottimizzata per funzionare efficacemente con modelli di dimensioni contenute (~0.5-0.8 miliardi di parametri) eseguiti localmente.
+
+| Modello | Utilizzo | Dettagli |
 |---|---|---|
-| `LM_STUDIO_URL` | `http://127.0.0.1:1234/v1` | Endpoint LLM locale |
-| `MODEL_NAME` | `Qwn/qwen_qwen3.5-0.8b` | Modello da usare |
-| `MAX_INPUT_TOKENS` | `9000` | Token massimi per richiesta LLM |
-| `BFS_MAX_DEPTH` | `3` | Profondità massima crawl BFS |
-| `CHUNK_SIZE_TOKENS` | `3000` | Dimensione chunk per file lunghi |
-| `EMBEDDING_MODEL` | `Qwen/Qwen3-Embedding-0.6B` | Modello di embedding locale da usare |
-| `EMBEDDING_DIM` | `1024` | Dimensione degli embeddings vettoriali (max 1024 per Qwen3) |
+| **Qwen2.5-0.8B** | Generazione del testo (Step 2, Step 4) | Usato per pulire i documenti (Step 2) e per rispondere all'utente (Step 4). La finestra di contesto pratica è di ~8000 token. |
+| **Qwen3-Embedding-0.6B** | Embedding (Step 3, Step 4) | Modello specializzato per creare rappresentazioni vettoriali del testo. Genera vettori di dimensione 1024. |
+
+Le principali ottimizzazioni nei parametri (riflesse in `config.py`) sono state:
+
+- **`MAX_INPUT_TOKENS` (6000):** Ridotto per lasciare spazio a system prompt, cronologia e risposta dell'LLM.
+- **`CHUNK_SIZE_TOKENS` (2048):** I chunk devono essere abbastanza piccoli da permettere di includerne più di uno nel contesto finale dell'LLM.
+- **`RAG_TOP_K` (8) e `RAG_MAX_CTX_CHUNKS` (4):** Recupera 8 chunk, ma ne passa solo i 4 migliori al contesto, dopo aver applicato una soglia di similarità (`RAG_SCORE_THRESHOLD = 0.25`).
+- **`RAG_TEMPERATURE` (0.6):** Un valore intermedio per bilanciare creatività e aderenza ai fatti.
+- **`RAG_MAX_HISTORY_TURNS` (3):** Mantiene una cronologia di 3 turni (6 messaggi) per preservare la coerenza della conversazione senza saturare il contesto.
 
 ---
 
-## Utilizzo
+## 6. Utilizzo e Comandi
+
+La pipeline viene eseguita tramite lo script `main.py` dalla riga di comando.
 
 ```bash
-# Esegui entrambi gli step su un sito noto
-python main.py pydantic-ai --steps 1,2
+# Esegui tutti gli step (1, 2, 3) per un sito pre-configurato
+python main.py pydantic-ai
 
-# Esegui solo lo step 2 su un sito arbitrario
-python main.py https://example.com/sitemap.xml --steps 2
+# Esegui solo lo step 2 e 3 per un sito arbitrario
+python main.py https://example.com/sitemap.xml --steps 2,3
 
-# Modalità test: crawla un solo URL
-python main.py https://example.com/sitemap.xml --test-url https://example.com/docs/intro
+# Avvia il chatbot (step 4) per un sito già processato
+python main.py cagliari-porta-a-porta --steps 4
 
-# Forza il re-crawl di pagine già scaricate
+# Forza il re-crawl di tutte le pagine (ignora quelle già scaricate)
 python main.py pydantic-ai --steps 1 --force
 
-# Senza scaricare file allegati (PDF, DOCX, ...)
+# Modalità test: crawla un singolo URL
+python main.py pydantic-ai --steps 1 --test-url https://ai.pydantic.dev/agents/
+
+# Disabilita il download di file allegati (PDF, etc.)
 python main.py pydantic-ai --no-files
 ```
 
-Esecuzione del chatbot:
-1. Carica modelli: LLM(8192) + Embedder(8192)
-2. Lancia backend: `python3 main.py cagliari-porta-a-porta --steps 4`
-3. Lancia Frontend: `python3 app.py cagliari-porta-a-porta`
-
 ---
 
-## Valori modelli
-**`config.py` — updated values:**
+## 7. Dipendenze Principali
 
-| Constant | Before | After | Reason |
-|---|---|---|---|
-| `CTX_WINDOW` | 10 000 | **8 192** | Practical safe window for 0.8B on local hardware |
-| `MAX_INPUT_TOKENS` | 5 000 | **6 000** | CTX_WINDOW − output(512) − system(~200) − history(~1050) |
-| `CHUNK_SIZE_TOKENS` | 3 000 | **2 048** | Must fit inside MAX_INPUT_TOKENS with system prompt headroom |
-| `CHUNK_OVERLAP_TOKENS` | 200 | **200** | ~10 % of chunk size, unchanged |
-| `SUMMARY_TOKENS` | 300 | **150** | Carry-over summary; shorter = less overhead for tiny 0.8B |
-| `MIN_TOKENS` | 200 | **100** | Less aggressive skip threshold |
-
-
-
-## Step 1 — Crawl & Scraping
-
-**Moduli:** `steps/step1_crawl/`  
-**Output:** `data/raw/<nome_sito>/*.md`
-
-### Obiettivo
-
-Scaricare l'intero contenuto testuale di un sito web e salvarlo in formato Markdown, uno file per pagina. Viene gestita sia la navigazione tramite sitemap XML sia la scoperta autonoma dei link via BFS.
-
-### Flusso di esecuzione
-
-1. **Scoperta URL** (`discovery.py`): il sistema tenta prima di scaricare e parsare la sitemap XML del sito. Se la sitemap è assente o contiene meno di 50 URL (caso frequente su siti WordPress con sitemap incomplete), viene avviata automaticamente una scansione BFS (Breadth-First Search) a partire dalla homepage, fino a `BFS_MAX_DEPTH` livelli di profondità e `BFS_MAX_PAGES` pagine totali. I due metodi si combinano e i duplicati vengono deduplicati tramite canonicalizzazione degli URL (rimozione di fragment, parametri di tracking come `utm_*`, normalizzazione del path).
-
-2. **Rendering e scraping** (`crawler.py`): le pagine vengono visitate tramite **Crawl4AI**, un browser headless basato su Playwright. Prima del rendering viene iniettato un blocco di JavaScript (`js_scripts.py`) che esegue: scroll per caricare contenuti lazy, espansione di sezioni collassate (accordion, `<details>`), paginazione di tabelle dinamiche, e rimozione degli elementi di rumore (navbar, footer, cookie banner, widget di chat). Il contenuto risultante viene convertito in Markdown dal `DefaultMarkdownGenerator` di Crawl4AI.
-
-3. **Salvataggio** (`storage.py`): ogni pagina viene salvata come file `.md` con un header YAML che include l'URL sorgente e un hash MD5 del contenuto. Il nome del file è derivato dall'URL sanitizzato. La persistenza dello stato BFS su disco (`bfs_state.json`) permette di riprendere un crawl interrotto.
-
-4. **Download allegati** (`downloader.py`): i link a file scaricabili (`.pdf`, `.docx`, `.xlsx`, `.csv`, ecc.) rilevati durante il crawl vengono accodati e scaricati in parallelo tramite `aiohttp` con un pool di worker asincroni (`CONCURRENT_DOWNLOADS`).
-
-5. **Batching**: le URL vengono processate in batch di dimensione `CHUNK_SIZE` per limitare il consumo di memoria del browser e rispettare eventuali rate limit del sito.
-
----
-
-## Step 2 — Extraction & Cleaning
-
-**Moduli:** `steps/step2_extract/`  
-**Input:** `data/raw/<nome_sito>/*.md`  
-**Output:** `data/processed/<nome_sito>/chunks/*.md` + `manifest.json`
-
-### Obiettivo
-
-I file Markdown prodotti dallo step 1 contengono rumore residuo (navigazione, footer, banner, link isolati) e non sono ancora nella forma ottimale per l'embedding. Questo step trasforma ogni file grezzo in una serie di chunk semanticamente autonomi, arricchiti di metadati, pronti per essere vettorializzati nel passo successivo. L'LLM locale viene usato **una sola volta per documento**, esclusivamente per la pulizia testuale; tutte le altre operazioni sono deterministiche.
-
-### Flusso di esecuzione
-
-I sei sub-step vengono eseguiti in sequenza per ogni file. Un documento che non supera un controllo viene scartato senza procedere ai passi successivi.
-
-**2.1 — Normalizzazione** (`normalizer.py`)  
-Prima di qualsiasi elaborazione, il testo viene portato a uno stato canonico in modo puramente deterministico: normalizzazione Unicode NFC, conversione di virgolette tipografiche e trattini lunghi nei corrispondenti ASCII, rimozione di caratteri di controllo non stampabili, collasso di spazi multipli e righe vuote eccessive. L'header YAML inserito da step1 (che contiene l'URL sorgente) viene rimosso e il suo contenuto estratto per i metadati.
-
-**2.2 — Deduplicazione** (`deduplicator.py`)  
-Prima che il documento raggiunga l'LLM, viene verificato se il suo contenuto è già stato visto nel run corrente. Si usano due strategie complementari: un hash SHA-256 sul testo normalizzato per individuare duplicati esatti (es. la stessa pagina raggiungibile da più URL), e MinHash/LSH con similarità di Jaccard su shingle di 5 parole per individuare near-duplicates (es. la stessa notizia ripubblicata in categorie diverse con leggere variazioni). Lo stato è in-memory e dura per il singolo run, senza persistenza su disco.
-
-**2.3 — Pulizia LLM** (`llm_extractor.py`) ← *unico punto in cui viene usato l'LLM*  
-Il testo normalizzato viene inviato al modello locale (LM Studio, via interfaccia compatibile OpenAI) con un system prompt che istruisce a rimuovere il rumore residuo — menu, footer, cookie banner, link isolati, disclaimer ripetitivi — conservando intatto il contenuto informativo e ristrutturandolo con intestazioni Markdown. L'LLM **non viene usato per estrarre metadati**: quello è compito del passo successivo. Per documenti lunghi oltre la finestra di contesto, viene applicato un chunking temporaneo con rolling summary (tag `[SUMMARY_FOR_NEXT: ...]`) che garantisce coerenza tra segmenti, dopodiché i risultati vengono riassemblati in un unico testo. I metadati del documento (titolo, data, tipo) vengono invece estratti deterministicamente dal testo pulito tramite regex: il primo heading H1/H2 come titolo, pattern di date in formato ISO e italiano, e keyword matching per classificare il tipo (`article`, `faq`, `guide`, `reference`).
-
-**2.4 — Filtro lingua** (`language_filter.py`)  
-Viene rilevata la lingua dominante del documento tramite `langdetect`. La lingua attesa del sito può essere pre-impostata via `LANG_SITE_LANGUAGE` nel `.env` (es. `it`), oppure viene auto-rilevata osservando i primi cinque documenti. I documenti in una lingua del tutto inattesa vengono scartati. Le lingue secondarie esplicitamente accettate (configurabili via `LANG_ACCEPTED_SECONDARY`, default `en`) vengono invece sempre conservate sia a livello di documento sia a livello di singolo paragrafo: un sito italiano con documentazione tecnica in inglese non perde quel contenuto.
-
-**2.5 — Chunking semantico** (`semantic_chunker.py`)  
-Il testo pulito viene suddiviso in chunk rispettando la struttura logica del documento. La strategia primaria individua i confini di sezione Markdown (H1, H2, H3) e divide il corpo di ogni sezione per paragrafo se supera il limite massimo di token (`SEMANTIC_MAX_CHUNK_TOKENS`); i chunk troppo piccoli vengono fusi con il successivo. Se la struttura del documento non è sufficiente per produrre chunk validi (ad esempio un testo continuo privo di heading), si attiva automaticamente il fallback token-based con overlap, che garantisce sempre un risultato. Ogni chunk eredita il titolo della sezione di appartenenza.
-
-**2.6 — Arricchimento metadati e salvataggio** (`metadata_enricher.py`)  
-Ogni chunk riceve un prefisso strutturato con i metadati del documento padre (titolo, URL sorgente, lingua, tipo, topic, posizione nel documento). Questo testo arricchito (`enriched_text`) è quello che verrà passato all'embedder nel passo successivo, in modo che il vettore risultante catturi anche il contesto del documento e non solo il contenuto locale del chunk. Ogni chunk viene salvato come file `.md` individuale nella directory `chunks/` con un header YAML completo. Parallelamente viene aggiornato il file `manifest.json` del sito: un indice piatto di tutti i chunk con i loro metadati (lingua, tipo, data, topic, URL sorgente, posizione), pensato per supportare il retrieval con filtri negli step successivi senza dover aprire i singoli file.
-
-### Output per documento
-
-```
-data/processed/<sito>/
-  chunks/
-    pagina_xyz__chunk_0000.md   ← testo arricchito + YAML header
-    pagina_xyz__chunk_0001.md
-    ...
-  manifest.json                 ← indice filtrabile di tutti i chunk del sito
-```
-
----
-
-## Step 3 — Embedding & Vector Store
-
-**Moduli:** `steps/step3_embed/`  
-**Input:** `data/processed/<nome_sito>/manifest.json` e `chunks/*.md`  
-**Output:** `data/vectorstore/<nome_sito>/`
-
-### Obiettivo
-
-Prendere i file di chunk elaborati nel passo precedente e tradurli in vettori densi semantici tramite il modello esposto dall'API di **LM Studio** (es. `Qwen/Qwen3-Embedding-0.6B`). I vettori vengono quindi salvati in un database **ChromaDB** persistente su disco, pronti per le query via rete, sbarazzandosi del bisogno di scaricare e far girare localmente modelli pesanti tramite `sentence-transformers`.
-
-### Flusso di esecuzione
-
-1. **Lettura del manifest**: Il manifest generato dallo step 2 guida le operazioni, fornendo un elenco di tutti i chunk e i rispettivi metadati (topic, lingua, URL sorgente, date, document type).
-2. **Generazione Embeddings** (`embedder.py`): Si caricano i testi di ciascun file rimuovendo il preambolo YAML, processandoli poi in blocchi (`EMBEDDING_BATCH_SIZE`) interfacciandosi all'API locale di LM Studio (porta 1234 di default) sfruttando il client OpenAI compatibile.
-3. **Database ChromaDB**: I vettori elaborati, accompagnati dai metadati standardizzati estratti, vengono inseriti all'interno di una collection dedicata per il sito analizzato. I metadati potranno poi essere utilizzati dal retriever (Step 4) per applicare filtri alle query o invocazioni da function calling nell'LLM.
-
----
-
-## Dipendenze principali
-
-| Libreria | Ruolo |
-|---|---|
-| `crawl4ai` | Browser headless per scraping con JS rendering |
-| `pydantic-ai` | Framework per agenti LLM strutturati |
-| `tiktoken` | Conteggio token compatibile con modelli OpenAI/LM Studio |
-| `aiohttp` | Download asincrono file allegati |
-| `datasketch` | MinHash e LSH per deduplicazione near-duplicate |
-| `langdetect` | Rilevazione automatica della lingua del testo |
-| `python-dotenv` | Caricamento configurazione da `.env` |
-| `requests` | Health check sincrono verso LM Studio |
-
----
-
-## Installazione
-
-```bash
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-```
-
-Il sistema richiede un'istanza di **LM Studio** in esecuzione localmente con un modello caricato, raggiungibile all'URL configurato in `LM_STUDIO_URL`.
-
-
-Ecco il riepilogo dello Step 4 basato sul codice che mi hai condiviso.
-
----
-
-## Step 4 — Retrieval & Chatbot RAG
-
-**Moduli:** `steps/step4_retrieve/`
-**Input:** ChromaDB (vector store popolato dallo step 3)
-**Output:** risposte in linguaggio naturale, con sorgenti citate
-
-### Architettura
-
-Lo step è composto da due classi principali con responsabilità separate:
-
-**`Retriever`** (`retriever.py`) gestisce esclusivamente l'interazione con il database vettoriale. Per ogni domanda dell'utente genera l'embedding della query tramite **Qwen3-Embedding-0.6B** (via LM Studio), poi interroga **ChromaDB** recuperando i chunk più rilevanti per similarità coseno. Il metodo `retrieve()` supporta anche filtri opzionali sul campo `where` — lingua, tipo documento, data — che sfruttano il `manifest.json` costruito nello step 2. Ogni risultato è incapsulato in un `RetrievedChunk` che espone titolo, URL sorgente, tipo e lingua come proprietà.
-
-**`RAGChatbot`** (`chatbot.py`) orchestra il ciclo conversazionale. Per ogni turno: recupera i chunk via `Retriever`, assembla il blocco di contesto (`_build_context`), costruisce la lista di messaggi con system prompt + history + contesto + domanda corrente (`_build_messages`), chiama **Qwen3.5-0.8B** su LM Studio per la generazione, e stampa le sorgenti usate. Mantiene la cronologia della sessione e la espone anche in formato `answer_for_ui()` per un eventuale frontend web.
-
-### Parametri in uso
-
-Questi i valori ottimizzati sulla base dei vincoli reali dei due modelli:
-
-| Parametro | Valore | Ragionamento |
-|---|---|---|
-| `RAG_TOP_K` | **8** | Più candidati recuperati; l'embedder è preciso, i falsi positivi vengono tagliati dalla soglia |
-| `RAG_SCORE_THRESHOLD` | **0.25** | Range utile di Qwen3-Embedding è ~0.2–0.9; elimina chunk irrilevanti prima che raggiungano l'LLM |
-| `RAG_MAX_CTX_CHUNKS` | **4** | Budget token: 4 chunk × ~400 token medi + system prompt + history + risposta stano comodamente in ~8K |
-| `RAG_TEMPERATURE` | **0.6** | Valore raccomandato da Qwen per la modalità non-thinking; 0.3 produceva risposte troppo "copy-paste" dal contesto |
-| `RAG_MAX_TOKENS` | **512** | Il modello da 0.8B degrada oltre ~600 token di output; risposte concise e corrette sono preferibili |
-| `RAG_MAX_HISTORY_TURNS` | **3** | 6 turni occupavano ~2100 token di history, troppi per la finestra pratica; 3 turni bilanciano coerenza e budget |
-
-Il flusso per ogni domanda è quindi: query → embedding (0.6B) → ChromaDB top-8 → filtro soglia 0.25 → top-4 chunk al contesto → LLM 0.8B con history 3 turni → risposta + sorgenti.
+- **`crawl4ai`:** Scraping web con rendering JavaScript.
+- **`pydantic-ai`:** Framework per la creazione di agenti LLM strutturati.
+- **`chromadb`:** Database vettoriale persistente.
+- **`openai`:** Client per interfacciarsi con LM Studio (API compatibile).
+- **`tiktoken`:** Conteggio token per modelli della famiglia OpenAI.
+- **`datasketch`:** Implementazione di MinHash per la deduplicazione.
+- **`langdetect`:** Rilevazione della lingua.
+- **`aiohttp`:** Download asincrono di file.
+- **`python-dotenv`:** Caricamento di configurazioni da file `.env`.

@@ -33,6 +33,9 @@ class DocumentMetadata:
     doc_type: str = ""          # "article" | "faq" | "guide" | "reference" | "other"
     date: str = ""              # Data pubblicazione/aggiornamento se rilevabile
 
+    # Origine del documento
+    source_type: str = "web"    # "web" | "pdf"
+
     # Prodotti deterministicamente (sub-step 2.1 / 2.2)
     content_hash: str = ""      # SHA-256 del testo pulito (dedup cross-run)
     char_count: int = 0
@@ -42,6 +45,7 @@ class DocumentMetadata:
         return {
             "source_file":  self.source_file,
             "source_url":   self.source_url,
+            "source_type":  self.source_type,
             "title":        self.title,
             "language":     self.language,
             "summary":      self.summary,
