@@ -601,20 +601,39 @@ class ExtractionStep:
 
     async def _sub_chunk_dedup(self, ctx: _FileCtx) -> None:
         """
-        2.5b — Rimozione chunk near-duplicate post-chunking (NUOVO v2).
+        2.5b — Pulizia intra-chunk + rimozione chunk near-duplicate (inter).
 
-        Opera DOPO il chunker e PRIMA dell'enrich_save: rimuove chunk
-        quasi-identici nello stesso documento, prodotti tipicamente da:
-          - Allucinazioni LLM in llm_clean (frasi ripetute con leggere variazioni)
-          - Boilerplate strutturale (disclaimer ripetuto in più sezioni)
-          - Overlap eccessivo tra sezioni Markdown adiacenti
+        Fase 1 — INTRA: per ogni chunk, rimuove blocchi (paragrafi) ripetuti
+          al suo interno. Cattura allucinazioni LLM su PDF che ripetono lo
+          stesso testo decine di volte nello stesso chunk.
+          Soglia fissa: 0.85 (solo ripetizioni quasi-esatte).
 
-        Usa MinHash Jaccard con soglia separata (CHUNK_DEDUP_THRESHOLD, default 0.72)
-        rispetto alla dedup documento (DEDUP_MINHASH_THRESHOLD, default 0.85):
-        soglia più bassa perché i chunk sono unità più piccole e coerenti.
+        Fase 2 — INTER: confronta i chunk (già puliti) tra loro e rimuove
+          i near-duplicate nello stesso documento.
+          Soglia configurabile: CHUNK_DEDUP_THRESHOLD (default 0.72).
 
         Hardware: CPU-only, O(n²) su n chunk — ~10ms su 30 chunk tipici.
         """
+        if not ctx.raw_chunks:
+            return
+
+        # ── Fase 1: pulizia intra-chunk ───────────────────────────────────────
+        cleaned_chunks = []
+        total_blocks_removed = 0
+
+        for heading, text in ctx.raw_chunks:
+            clean_text, n_removed = self._chunk_deduplicator.clean_intra(text)
+            cleaned_chunks.append((heading, clean_text))
+            total_blocks_removed += n_removed
+
+        ctx.raw_chunks = cleaned_chunks
+
+        if total_blocks_removed:
+            logger.info(
+                f"  [2.5b] Intra-dedup: {total_blocks_removed} blocchi ripetuti rimossi"
+            )
+
+        # ── Fase 2: dedup inter-chunk ─────────────────────────────────────────
         if len(ctx.raw_chunks) < 2:
             return
 
@@ -623,11 +642,11 @@ class ExtractionStep:
 
         if removed:
             logger.info(
-                f"  [2.5b] Chunk dedup: {removed} rimossi "
+                f"  [2.5b] Inter-dedup: {removed} chunk rimossi "
                 f"({original_count} → {len(ctx.raw_chunks)})"
             )
         else:
-            logger.debug(f"  [2.5b] Chunk dedup: nessun duplicato trovato")
+            logger.debug("  [2.5b] Inter-dedup: nessun duplicato trovato")
 
     async def _sub_enrich_save(self, ctx: _FileCtx) -> None:
         """2.6 — Iniezione metadati + salvataggio chunk su disco e DB SQLite."""
