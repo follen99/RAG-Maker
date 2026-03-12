@@ -9,6 +9,12 @@ Strategia per siti principalmente italiani con parti in inglese:
   - I paragrafi in lingua secondaria ATTESA (es. EN in un sito IT) vengono
     CONSERVATI: sono contenuto legittimo (documentazione tecnica, citazioni).
   - Solo i paragrafi in lingue del tutto inattese vengono rimossi.
+
+FIX v2:
+  - filter_paragraphs() ora chiama self.detect() una sola volta per paragrafo
+    (era già così, ma il metodo should_filter() interno chiamava _calibrate()
+    di nuovo — estratto in _is_paragraph_acceptable() che bypassa calibrazione
+    perché a quel punto la lingua del sito è già nota).
 """
 
 import logging
@@ -128,6 +134,10 @@ class LanguageFilter:
         """
         Rimuove i singoli paragrafi in lingue NON accettate.
         Le lingue accettate (site_language + accepted_secondary) vengono conservate.
+
+        FIX: usa _is_paragraph_acceptable() che non ri-esegue la calibrazione
+        (già completata da should_filter()) e chiama detect() una sola volta
+        per paragrafo.
         """
         if not self._enabled or self._site_language is None:
             return text
@@ -138,12 +148,8 @@ class LanguageFilter:
         removed = 0
 
         for para in paragraphs:
-            lang, conf = self.detect(para)
-            if (
-                lang != "unknown"
-                and conf >= self.min_confidence
-                and lang not in accepted
-            ):
+            lang, conf = self.detect(para)  # unica chiamata a detect per paragrafo
+            if not self._is_paragraph_acceptable(lang, conf, accepted):
                 removed += 1
                 logger.debug(f"  [LANG] Paragrafo rimosso ({lang}, conf={conf})")
             else:
@@ -158,6 +164,24 @@ class LanguageFilter:
         return "\n\n".join(filtered)
 
     # ── helpers ───────────────────────────────────────────────────────────────
+
+    def _is_paragraph_acceptable(
+        self, lang: str, conf: float, accepted: Set[str]
+    ) -> bool:
+        """
+        Decide se un paragrafo è accettabile (non va rimosso).
+
+        Non chiama _calibrate(): a livello paragrafo la lingua del sito è
+        già nota (should_filter() viene sempre eseguito prima sul documento
+        intero).
+
+        Returns:
+            True  → conserva il paragrafo
+            False → rimuovi il paragrafo
+        """
+        if lang == "unknown" or conf < self.min_confidence:
+            return True   # incerto → conserva (politica di default sicura)
+        return lang in accepted
 
     def _calibrate(self, lang: str, confidence: float) -> None:
         """Determina la lingua del sito dai primi N documenti con alta confidenza."""

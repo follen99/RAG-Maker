@@ -129,6 +129,15 @@ CHUNKING_STRATEGY         = os.getenv("CHUNKING_STRATEGY", "semantic")  # "seman
 SEMANTIC_MIN_CHUNK_TOKENS = int(os.getenv("SEMANTIC_MIN_CHUNK_TOKENS", "100"))
 SEMANTIC_MAX_CHUNK_TOKENS = int(os.getenv("SEMANTIC_MAX_CHUNK_TOKENS", "1500"))
 
+# ── 2.5b Chunk Deduplicator ───────────────────────────────────────────────────
+# Soglia Jaccard sopra cui due chunk dello stesso documento sono considerati
+# near-duplicate e il secondo viene scartato.
+# Più bassa della soglia documento (DEDUP_MINHASH_THRESHOLD=0.85) perché
+# i chunk sono unità più piccole e coerenti: 0.72 cattura boilerplate
+# e allucinazioni LLM senza rimuovere chunk legittimamente simili.
+# Range consigliato: 0.65 (aggressivo) – 0.80 (conservativo).
+CHUNK_DEDUP_THRESHOLD = float(os.getenv("CHUNK_DEDUP_THRESHOLD", "0.72"))
+
 # ── 2.6 Metadata Enricher ─────────────────────────────────────────────────────
 METADATA_INJECT_IN_CHUNK = os.getenv("METADATA_INJECT_IN_CHUNK", "true").lower() == "true"
 

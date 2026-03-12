@@ -12,6 +12,13 @@ Strategie (sempre attive quando il sub-step è abilitato):
 
 Lo stato è in-memory per la durata dello step. Non viene persistito su
 disco perché la deduplicazione cross-run non è un requisito.
+
+NOTA ATOMICITÀ (fix v2):
+  check_and_register() esegue is_duplicate() + register() sotto un singolo
+  lock esterno. Il chiamante (extractor._sub_deduplicate) deve usare
+  *esclusivamente* questo metodo e NON chiamare is_duplicate/register
+  separatamente con lock distinti — altrimenti due file paralleli quasi-identici
+  possono passare entrambi il check prima che uno venga registrato.
 """
 
 import hashlib
@@ -36,11 +43,15 @@ class Deduplicator:
     """
     Deduplicatore in-memory per un singolo sito / run.
 
-    Uso:
+    Uso corretto (atomico):
         dedup = Deduplicator()
-        is_dup, reason = dedup.is_duplicate(text, doc_id="page.md")
-        if not is_dup:
-            dedup.register(text, doc_id="page.md")
+        async with dedup_lock:
+            is_dup, reason = dedup.check_and_register(text, doc_id="page.md")
+
+    Uso legacy (NON atomico, deprecato):
+        is_dup, reason = dedup.is_duplicate(text, doc_id)
+        # ← RACE CONDITION se usato in contesto parallelo senza lock esterno
+        dedup.register(text, doc_id)
     """
 
     def __init__(
@@ -60,12 +71,36 @@ class Deduplicator:
 
         self._registered: Set[str] = set()
 
+    # ── API atomica (RACCOMANDATA in contesti paralleli) ─────────────────────
+
+    def check_and_register(self, text: str, doc_id: str) -> Tuple[bool, str]:
+        """
+        Controlla se il documento è un duplicato E, se non lo è, lo registra
+        atomicamente.
+
+        Deve essere chiamato sotto il lock esterno (dedup_lock) per garantire
+        che check e register siano un'operazione indivisibile in contesti async.
+
+        Returns:
+            (True, motivo) se duplicato — il documento NON viene registrato.
+            (False, "")    se nuovo    — il documento VIENE registrato.
+        """
+        is_dup, reason = self.is_duplicate(text, doc_id)
+        if not is_dup:
+            self.register(text, doc_id)
+        return is_dup, reason
+
     # ── API pubblica ──────────────────────────────────────────────────────────
 
     def is_duplicate(self, text: str, doc_id: str) -> Tuple[bool, str]:
         """
+        Controlla se il testo è duplicato.
+
         Returns:
             (True, motivo) se duplicato, (False, "") altrimenti.
+
+        ATTENZIONE: non registra il documento. In contesti paralleli usare
+        check_and_register() sotto lock esterno.
         """
         clean = self._normalize(text)
 
@@ -86,7 +121,12 @@ class Deduplicator:
         return False, ""
 
     def register(self, text: str, doc_id: str) -> None:
-        """Registra il documento nel fingerprint store."""
+        """
+        Registra il documento nel fingerprint store.
+
+        ATTENZIONE: in contesti paralleli usare check_and_register() sotto
+        lock esterno per evitare race condition.
+        """
         if doc_id in self._registered:
             return
         clean = self._normalize(text)

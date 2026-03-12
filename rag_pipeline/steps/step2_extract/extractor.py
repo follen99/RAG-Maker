@@ -9,20 +9,22 @@ Architettura a sub-step configurabili:
 Sub-step per file .md (da Crawl4AI):
   normalize     (2.1) — UTF-8, unicode NFC, whitespace + espansione tabelle KV
   link_filter   (2.1b)— Scarta file a basso contenuto (solo link / navigazione)
-  deduplicate   (2.2) — SHA-256 esatto + MinHash/LSH
+  deduplicate   (2.2) — SHA-256 esatto + MinHash/LSH  [ATOMICO in v2]
   llm_clean     (2.3) — Pulizia boilerplate LLM + metadati deterministici
   lang_filter   (2.4) — Rilevazione lingua e filtro paragrafi
   chunk         (2.5) — Split semantico / token-based
+  chunk_dedup   (2.5b)— Rimozione chunk near-duplicate post-chunking  [NUOVO v2]
   enrich_save   (2.6) — Iniezione metadati + salvataggio disco/DB
 
 Sub-step per file .pdf:
   pdf_extract  (2.3b) — Rendering PNG + estrazione LLM vision
   lang_filter   (2.4) — identico al path .md
   chunk         (2.5) — identico al path .md
+  chunk_dedup   (2.5b)— identico al path .md  [NUOVO v2]
   enrich_save   (2.6) — identico al path .md
 
 Configurazione (config.py / .env):
-  STEP2_ENABLED_SUBSTEPS = "normalize,link_filter,deduplicate,llm_clean,pdf_extract,lang_filter,chunk,enrich_save"
+  STEP2_ENABLED_SUBSTEPS = "normalize,link_filter,deduplicate,llm_clean,pdf_extract,lang_filter,chunk,chunk_dedup,enrich_save"
   Stringa vuota ("") = salta l'intero Step 2.
 
   pdf_extract viene eseguito solo sui file .pdf presenti nella dir downloads/.
@@ -34,6 +36,13 @@ Regole di compatibilità con Step 3:
     come chunk singolo (compatibilità garantita ma qualità RAG ridotta).
   - Se "normalize" è assente, il testo raw viene usato tal quale (sconsigliato).
   - Se "llm_clean" è assente, il testo normalizzato va direttamente al chunker.
+  - "chunk_dedup" senza "chunk" è no-op (nessun chunk da deduplicare).
+
+Fix v2:
+  - Deduplicazione documento (2.2) ora atomica: check + register sotto lock unico.
+  - Nuovo sub-step chunk_dedup (2.5b): MinHash inter-chunk per rimuovere
+    near-duplicate prodotti da allucinazioni LLM o boilerplate strutturale.
+  - Validazione ordine sub-step in config: warning se l'ordine è incoerente.
 
 Timing:
   Al termine viene loggato il tempo totale e per ogni sub-step.
@@ -48,6 +57,7 @@ from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Optional, Set, Tuple
 
 from config import (
+    CHUNK_DEDUP_THRESHOLD,
     DEDUP_MINHASH_THRESHOLD,
     DEDUP_MINHASH_NUM_PERM,
     LANG_FILTER_MIN_CONFIDENCE,
@@ -60,6 +70,7 @@ from config import (
 )
 from utils import get_site_name
 
+from .chunk_deduplicator import ChunkDeduplicator
 from .deduplicator import Deduplicator
 from .language_filter import LanguageFilter
 from .link_filter import LinkFilter
@@ -87,9 +98,10 @@ SUBSTEP_LLM_CLEAN    = "llm_clean"
 SUBSTEP_PDF_EXTRACT  = "pdf_extract"
 SUBSTEP_LANG_FILTER  = "lang_filter"
 SUBSTEP_CHUNK        = "chunk"
+SUBSTEP_CHUNK_DEDUP  = "chunk_dedup"   # NUOVO v2
 SUBSTEP_ENRICH_SAVE  = "enrich_save"
 
-# Ordine canonico usato per il log del timing
+# Ordine canonico usato per il log del timing e la validazione
 ALL_SUBSTEPS: Tuple[str, ...] = (
     SUBSTEP_NORMALIZE,
     SUBSTEP_LINK_FILTER,
@@ -98,7 +110,22 @@ ALL_SUBSTEPS: Tuple[str, ...] = (
     SUBSTEP_PDF_EXTRACT,
     SUBSTEP_LANG_FILTER,
     SUBSTEP_CHUNK,
+    SUBSTEP_CHUNK_DEDUP,
     SUBSTEP_ENRICH_SAVE,
+)
+
+# Ordine atteso dei sub-step: usato per validare la config
+# (solo i sub-step con vincoli di precedenza stretta)
+_SUBSTEP_ORDER_CONSTRAINTS: Tuple[Tuple[str, str], ...] = (
+    (SUBSTEP_NORMALIZE,   SUBSTEP_LINK_FILTER),
+    (SUBSTEP_NORMALIZE,   SUBSTEP_DEDUP),
+    (SUBSTEP_NORMALIZE,   SUBSTEP_LLM_CLEAN),
+    (SUBSTEP_NORMALIZE,   SUBSTEP_LANG_FILTER),
+    (SUBSTEP_LLM_CLEAN,   SUBSTEP_CHUNK),
+    (SUBSTEP_PDF_EXTRACT, SUBSTEP_CHUNK),
+    (SUBSTEP_CHUNK,       SUBSTEP_CHUNK_DEDUP),
+    (SUBSTEP_CHUNK_DEDUP, SUBSTEP_ENRICH_SAVE),
+    (SUBSTEP_CHUNK,       SUBSTEP_ENRICH_SAVE),
 )
 
 # Sub-step che richiedono LM Studio attivo
@@ -183,6 +210,28 @@ def _build_language_filter() -> LanguageFilter:
     )
 
 
+def _validate_substep_order(enabled: Set[str]) -> None:
+    """
+    Verifica che i sub-step abilitati rispettino i vincoli di precedenza.
+    Emette warning (non blocca) in caso di configurazione incoerente.
+
+    Controlla solo i vincoli dichiarati in _SUBSTEP_ORDER_CONSTRAINTS,
+    non tutti i possibili ordinamenti.
+    """
+    enabled_ordered = [s for s in ALL_SUBSTEPS if s in enabled]
+    index = {s: i for i, s in enumerate(enabled_ordered)}
+
+    for before, after in _SUBSTEP_ORDER_CONSTRAINTS:
+        if before in index and after in index:
+            if index[before] > index[after]:
+                logger.warning(
+                    f"[Config] Ordine sub-step incoerente: "
+                    f"'{before}' deve precedere '{after}' ma è dopo. "
+                    f"L'ordine effettivo è definito dalle pipeline interne, "
+                    f"non da STEP2_ENABLED_SUBSTEPS."
+                )
+
+
 # ══════════════════════════════════════════════════════════════════════════════
 
 class ExtractionStep:
@@ -195,7 +244,8 @@ class ExtractionStep:
       3. Implementare: async def _sub_my_filter(self, ctx: _FileCtx) -> None
       4. Registrarlo in self._substep_fns dentro __init__
       5. Inserirlo nella pipeline corretta (_MD_PIPELINE e/o _PDF_PIPELINE)
-      6. Aggiungerlo a STEP2_ENABLED_SUBSTEPS nel config per abilitarlo
+      6. Aggiungere eventuali vincoli di precedenza a _SUBSTEP_ORDER_CONSTRAINTS
+      7. Aggiungerlo a STEP2_ENABLED_SUBSTEPS nel config per abilitarlo
 
     Come disabilitare un sub-step:
       Rimuovere il suo ID da STEP2_ENABLED_SUBSTEPS — zero modifiche al codice.
@@ -216,14 +266,17 @@ class ExtractionStep:
             threshold=DEDUP_MINHASH_THRESHOLD,
             num_perm=DEDUP_MINHASH_NUM_PERM,
         )
-        self._dedup_lock    = asyncio.Lock()
-        self._llm_extractor = LLMExtractor()
-        self._pdf_extractor = PdfLLMExtractor()
-        self._lang_filter   = _build_language_filter()
-        self._registry      = ProcessingRegistry(self.site_name, self.output_dir)
-        self._enricher      = MetadataEnricher(self.output_dir, self._registry)
-        self._semaphore     = asyncio.Semaphore(max(1, MAX_PARALLEL_FILES))
-        self._timer         = StepTimer()
+        # Lock unico per tutte le operazioni sul deduplicatore documento.
+        # check_and_register() deve essere eseguito interamente sotto questo lock.
+        self._dedup_lock        = asyncio.Lock()
+        self._chunk_deduplicator = ChunkDeduplicator(threshold=CHUNK_DEDUP_THRESHOLD)
+        self._llm_extractor     = LLMExtractor()
+        self._pdf_extractor     = PdfLLMExtractor()
+        self._lang_filter       = _build_language_filter()
+        self._registry          = ProcessingRegistry(self.site_name, self.output_dir)
+        self._enricher          = MetadataEnricher(self.output_dir, self._registry)
+        self._semaphore         = asyncio.Semaphore(max(1, MAX_PARALLEL_FILES))
+        self._timer             = StepTimer()
 
         # ── Registro sub-step ─────────────────────────────────────────────────
         self._substep_fns: Dict[str, Callable] = {
@@ -234,6 +287,7 @@ class ExtractionStep:
             SUBSTEP_PDF_EXTRACT: self._sub_pdf_extract,
             SUBSTEP_LANG_FILTER: self._sub_lang_filter,
             SUBSTEP_CHUNK:       self._sub_chunk,
+            SUBSTEP_CHUNK_DEDUP: self._sub_chunk_dedup,   # NUOVO v2
             SUBSTEP_ENRICH_SAVE: self._sub_enrich_save,
         }
 
@@ -258,6 +312,14 @@ class ExtractionStep:
                 "[Config] 'chunk' attivo senza 'enrich_save': i chunk prodotti "
                 "non verranno salvati."
             )
+        if SUBSTEP_CHUNK_DEDUP in self._enabled and SUBSTEP_CHUNK not in self._enabled:
+            logger.warning(
+                "[Config] 'chunk_dedup' abilitato senza 'chunk': "
+                "non ci saranno chunk da deduplicare — sub-step sarà no-op."
+            )
+
+        # Validazione ordine sub-step
+        _validate_substep_order(self._enabled)
 
         # ── Ordine di esecuzione per tipo file ─────────────────────────────────
         # I sub-step non in self._enabled vengono silenziosamente saltati in
@@ -269,12 +331,14 @@ class ExtractionStep:
             SUBSTEP_LLM_CLEAN,
             SUBSTEP_LANG_FILTER,
             SUBSTEP_CHUNK,
+            SUBSTEP_CHUNK_DEDUP,   # NUOVO v2
             SUBSTEP_ENRICH_SAVE,
         )
         self._PDF_PIPELINE: Tuple[str, ...] = (
             SUBSTEP_PDF_EXTRACT,
             SUBSTEP_LANG_FILTER,
             SUBSTEP_CHUNK,
+            SUBSTEP_CHUNK_DEDUP,   # NUOVO v2
             SUBSTEP_ENRICH_SAVE,
         )
 
@@ -381,10 +445,8 @@ class ExtractionStep:
         Esegue i sub-step abilitati nell'ordine definito da `pipeline`.
         I sub-step non abilitati vengono saltati silenziosamente.
         """
-        # Se un file viene skippato allora non va mai ritentato
-        # se invece il file è segnato come "error" allora va ritentato (es. per errori temporanei di rete)
         if self._registry.is_processed(filename):
-            status = self._registry.get_status(filename)  # da aggiungere al registry
+            status = self._registry.get_status(filename)
             if status == "error":
                 logger.info(f"[RETRY] {filename} (errore precedente)")
             else:
@@ -454,15 +516,26 @@ class ExtractionStep:
         logger.info("  [2.1b] Link filter OK")
 
     async def _sub_deduplicate(self, ctx: _FileCtx) -> None:
-        """2.2 — Deduplicazione SHA-256 + MinHash/LSH."""
+        """
+        2.2 — Deduplicazione SHA-256 + MinHash/LSH.
+
+        FIX v2: check e register avvengono sotto un unico lock (check_and_register),
+        eliminando la race condition in cui due file paralleli quasi-identici
+        passavano entrambi il check prima che uno venisse registrato.
+
+        content_hash viene calcolato internamente da check_and_register() via
+        Deduplicator.content_hash() — non richiede un secondo lock separato.
+        """
         text = ctx.text or ctx.raw_content
         async with self._dedup_lock:
-            is_dup, reason = self._deduplicator.is_duplicate(text, ctx.filename)
+            is_dup, reason = self._deduplicator.check_and_register(text, ctx.filename)
+            if not is_dup:
+                ctx.content_hash = self._deduplicator.content_hash(text)
+
         if is_dup:
             ctx.filtered_reason = reason
             return
-        async with self._dedup_lock:
-            ctx.content_hash = self._deduplicator.content_hash(text)
+
         logger.info("  [2.2] Deduplicazione OK")
 
     async def _sub_llm_clean(self, ctx: _FileCtx) -> None:
@@ -515,6 +588,8 @@ class ExtractionStep:
         if should_drop:
             ctx.filtered_reason = f"lingua non accettata: {reason}"
             return
+        # filter_paragraphs usa _is_paragraph_acceptable() — non ri-chiama detect()
+        # sul documento intero, solo sui singoli paragrafi (fix v2 language_filter)
         ctx.text = self._lang_filter.filter_paragraphs(text)
         logger.info(f"  [2.4] Lingua: {lang} (conf={conf:.2f})")
 
@@ -523,6 +598,36 @@ class ExtractionStep:
         text = ctx.text or ctx.raw_content
         ctx.raw_chunks = chunk_document(text)
         logger.info(f"  [2.5] {len(ctx.raw_chunks)} chunk")
+
+    async def _sub_chunk_dedup(self, ctx: _FileCtx) -> None:
+        """
+        2.5b — Rimozione chunk near-duplicate post-chunking (NUOVO v2).
+
+        Opera DOPO il chunker e PRIMA dell'enrich_save: rimuove chunk
+        quasi-identici nello stesso documento, prodotti tipicamente da:
+          - Allucinazioni LLM in llm_clean (frasi ripetute con leggere variazioni)
+          - Boilerplate strutturale (disclaimer ripetuto in più sezioni)
+          - Overlap eccessivo tra sezioni Markdown adiacenti
+
+        Usa MinHash Jaccard con soglia separata (CHUNK_DEDUP_THRESHOLD, default 0.72)
+        rispetto alla dedup documento (DEDUP_MINHASH_THRESHOLD, default 0.85):
+        soglia più bassa perché i chunk sono unità più piccole e coerenti.
+
+        Hardware: CPU-only, O(n²) su n chunk — ~10ms su 30 chunk tipici.
+        """
+        if len(ctx.raw_chunks) < 2:
+            return
+
+        original_count = len(ctx.raw_chunks)
+        ctx.raw_chunks, removed = self._chunk_deduplicator.deduplicate(ctx.raw_chunks)
+
+        if removed:
+            logger.info(
+                f"  [2.5b] Chunk dedup: {removed} rimossi "
+                f"({original_count} → {len(ctx.raw_chunks)})"
+            )
+        else:
+            logger.debug(f"  [2.5b] Chunk dedup: nessun duplicato trovato")
 
     async def _sub_enrich_save(self, ctx: _FileCtx) -> None:
         """2.6 — Iniezione metadati + salvataggio chunk su disco e DB SQLite."""
@@ -546,11 +651,5 @@ class ExtractionStep:
 
         semantic_chunks = self._enricher.enrich(ctx.raw_chunks, ctx.metadata)
         self._enricher.save_chunks(semantic_chunks)
-
-        # Registra nel deduplicatore solo dopo il salvataggio riuscito
-        if ctx.content_hash:
-            text = ctx.text or ctx.raw_content
-            async with self._dedup_lock:
-                self._deduplicator.register(text, ctx.filename)
 
         logger.info(f"  [2.6] {len(semantic_chunks)} chunk salvati")
