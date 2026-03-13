@@ -144,9 +144,10 @@ class RAGChatbot:
         # 4. Chiama l'LLM
         response = await self._openai.chat.completions.create(
             model=config.MODEL_NAME,
-            messages=messages,        # type: ignore[arg-type]
+            messages=messages,
             temperature=config.RAG_TEMPERATURE,
             max_tokens=config.RAG_MAX_TOKENS,
+            extra_body={"think": False},   # disabilita il thinking per ollama
         )
 
         answer_text = response.choices[0].message.content or ""

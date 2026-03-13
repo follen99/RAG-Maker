@@ -119,7 +119,7 @@ async def main() -> None:
 
     # ── Step 2: Extraction ────────────────────────────────────────────────────
     if "2" in steps_to_run:
-        extractor = ExtractionStep(sitemap_url, overwrite=args.overwrite)
+        extractor = ExtractionStep(sitemap_url, overwrite=args.overwrite, process_pdfs=not args.no_files)
         await extractor.run()
 
     # ── Step 3: Embedding ─────────────────────────────────────────────────────

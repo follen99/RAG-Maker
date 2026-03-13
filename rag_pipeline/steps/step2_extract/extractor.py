@@ -198,12 +198,13 @@ class ExtractionStep:
       6. Aggiungerlo a STEP2_ENABLED_SUBSTEPS nel config per abilitarlo
     """
 
-    def __init__(self, sitemap_url: str, overwrite: bool = OVERWRITE_EXISTING):
+    def __init__(self, sitemap_url: str, overwrite: bool = OVERWRITE_EXISTING, process_pdfs: bool = True):
         self.site_name     = get_site_name(sitemap_url)
         self.input_dir     = os.path.join(RAW_DIR,       self.site_name)
         self.downloads_dir = os.path.join(self.input_dir, "downloads")
         self.output_dir    = os.path.join(PROCESSED_DIR, self.site_name)
         self.overwrite     = overwrite
+        self.process_pdfs   = process_pdfs
         os.makedirs(self.output_dir, exist_ok=True)
 
         # ── Componenti ────────────────────────────────────────────────────────
@@ -309,7 +310,7 @@ class ExtractionStep:
             f for f in os.listdir(self.input_dir) if f.endswith(_MD_EXT)
         )
         pdf_files: List[str] = []
-        if SUBSTEP_PDF_EXTRACT in self._enabled and os.path.isdir(self.downloads_dir):
+        if self.process_pdfs and SUBSTEP_PDF_EXTRACT in self._enabled and os.path.isdir(self.downloads_dir):
             pdf_files = sorted(
                 f for f in os.listdir(self.downloads_dir) if f.endswith(_PDF_EXT)
             )
