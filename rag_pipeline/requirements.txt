@@ -35,3 +35,6 @@ asgiref
 # PDF
 PyMuPDF
 httpx
+
+# Per i Documents
+langchain_core

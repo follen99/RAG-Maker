@@ -14,6 +14,7 @@ from steps.step1_crawl import CrawlerStep
 from steps.step2_extract import ExtractionStep
 from steps.step3_embed.embedder import EmbeddingStep
 from steps.step4_retrieve import RetrievalStep
+from steps.step3_load.chunk_loader import ChunkLoader
 
 # Mappa dei siti conosciuti (nome breve → URL sitemap)
 KNOWN_SITES: dict[str, str] = {
@@ -122,6 +123,8 @@ async def main() -> None:
         extractor = ExtractionStep(sitemap_url, overwrite=args.overwrite, process_pdfs=not args.no_files)
         await extractor.run()
 
+    # -------------- NOTA: da qui in poi verranno integrati gli step di Lorenzo
+
     # ── Step 3: Embedding ─────────────────────────────────────────────────────
     if "3" in steps_to_run:
         embedder = EmbeddingStep(sitemap_url, overwrite=args.embed_overwrite)
@@ -131,6 +134,36 @@ async def main() -> None:
     if "4" in steps_to_run:
         chatbot = RetrievalStep(sitemap_url)
         await chatbot.run()
+
+    # ---------- TEMP: test rapido chunk loader (da rimuovere) ----------------
+    if "5" in steps_to_run:
+        # Stessa convenzione degli altri step: ricava il nome cartella dal netloc
+        # di sitemap_url (già risolto sopra), sostituendo ":" con "_"
+        from urllib.parse import urlparse
+        site_name = urlparse(sitemap_url).netloc.replace(":", "_")
+ 
+        print(f"\n[STEP 5] ChunkLoader test — sito: '{site_name}'")
+        loader = ChunkLoader()
+        docs   = loader.get_documents(site_name)
+        total  = len(docs)
+        print(f"  Chunk totali caricati : {total}")
+ 
+        # Stampo solo 3 Documents
+        preview_count = min(3, total)
+        for i, doc in enumerate(docs[:preview_count], 1):
+            m = doc.metadata
+            print(f"\n  ── Document {i}/{total} ──────────────────────────────")
+            print(f"  chunk_id   : {m.get('chunk_id')}")
+            print(f"  source_url : {m.get('source_url')}")
+            print(f"  title      : {m.get('title')}")
+            print(f"  language   : {m.get('language')}  |  doc_type: {m.get('doc_type')}")
+            print(f"  tokens     : {m.get('token_count')}  |  chunk {m.get('chunk_index')}/{m.get('total_chunks')}")
+            snippet = doc.page_content[:200].replace("\n", " ")
+            print(f"  content    : {snippet}{'…' if len(doc.page_content) > 200 else ''}")
+        print()
+    # -------------------------------------------------------------------------
+
+
 
 
 if __name__ == "__main__":
