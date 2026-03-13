@@ -178,7 +178,7 @@ class MetadataEnricher:
             f"date: \"{meta.date}\"\n"
             f"topics:\n{topics_yaml}\n"
             f"---\n\n"
-            f"{chunk.enriched_text}\n"
+            f"{chunk.text}\n"
         )
 
         filename = chunk.chunk_id.replace("/", "_").replace("\\", "_") + ".md"
