@@ -4,6 +4,14 @@ steps/step1_crawl/js_scripts.py
 Script JS iniettato da crawl4ai in ogni pagina prima della cattura.
 Obiettivo: massimizzare il contenuto visibile espandendo menu, accordion,
 tab, lazy-load, infinite scroll, ecc., rimanendo il più veloce possibile.
+
+Step 8 (nuovo): sanitizzazione attributi HTML
+  - Rimuove style/class dagli span inline e altri tag decorativi puri.
+    Questo risolve il caso di CMS (es. TYPO3, Joomla) che emettono span con
+    font-family contenenti virgolette non escapate, rompendo il parser HTML
+    e causando la perdita di interi blocchi di testo nel markdown generato.
+  - Rimuove l'attributo style dai tag di blocco (p, h1-h6, div, li, td, th)
+    senza toccare il tag stesso.
 """
 
 CRAWLER_JS_CODE = """
@@ -77,46 +85,27 @@ await (async () => {
             } catch (_) {}
         });
     }
-    await sleep(500);
 
-    // Seconda passata: alcuni framework animano l'apertura,
-    // riapri quelli che risultano ancora chiusi
-    document.querySelectorAll('[aria-expanded="false"]').forEach(trigger => {
+    await sleep(600);
+
+    // ── 3. LAZY-LOAD IMAGES (trigger IntersectionObserver manuale) ───────────
+    document.querySelectorAll('img[data-src], img[data-lazy], img[loading="lazy"]').forEach(img => {
         try {
-            if (shouldSkip(trigger)) return;
-            trigger.click();
+            if (img.dataset.src)  img.src = img.dataset.src;
+            if (img.dataset.lazy) img.src = img.dataset.lazy;
         } catch (_) {}
     });
-    await sleep(300);
 
-    // ── 3. LAZY-LOAD IMMAGINI / CONTENUTI (Intersection Observer trick) ──────
-    // Forza il trigger degli IntersectionObserver scorrendo l'intera pagina
-    const totalHeight = document.body.scrollHeight;
-    const step = Math.max(300, Math.floor(totalHeight / 10));
-    for (let pos = 0; pos <= totalHeight; pos += step) {
-        window.scrollTo(0, pos);
-        await sleep(80);
-    }
-    window.scrollTo(0, 0);
-    await sleep(300);
-
-    // ── 4. PAGINATED TABLES ───────────────────────────────────────────────────
-
-    // 4a. FooTable / NinjaTable (AJAX pagination) ─────────────────────────────
-    // FooTable carica le righe via AJAX: ogni click su "next" sostituisce il
-    // contenuto del <tbody> con le righe della pagina successiva. Quindi alla
-    // fine del giro dei click, nel DOM c'è SOLO l'ultima pagina visitata.
-    //
-    // Strategia: per ogni pagina visitata, copiamo le righe in una <table>
-    // sostitutiva che accumuliamo fuori dal DOM. Alla fine sostituiamo il
-    // <tbody> originale con tutte le righe raccolte e rimuoviamo la UI di
-    // paginazione, così il markdown generator vede una tabella piatta completa.
-    for (const table of document.querySelectorAll('table.ninja_footable, table.foo-table, table.footable')) {
+    // ── 4. PAGINAZIONE TABELLE ───────────────────────────────────────────────
+    // 4a. FooTable / Ninja Tables
+    const footables = document.querySelectorAll(
+        'table.ninja_footable, table.foo-table, table.footable'
+    );
+    for (const table of footables) {
         const tbody = table.querySelector('tbody');
         const tfoot = table.querySelector('tfoot');
         if (!tbody || !tfoot) continue;
 
-        // Verifica che ci sia davvero paginazione attiva
         const firstNext = tfoot.querySelector('li[data-page="next"]:not(.disabled)');
         if (!firstNext) continue; // tabella a pagina unica, niente da fare
 
@@ -163,16 +152,12 @@ await (async () => {
     });
 
     // 4c. Paginazione generica (aria-label / data-page) ───────────────────────
-    // Cattura altri sistemi di paginazione personalizzati che usano convenzioni
-    // standard (es. [data-page="next"], [aria-label="Next page"])
     const genericNextSelectors = [
         '[data-paginate] [data-page="next"]:not(.disabled)',
         '[aria-label="Next page"]:not([disabled]):not(.disabled)',
         '[aria-label="next"]:not([disabled]):not(.disabled)',
         'button[class*="next"]:not([disabled]):not(.disabled)',
     ];
-    // Per evitare di ri-cliccare tabelle già gestite sopra, operiamo solo su
-    // elementi NON figli di tabelle già processate
     const alreadyHandled = new Set(
         [...document.querySelectorAll('table.ninja_footable, table.foo-table, table.footable, .dataTables_wrapper')]
     );
@@ -189,7 +174,6 @@ await (async () => {
     }
 
     // ── 5. CARICAMENTO CONTENUTI "LOAD MORE" ────────────────────────────────
-    // Alcuni siti hanno un pulsante "Carica altri" che non è paginazione
     const LOAD_MORE_SELECTORS = [
         '[class*="load-more"]',
         '[class*="loadmore"]',
@@ -199,7 +183,6 @@ await (async () => {
     for (const sel of LOAD_MORE_SELECTORS) {
         const btn = document.querySelector(sel);
         if (btn && !shouldSkip(btn)) {
-            // Max 3 click per evitare loop
             for (let i = 0; i < 3; i++) {
                 btn.click();
                 await sleep(600);
@@ -208,8 +191,6 @@ await (async () => {
     }
 
     // ── 6. TABS: ATTIVA OGNI TAB E ATTENDI IL RENDER ─────────────────────────
-    // Clicca ogni tab non attiva in sequenza per assicurarsi che il
-    // contenuto di ciascuna sia nel DOM prima della cattura
     const tabLists = document.querySelectorAll('[role="tablist"]');
     for (const tabList of tabLists) {
         const tabs = tabList.querySelectorAll('[role="tab"]');
@@ -227,6 +208,7 @@ await (async () => {
     // con accordion / menu che usano header/nav come trigger
     const NOISE_SELECTORS = [
         'nav[role="navigation"]',
+        'nav.breadcrumb-container',  // breadcrumb (solo navigazione, no contenuto)
         'footer',
         '[role="banner"]',
         '[type="submit"]',
@@ -235,12 +217,62 @@ await (async () => {
         '[class*="share-bar"]',
         '[class*="social-share"]',
         '.wp-block-social-links',
+        // Pulsanti condivisione social (Twitter, LinkedIn, Facebook, …)
+        '[class*="btn-share"]',
+        '[class*="share-button"]',
+        '[class*="btn-dropdown"][aria-expanded]',
+        // Chip / tag di categorizzazione (utili per la ricerca, non per il testo)
+        '[class*="chip-tag"]',
+        '[class*="tags-container"]',
+        // Icone decorative standalone (svg sprite use, font-awesome, ecc.)
+        'svg:not(:has(text))',
         'iframe[src*="ads"]',
         'iframe[src*="doubleclick"]',
     ];
     NOISE_SELECTORS.forEach(sel => {
         document.querySelectorAll(sel).forEach(el => {
             try { el.remove(); } catch (_) {}
+        });
+    });
+
+    // ── 8. SANITIZZAZIONE ATTRIBUTI INLINE ──────────────────────────────────
+    // Alcuni CMS (TYPO3, Joomla, editor WYSIWYG) emettono span con attributi
+    // style contenenti virgolette non escapate, es:
+    //   <span style='font-family:"Times New Roman",serif'>
+    // Il browser li parsa correttamente nel DOM, ma quando crawl4ai serializza
+    // l'HTML per passarlo a markdownify, le virgolette rompono il parsing e
+    // l'intero contenuto dello span viene perso.
+    //
+    // Soluzione: per i tag puramente decorativi (span, em, i, b, strong, u, s,
+    // small, sub, sup, mark, cite, q) rimuoviamo gli attributi style e class
+    // dal DOM *prima* della cattura. Il testo resta intatto nel DOM, solo la
+    // decorazione viene rimossa — il markdown risultante è più pulito e stabile.
+    //
+    // Per i tag di blocco (p, li, td, th, div, heading) rimuoviamo solo style
+    // (non class, che può servire a crawl4ai per identificare il contenuto).
+
+    const INLINE_DECORATIVE_TAGS = [
+        'span', 'em', 'i', 'b', 'strong', 'u', 's',
+        'small', 'sub', 'sup', 'mark', 'cite', 'q',
+    ];
+    const BLOCK_TAGS = ['p', 'li', 'td', 'th', 'div', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6'];
+
+    INLINE_DECORATIVE_TAGS.forEach(tag => {
+        document.querySelectorAll(tag).forEach(el => {
+            try {
+                el.removeAttribute('style');
+                el.removeAttribute('class');
+            } catch (_) {}
+        });
+    });
+
+    BLOCK_TAGS.forEach(tag => {
+        document.querySelectorAll(tag).forEach(el => {
+            try {
+                el.removeAttribute('style');
+                // Non rimuoviamo class dai blocchi: crawl4ai può usarla per
+                // identificare aree di contenuto principale vs boilerplate
+            } catch (_) {}
         });
     });
 

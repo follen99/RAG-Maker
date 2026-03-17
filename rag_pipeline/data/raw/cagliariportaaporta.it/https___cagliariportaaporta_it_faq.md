@@ -1,6 +1,6 @@
 ---
 url: https://cagliariportaaporta.it/faq
-hash: 82396cf81e126f29940cd57474fa75ac
+hash: c8e3101b5b98e91d74f0dbd8054c4480
 ---
 
 Faq
@@ -121,10 +121,29 @@ Devo smaltire alcuni rifiuti ingombranti come una lavatrice, un divano, un vecch
 Per i rifiuti ingombranti è attivo uno specifico servizio gratuito di ritiro a domicilio. I rifiuti sono ritirati, previa prenotazione, chiamando al numero verde gratuito 800.533.122 o recandosi presso il centro informazioni di via Ciusa 133, oppure direttamente attraverso il sito web [www.cagliariportaporta.it](http://www.cagliariportaporta.it) nella sezione SPORTELLO ONLINE.
 Insieme ai contenitori per la raccolta differenziata ho ricevuto 40 adesivi da applicare sui rifiuti ingombranti da smaltire in seguito a specifica prenotazione. Quando avrò utilizzato tutti gli adesivi potrò averne gratuitamente degli altri?
 Sì. In caso di esaurimento potrà essere ritirata una nuova serie di adesivi presso il centro informazioni di via Ciusa 133.
+Insieme ai contenitori per la raccolta differenziata ho ricevuto 40 adesivi da applicare sui rifiuti ingombranti da smaltire in seguito a specifica prenotazione. Quando avrò utilizzato tutti gli adesivi potrò averne gratuitamente degli altri?
+Sì. In caso di esaurimento potrà essere ritirata una nuova serie di adesivi presso il centro informazioni di via Ciusa 133.
 A chi verranno consegnate le compostiere da giardino e cosa si deve eventualmente fare per ottenerle?
 Il servizio di raccolta del rifiuto umido organico può essere sostituito tramite l’utilizzo di compostiere. Le compostiere da 400 litri verranno consegnate alle utenze che dispongano di un’area verde pari o superiore a 200 metri quadri. Per ottenere le compostiere bisogna fare richiesta presso il centro informazioni di via Ciusa 133, portando la documentazione che attesti che si è in possesso dei requisiti richiesti.
 In caso di bambini piccoli e di anziani con problemi di incontinenza devono essere smaltiti pannolini, pannoloni e traverse. In questi casi il ritiro del secco indifferenziato una volta a settimana non è sufficiente. Cosa posso fare per risolvere il problema?
 È previsto un servizio aggiuntivo destinato al ritiro dei pannolini e pannoloni. Il servizio è dedicato alle utenze domestiche nel cui nucleo familiare siano presenti bambini fino a 3 anni di età o anziani che abbiano problemi di incontinenza certificati dalla ASL la quale provvede alla fornitura di presidi medici, previa prenotazione al Centro Informazioni di via Ciusa 133. Il servizio verrà svolto 2 volte alla settimana, in aggiunta al normale giorno di ritiro del secco indifferenziato. I rifiuti devono essere conferiti utilizzando specifici sacchi da 70 litri che verranno consegnati gratuitamente a chi ne abbia diritto. Il rifiuto dovrà essere conferito entro le ore 13.00 del giorno che sarà comunicato dalla ditta al momento della richiesta. È possibile esporre il sacco direttamente su marciapiede o sulla sede stradale.
 Per i locali di sgombero è prevista la consegna del kit per la raccolta porta a porta?
 No, al momento non è prevista.
+  * [HOME](https://cagliariportaaporta.it/)
+  * [CITTADINO](https://cagliariportaaporta.it/cittadino/)
+  * [IMPRESA](https://cagliariportaaporta.it/impresa/)
+  * [NEWS E COMUNICAZIONI](https://cagliariportaaporta.it/news-e-comunicazioni/)
+  * [ARERA 2020](https://www.deviziaarera2020.com/cagliari/)
+  * [CENTRO DEL RIUSO](https://cagliariportaaporta.it/centro-del-riuso-2/)
+  * [MODULISTICA](https://cagliariportaaporta.it/modulistica/)
+  * ALTRO
+  * INFORMATIVE
+
+
+###### CENTRO INFORMAZIONI
+Via Ciusa 133
+09131 Cagliari CA
+###### MAIL
+info@cagliariportaaporta.it
+**© All rights reserved. De Vizia**
 Menu

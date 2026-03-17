@@ -68,7 +68,7 @@ RETRY_DELAY      = int(os.getenv("RETRY_DELAY",      5))     # Secondi di attesa
 DOWNLOADABLE_EXTENSIONS = ('.pdf', '.doc', '.docx', '.xls', '.xlsx', '.csv')
 
 # Parametri BFS
-BFS_MAX_DEPTH        = int(os.getenv("BFS_MAX_DEPTH",        3))
+BFS_MAX_DEPTH        = int(os.getenv("BFS_MAX_DEPTH",        0))
 BFS_MAX_PAGES        = int(os.getenv("BFS_MAX_PAGES",        100))
 CONCURRENT_DOWNLOADS = int(os.getenv("CONCURRENT_DOWNLOADS", 5))
 
@@ -104,7 +104,7 @@ STEP2_ENABLED_SUBSTEPS: str = os.getenv(
     # Pipeline senza LLM (più veloce, consigliata per siti già ben strutturati):
     # "normalize,link_filter,deduplicate,chunk,lang_filter,chunk_dedup,enrich_save",
     # Pipeline minima (sviluppo / debug):
-    "normalize,chunk,enrich_save",
+    "normalize,link_filter,chunk,enrich_save",
 )
 
 # ── Parallelismo Step 2 ────────────────────────────────────────────────────────

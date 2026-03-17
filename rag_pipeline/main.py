@@ -4,11 +4,14 @@ main.py — Entry point della pipeline RAG.
 Uso:
     python main.py pydantic-ai --steps 1,2
     python main.py https://example.com/sitemap.xml --steps 2 --no-files
+    python main.py https://www.arera.it/area-operatori/rifiuti --steps 1
+    python main.py https://www.arera.it/area-operatori/rifiuti --single-page
 """
 
 import argparse
 import asyncio
 import sys
+from urllib.parse import urlparse
 
 from steps.step1_crawl import CrawlerStep
 from steps.step2_extract import ExtractionStep
@@ -25,6 +28,25 @@ KNOWN_SITES: dict[str, str] = {
 }
 
 
+def _is_subpage_url(url: str) -> bool:
+    """
+    Restituisce True se l'URL punta a una sotto-pagina del sito
+    (path non vuoto e non è una sitemap XML).
+    Es: https://www.arera.it/area-operatori/rifiuti → True
+        https://www.arera.it/                       → False
+        https://www.arera.it/sitemap.xml            → False
+    """
+    parsed = urlparse(url)
+    path = parsed.path.rstrip("/")
+    return bool(path) and not path.lower().endswith(".xml")
+
+
+def _get_domain_root(url: str) -> str:
+    """Ritorna la root del dominio (schema + netloc) dato un qualsiasi URL."""
+    parsed = urlparse(url)
+    return f"{parsed.scheme}://{parsed.netloc}"
+
+
 async def main() -> None:
     parser = argparse.ArgumentParser(
         description="Pipeline RAG modulare",
@@ -32,7 +54,7 @@ async def main() -> None:
     )
     parser.add_argument(
         "site",
-        help="Nome del sito (es. pydantic-ai) o URL della sitemap/homepage",
+        help="Nome del sito (es. pydantic-ai), URL della sitemap/homepage, o URL di una sotto-pagina",
     )
     parser.add_argument(
         "--steps",
@@ -63,7 +85,8 @@ async def main() -> None:
         action="store_true",
         default=False,
         help=(
-            "Step 2+3: forza il ricalcolo dei risultati anche se già presenti nel registro.\n"
+            "Forza la sovrascrittura in tutti gli step.\n"
+            "- Step 1: implica --force (re-crawl delle pagine)\n"
             "- Step 2: ri-processa tutti i file già estratti\n"
             "- Step 3: re-embeda tutti i chunk già embeddati\n"
             "Nota: '--embed-overwrite' è un alias di '--overwrite' (deprecato)."
@@ -76,27 +99,71 @@ async def main() -> None:
         help="Modalità test: scansiona solo questo URL (ignora la sitemap)",
     )
     parser.add_argument(
+        "--single-page",
+        action="store_true",
+        default=False,
+        help=(
+            "Scrapa solo la pagina passata come argomento 'site', "
+            "senza alcuna discovery (né sitemap né BFS).\n"
+            "Compatibile con URL di sotto-pagine e con la modalità normale."
+        ),
+    )
+    parser.add_argument(
         "--max-depth",
         type=int,
         default=3,
-        help="Profondità massima BFS se manca la sitemap (default: 3)",
+        help="Profondità massima BFS (default: 3)",
     )
 
     args = parser.parse_args()
 
-    # Risoluzione URL
-    sitemap_url = KNOWN_SITES.get(args.site, args.site)
-    if not sitemap_url.startswith("http"):
-        print(f"[ERROR] URL non valido: {sitemap_url}")
+    # ── Risoluzione URL ────────────────────────────────────────────────────────
+    raw_url = KNOWN_SITES.get(args.site, args.site)
+    if not raw_url.startswith("http"):
+        print(f"[ERROR] URL non valido: {raw_url}")
         sys.exit(1)
+
+    # ── Determinazione modalità crawl ─────────────────────────────────────────
+    #
+    #  A) --single-page          → scrapa solo raw_url, zero discovery
+    #  B) sotto-pagina (no flag) → BFS da raw_url, limitato al dominio radice
+    #  C) root / sitemap         → comportamento normale (sitemap + BFS eventuale)
+    #
+    subpage_mode = _is_subpage_url(raw_url)
+    single_page  = args.single_page
+
+    if single_page:
+        # Per naming/storage usiamo la root del dominio anche con sotto-pagine
+        sitemap_url = _get_domain_root(raw_url) if subpage_mode else raw_url
+        bfs_start   = None
+        single_url  = raw_url   # passeremo questo come test_url al crawler
+    elif subpage_mode:
+        sitemap_url = _get_domain_root(raw_url)
+        bfs_start   = raw_url
+        single_url  = None
+    else:
+        sitemap_url = raw_url
+        bfs_start   = None
+        single_url  = None
 
     steps_to_run   = [s.strip() for s in args.steps.split(",")]
     download_files = not args.no_files
 
-    print(f"Site       : {sitemap_url}")
+    # Etichetta modalità per il log
+    if single_page:
+        mode_label = "singola pagina (nessuna discovery)"
+    elif subpage_mode:
+        mode_label = "BFS da sotto-pagina (nessuna sitemap)"
+    else:
+        mode_label = "normale (sitemap + BFS)"
+
+    print(f"Site       : {raw_url}")
+    print(f"Modalità   : {mode_label}")
+    if subpage_mode or single_page:
+        print(f"Dominio    : {sitemap_url}")
     print(f"Steps      : {steps_to_run}")
     print(f"Downloads  : {'disabilitato (--no-files)' if not download_files else 'abilitato'}")
-    print(f"Force      : {args.force}")
+    print(f"Force      : {args.force or args.overwrite} (via --force o --overwrite)")
     print(f"Overwrite  : {args.overwrite}")
     if args.test_url:
         print(f"Test URL   : {args.test_url}")
@@ -104,10 +171,17 @@ async def main() -> None:
 
     # ── Step 1: Crawl ─────────────────────────────────────────────────────────
     if "1" in steps_to_run:
-        crawler = CrawlerStep(sitemap_url, download_files=download_files)
+        crawler = CrawlerStep(
+            sitemap_url,
+            download_files=download_files,
+            bfs_start_url=bfs_start,
+        )
+        # --single-page imposta effective_test_url = raw_url (crawl di un solo URL).
+        # --test-url resta disponibile per debug indipendente da --single-page.
+        effective_test_url = single_url or args.test_url
         await crawler.run(
-            test_url=args.test_url,
-            force_recrawl=args.force,
+            test_url=effective_test_url,
+            force_recrawl=args.force or args.overwrite,
             max_depth=args.max_depth,
         )
 
@@ -130,18 +204,14 @@ async def main() -> None:
 
     # ---------- TEMP: test rapido chunk loader (da rimuovere) ----------------
     if "5" in steps_to_run:
-        # Stessa convenzione degli altri step: ricava il nome cartella dal netloc
-        # di sitemap_url (già risolto sopra), sostituendo ":" con "_"
-        from urllib.parse import urlparse
         site_name = urlparse(sitemap_url).netloc.replace(":", "_")
- 
+
         print(f"\n[STEP 5] ChunkLoader test — sito: '{site_name}'")
         loader = ChunkLoader()
         docs   = loader.get_documents(site_name)
         total  = len(docs)
         print(f"  Chunk totali caricati : {total}")
- 
-        # Stampo solo 3 Documents
+
         preview_count = min(3, total)
         for i, doc in enumerate(docs[:preview_count], 1):
             m = doc.metadata
@@ -155,8 +225,6 @@ async def main() -> None:
             print(f"  content    : {snippet}{'…' if len(doc.page_content) > 200 else ''}")
         print()
     # -------------------------------------------------------------------------
-
-
 
 
 if __name__ == "__main__":

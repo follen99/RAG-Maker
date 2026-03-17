@@ -398,7 +398,8 @@ class ExtractionStep:
         I sub-step non in self._enabled vengono saltati silenziosamente.
         """
         if self._registry.is_processed(filename):
-            status = self._registry.get_status(filename)
+            entry = self._registry.get_file_entry(filename)
+            status = entry["extract_status"] if entry else None
             if status == "error":
                 logger.info(f"[RETRY] {filename} (errore precedente)")
             else:
