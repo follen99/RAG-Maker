@@ -276,16 +276,16 @@ class ExtractionStep:
             SUBSTEP_NORMALIZE,
             SUBSTEP_LINK_FILTER,
             SUBSTEP_DEDUP,
-            SUBSTEP_CHUNK,
             SUBSTEP_LLM_CLEAN,
+            SUBSTEP_CHUNK,
             SUBSTEP_LANG_FILTER,
             SUBSTEP_CHUNK_DEDUP,
             SUBSTEP_ENRICH_SAVE,
         )
         self._PDF_PIPELINE: Tuple[str, ...] = (
             SUBSTEP_PDF_EXTRACT,
-            SUBSTEP_CHUNK,
             SUBSTEP_LLM_CLEAN,
+            SUBSTEP_CHUNK,
             SUBSTEP_LANG_FILTER,
             SUBSTEP_CHUNK_DEDUP,
             SUBSTEP_ENRICH_SAVE,
@@ -492,56 +492,20 @@ class ExtractionStep:
         logger.info(f"  [chunk] {len(ctx.raw_chunks)} chunk")
 
     async def _sub_llm_clean(self, ctx: _FileCtx) -> None:
-        """
-        llm_clean — Pulizia boilerplate per chunk via LLM.
-
-        I chunk vengono puliti in parallelo (limitati da _llm_semaphore).
-        I chunk che risultano vuoti dopo la pulizia vengono scartati.
-        Se tutti i chunk risultano vuoti, il file viene filtrato.
-        """
-        if not ctx.raw_chunks:
-            return
-
-        async def _clean_one(idx: int, heading: str, text: str) -> Optional[Tuple[str, str]]:
-            async with self._llm_semaphore:
-                logger.debug(
-                    f"  [llm_clean] chunk {idx + 1}/{len(ctx.raw_chunks)} "
-                    f"({count_tokens(text)} token)"
-                )
-                cleaned = await self._chunk_cleaner.clean(text)
-                if not cleaned:
-                    logger.debug(f"  [llm_clean] chunk {idx + 1} vuoto dopo pulizia — scartato")
-                    return None
-                return heading, cleaned
-
-        tasks = [
-            _clean_one(i, heading, text)
-            for i, (heading, text) in enumerate(ctx.raw_chunks)
-        ]
-        results = await asyncio.gather(*tasks)
-
-        cleaned_chunks = [r for r in results if r is not None]
-
-        if not cleaned_chunks:
+        """llm_clean — Pulizia boilerplate del documento intero via LLM."""
+        text = ctx.text or ctx.raw_content
+        cleaned = await self._chunk_cleaner.clean(text)
+        if not cleaned:
             ctx.filtered_reason = "nessun contenuto utile dopo pulizia LLM"
             return
 
-        discarded = len(ctx.raw_chunks) - len(cleaned_chunks)
-        if discarded:
-            logger.info(f"  [llm_clean] {discarded} chunk vuoti scartati")
-
-        ctx.raw_chunks = cleaned_chunks
-
-        # Estrai i metadati deterministici dal testo completo post-pulizia
-        # (usa il contenuto del primo chunk con heading, altrimenti il primo chunk)
-        full_text = "\n\n".join(t for _, t in ctx.raw_chunks)
-        metadata  = extract_metadata(full_text, ctx.filename, ctx.source_url)
+        metadata         = extract_metadata(cleaned, ctx.filename, ctx.source_url)
         metadata.content_hash = ctx.content_hash
-        metadata.char_count   = len(full_text)
-        metadata.token_count  = count_tokens(full_text)
+        metadata.char_count   = len(cleaned)
+        metadata.token_count  = count_tokens(cleaned)
         metadata.source_type  = ctx.source_type
+        ctx.text     = cleaned
         ctx.metadata = metadata
-
         logger.info(
             f"  [llm_clean] OK | titolo='{metadata.title}' "
             f"tipo={metadata.doc_type} data={metadata.date or '—'}"
