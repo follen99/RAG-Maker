@@ -30,10 +30,10 @@ def count_tokens(text: str) -> int:
         return len(text) // 4
 
 
-def truncate_content(text: str, max_tokens: int = MAX_INPUT_TOKENS) -> str:
+def truncate_to_tokens(text: str, max_tokens: int = MAX_INPUT_TOKENS) -> str:
     """
     Tronca il testo al numero massimo di token specificato.
-    Loggha un warning se la troncatura viene applicata.
+    Logga un warning se la troncatura viene applicata.
     """
     encoding = get_encoding()
     tokens = encoding.encode(text)

@@ -59,20 +59,14 @@ async def main() -> None:
     )
     parser.add_argument(
         "--overwrite",
-        action="store_true",
-        default=False,
-        help=(
-            "Step 2: ri-processa tutti i file anche se già nel registro.\n"
-            "Utile dopo modifiche al prompting o alla pipeline di estrazione."
-        ),
-    )
-    parser.add_argument(
         "--embed-overwrite",
         action="store_true",
         default=False,
         help=(
-            "Step 3: re-embeda tutti i chunk anche se già embeddati.\n"
-            "Usare dopo aver cambiato modello di embedding o ricreato il vectorstore."
+            "Step 2+3: forza il ricalcolo dei risultati anche se già presenti nel registro.\n"
+            "- Step 2: ri-processa tutti i file già estratti\n"
+            "- Step 3: re-embeda tutti i chunk già embeddati\n"
+            "Nota: '--embed-overwrite' è un alias di '--overwrite' (deprecato)."
         ),
     )
     parser.add_argument(
@@ -104,7 +98,6 @@ async def main() -> None:
     print(f"Downloads  : {'disabilitato (--no-files)' if not download_files else 'abilitato'}")
     print(f"Force      : {args.force}")
     print(f"Overwrite  : {args.overwrite}")
-    print(f"EmbedOverwr: {args.embed_overwrite}")
     if args.test_url:
         print(f"Test URL   : {args.test_url}")
     print()
@@ -127,7 +120,7 @@ async def main() -> None:
 
     # ── Step 3: Embedding ─────────────────────────────────────────────────────
     if "3" in steps_to_run:
-        embedder = EmbeddingStep(sitemap_url, overwrite=args.embed_overwrite)
+        embedder = EmbeddingStep(sitemap_url, overwrite=args.overwrite)
         await embedder.run()
 
     # ── Step 4: Chatbot RAG ───────────────────────────────────────────────────

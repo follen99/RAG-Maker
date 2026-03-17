@@ -1,5 +1,5 @@
 """
-metadata_enricher.py — Sub-step 2.6: Arricchimento chunk e scrittura manifest.
+metadata_enricher.py — Sub-step enrich_save: arricchimento chunk e salvataggio.
 
 Responsabilità:
   1. Assegna a ogni chunk i metadati del documento padre (lingua, topic, ecc.)
@@ -7,17 +7,14 @@ Responsabilità:
   2. Costruisce l'enriched_text: testo del chunk preceduto da un prefisso
      strutturato con i metadati chiave. Questo prefisso migliora la qualità
      dell'embedding contestualizzando il chunk per il retrieval.
-  3. Aggiorna il manifest.json del sito: un indice piatto di tutti i chunk
-     con i metadati filtrabili (lingua, topic, doc_type, date, source_url...).
-     Il manifest è pensato per essere caricato dal vector store del prossimo
-     step e usato per il retrieval con filtri (es. "solo articoli in italiano
-     pubblicati nel 2024 sul topic X").
+  3. Salva ogni chunk come file .md individuale in chunks/
+     e aggiorna il registro SQLite (pipeline.db) condiviso con Step 3.
 
 Formato enriched_text (iniettato prima del testo del chunk):
     [Documento: <titolo>]
     [Fonte: <url>]
-    [Lingua: <lang>] [Tipo: <doc_type>] [Topic: <topic1>, <topic2>]
-    [Sezione: <heading>] [Chunk: <N>/<TOT>]
+    [Lingua: <lang> | Tipo: <doc_type> | Topic: <topic1>, <topic2>]
+    [Sezione: <heading> | Chunk: <N>/<TOT>]
     ---
     <testo del chunk>
 """
@@ -41,8 +38,7 @@ class MetadataEnricher:
     """
     Arricchisce i chunk con metadati e li salva su disco + DB SQLite.
 
-    Il manifest non è più un file JSON: i metadati dei chunk vengono
-    scritti direttamente in ``PipelineRegistry`` (pipeline.db),
+    I metadati dei chunk vengono scritti in PipelineRegistry (pipeline.db),
     condiviso tra Step 2 e Step 3.
     """
 
@@ -56,7 +52,7 @@ class MetadataEnricher:
 
     def enrich(
         self,
-        raw_chunks: List[tuple],         # Lista di (heading, testo)
+        raw_chunks: List[tuple],   # Lista di (heading, testo)
         metadata: DocumentMetadata,
     ) -> List[SemanticChunk]:
         """
@@ -64,17 +60,17 @@ class MetadataEnricher:
 
         Args:
             raw_chunks: Output di semantic_chunker.chunk_document().
-            metadata: Metadati del documento padre.
+            metadata:   Metadati del documento padre.
 
         Returns:
             Lista di SemanticChunk pronti per la serializzazione.
         """
-        total = len(raw_chunks)
+        total  = len(raw_chunks)
         result: List[SemanticChunk] = []
 
         for i, (heading, text) in enumerate(raw_chunks):
             chunk_id = f"{metadata.source_file}__chunk_{i:04d}"
-            tok = count_tokens(text)
+            tok      = count_tokens(text)
 
             enriched = (
                 self._build_enriched_text(text, metadata, heading, i, total)
@@ -82,7 +78,7 @@ class MetadataEnricher:
                 else text
             )
 
-            chunk = SemanticChunk(
+            result.append(SemanticChunk(
                 chunk_id=chunk_id,
                 text=text,
                 enriched_text=enriched,
@@ -91,14 +87,13 @@ class MetadataEnricher:
                 total_chunks=total,
                 token_count=tok,
                 heading=heading,
-            )
-            result.append(chunk)
+            ))
 
         return result
 
     def save_chunks(self, chunks: List[SemanticChunk]) -> None:
         """
-        Salva ogni chunk come file .md individuale nella dir chunks/
+        Salva ogni chunk come file .md individuale in chunks/
         e aggiorna il registro SQLite (pipeline.db).
         """
         for chunk in chunks:
@@ -124,8 +119,8 @@ class MetadataEnricher:
     ) -> str:
         """
         Costruisce il testo arricchito con prefisso metadati.
-        Il prefisso è leggibile dall'embedder e migliora il retrieval
-        semantico senza richiedere metadata filtering obbligatorio.
+        Il prefisso migliora il retrieval semantico senza richiedere
+        metadata filtering obbligatorio.
         """
         topics_str = ", ".join(meta.topics) if meta.topics else ""
 
@@ -151,8 +146,7 @@ class MetadataEnricher:
         position_parts.append(f"Chunk: {chunk_index + 1}/{total_chunks}")
         lines.append("[" + " | ".join(position_parts) + "]")
 
-        prefix = "\n".join(lines)
-        return f"{prefix}\n---\n{text}"
+        return "\n".join(lines) + "\n---\n" + text
 
     def _save_chunk_file(self, chunk: SemanticChunk) -> None:
         """Salva il chunk come file Markdown con header YAML."""
@@ -185,4 +179,3 @@ class MetadataEnricher:
         filepath = os.path.join(self.chunks_dir, filename)
         with open(filepath, "w", encoding="utf-8") as fh:
             fh.write(content)
-

@@ -10,14 +10,6 @@ Soglie configurabili in config.py:
   LINK_FILTER_MAX_LINK_RATIO    — frazione massima di righe-link (default 0.5)
   LINK_FILTER_MIN_USEFUL_TOKENS — token minimi di testo non-link (default 40)
 
-Una "riga-link" è qualsiasi riga il cui contenuto visibile (dopo aver rimosso
-marker di lista, heading e whitespace) è composto esclusivamente da uno o più
-link Markdown. Questo copre:
-  - [testo](url)
-  - * [testo](url)       ← voci di lista di navigazione
-  - #### [testo](url)    ← heading-link
-  - [](url)              ← link senza testo (icone, immagini cliccabili)
-
 Nessun LLM: tutto deterministico su regex, O(n) sul testo.
 """
 
@@ -31,19 +23,10 @@ logger = logging.getLogger(__name__)
 
 # ── Pattern ───────────────────────────────────────────────────────────────────
 
-# Rimuove prefissi di lista Markdown e heading, lasciando il contenuto puro.
-# Esempi:  "* testo" → "testo"   "- testo" → "testo"   "## testo" → "testo"
 _LIST_OR_HEADING_PREFIX = re.compile(r"^\s*(?:[-*+]|\d+\.|#{1,6})\s+")
-
-# Contenuto riga composto esclusivamente da uno o più link Markdown.
-# Esempi:  [testo](url)   [](url)   [testo](url) [altro](url2)
-_ALL_LINKS = re.compile(r"^(?:\[(?:[^\]]*)\]\([^)]+\)\s*)+$")
-
-# Rimuove tutti i link Markdown lasciando solo il testo visibile.
-# [testo](url) → testo     [](url) → ""
+_ALL_LINKS  = re.compile(r"^(?:\[(?:[^\]]*)\]\([^)]+\)\s*)+$")
 _STRIP_LINKS = re.compile(r"\[([^\]]*)\]\([^)]+\)")
 
-# Stima token: ~4 char/token (cl100k_base media IT/EN)
 _CHARS_PER_TOKEN = 4
 
 
@@ -101,7 +84,6 @@ class LinkFilter:
         True se la riga, depurata da prefissi lista/heading, contiene
         solo link Markdown e nulla altro.
         """
-        # Rimuovi prefisso lista o heading se presente
         content = _LIST_OR_HEADING_PREFIX.sub("", line).strip()
         if not content:
             return False

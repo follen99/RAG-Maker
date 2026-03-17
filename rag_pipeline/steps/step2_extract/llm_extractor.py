@@ -1,20 +1,22 @@
 """
-llm_extractor.py — Sub-step 2.3: Pulizia boilerplate via LLM + estrazione
+llm_extractor.py — Sub-step llm_clean: pulizia boilerplate per chunk + estrazione
                    metadati deterministica da Markdown.
 
-Divisione delle responsabilità:
-  - LLM  → riscrive il testo rimuovendo rumore residuo (menu, footer, banner,
-            link isolati, disclaimer). NON viene usato per estrarre metadati.
-  - Regex/euristica → estrae titolo, data e tipo documento dal Markdown pulito.
+CAMBIAMENTO RISPETTO ALLA VERSIONE PRECEDENTE:
+  Prima: l'LLM riceveva l'intero documento (potenzialmente migliaia di token),
+         che veniva internamente spezzato in chunk solo quando troppo grande.
+  Ora:   il chunking avviene PRIMA (sub-step chunk), quindi l'LLM riceve
+         già chunk ben delimitati (~100-1500 token). Questo significa:
+         - Contesto minimo: ogni chiamata è indipendente e leggera.
+         - Nessuno split interno: se il chunk supera MAX_INPUT_TOKENS
+           (caso raro con chunk semantici già piccoli), viene troncato.
+         - Parallelismo efficiente: i chunk di uno stesso documento possono
+           essere puliti in parallelo (controllato dal semaforo LLM in extractor.py).
 
-Strategia anti-allucinazione:
-  - Per documenti lunghi il testo viene spezzato in chunk SENZA overlap e SENZA
-    rolling summary. Il rolling summary era la causa principale delle ripetizioni:
-    il modello "completava" il riassunto del contesto precedente nel proprio output.
-  - Ogni chunk viene processato in modo completamente indipendente (stateless).
-  - Il system prompt include istruzioni esplicite anti-ripetizione.
-  - Post-processing deterministico: rimozione di blocchi ripetuti prima di
-    restituire il testo al chiamante (fallback sicuro).
+Responsabilità:
+  ChunkCleaner       → pulisce un singolo chunk (boilerplate removal via LLM).
+  extract_metadata() → estrae titolo, data e tipo documento dal testo pulito
+                       con regex deterministiche. Usata anche da pdf_extractor.py.
 """
 
 import logging
@@ -24,24 +26,20 @@ from typing import Tuple
 
 import tiktoken
 
-from config import MAX_INPUT_TOKENS, CHUNK_SIZE_TOKENS
+from config import MAX_INPUT_TOKENS
 
 from .llm_client import build_agent
 from .models import DocumentMetadata
 
 logger = logging.getLogger(__name__)
 
-# ── Tokenizer ─────────────────────────────────────────────────────────────────
 _ENCODING = tiktoken.get_encoding("cl100k_base")
 
-# Dimensione massima chunk per la pulizia LLM.
-# ~70% della context window (8k) → spazio per system prompt + output.
-_CLEAN_CHUNK_TOKENS = 3500
-
 # ── System prompt ─────────────────────────────────────────────────────────────
-# Compatto e con divieti espliciti di ripetizione.
+# Riceve un chunk già delimitato: prompt più semplice, nessuna istruzione
+# di splitting. Il focus è solo sulla rimozione del rumore residuo.
 _CLEANING_SYSTEM_PROMPT = """\
-Sei un pre-processore testi per RAG. Ricevi Markdown grezzo da una pagina web.
+Sei un pre-processore testi per RAG. Ricevi un frammento Markdown da una pagina web.
 
 FAI:
 1. RIMUOVI menu, footer, cookie banner, link isolati, disclaimer ripetitivi.
@@ -54,10 +52,8 @@ VIETATO:
 - Aggiungere testo non presente nell'input.
 - Scrivere riassunti, note o commenti.
 
-Se il testo non contiene informazioni utili, rispondi SOLO con: [EMPTY_DOCUMENT]
+Se il frammento non contiene informazioni utili, rispondi SOLO con: [EMPTY_CHUNK]
 """
-
-_cleaning_agent = build_agent(system_prompt=_CLEANING_SYSTEM_PROMPT)
 
 # ── Pattern per estrazione metadati deterministici ────────────────────────────
 
@@ -86,125 +82,60 @@ _DOCTYPE_PATTERNS = [
     ("article",   re.compile(r"\b(notizia|comunicato|annuncio|pubblicato\s+il)\b", re.I)),
 ]
 
-# ── Dedup paragrafi post-LLM (fallback deterministico) ───────────────────────
-# Rimuove blocchi di testo identici o quasi-identici prodotti dal modello.
-# Usa confronto esatto normalizzato — veloce, senza dipendenze esterne.
 
-def _remove_repeated_blocks(text: str, min_chars: int = 30) -> str:
+# ══════════════════════════════════════════════════════════════════════════════
+
+class ChunkCleaner:
     """
-    Rimuove paragrafi (separati da riga vuota) duplicati o quasi-identici.
-    Confronto: lowercase, strip punteggiatura, whitespace collassato.
-    """
-    blocks = re.split(r"\n{2,}", text)
-    seen: set[str] = set()
-    kept = []
-    removed = 0
+    Pulisce un singolo chunk via LLM (boilerplate removal).
 
-    for block in blocks:
-        stripped = block.strip()
-        if len(stripped) < min_chars:
-            kept.append(block)
-            continue
-        # Normalizzazione leggera per il confronto
-        key = re.sub(r"\s+", " ", re.sub(r"[^\w\s]", "", stripped.lower())).strip()
-        if key in seen:
-            removed += 1
-            logger.debug(f"  [DEDUP-POST-LLM] blocco rimosso: {stripped[:60]!r}")
-        else:
-            seen.add(key)
-            kept.append(block)
+    L'agente viene creato una sola volta nell'__init__ per riutilizzare
+    la connessione HTTP tra chiamate successive.
 
-    if removed:
-        logger.info(f"  [LLM-CLEAN] Post-dedup: {removed} blocchi ripetuti rimossi")
-    return "\n\n".join(kept)
-
-
-# ── LLMExtractor ─────────────────────────────────────────────────────────────
-
-class LLMExtractor:
-    """
-    Coordina pulizia LLM + estrazione metadati deterministica.
-
-    Strategia per documenti lunghi:
-      - Split in chunk SENZA overlap e SENZA rolling summary.
-      - Ogni chunk viene inviato al modello indipendentemente.
-      - Riduce drasticamente le allucinazioni da "completamento del contesto".
+    Uso tipico (da extractor.py):
+        cleaner = ChunkCleaner()
+        clean_text = await cleaner.clean(chunk_text)
     """
 
-    async def process(
-        self, text: str, source_file: str, source_url: str = ""
-    ) -> Tuple[str, DocumentMetadata]:
+    def __init__(self) -> None:
+        self._agent = build_agent(system_prompt=_CLEANING_SYSTEM_PROMPT)
+
+    async def clean(self, text: str) -> str:
         """
+        Pulisce il testo del chunk. Se supera MAX_INPUT_TOKENS viene troncato
+        (i chunk semantici sono già piccoli, questo è un safety net).
+
         Returns:
-            (testo_pulito, DocumentMetadata)
+            Testo pulito, o stringa vuota se il chunk non contiene
+            informazioni utili ([EMPTY_CHUNK]).
         """
-        cleaned = await self._clean(text)
-
-        if not cleaned.strip() or cleaned.strip() == "[EMPTY_DOCUMENT]":
-            logger.info(f"  [EMPTY] {source_file} — nessun contenuto utile")
-            return "", DocumentMetadata(source_file=source_file, source_url=source_url)
-
-        metadata = _extract_metadata(cleaned, source_file, source_url)
-        return cleaned, metadata
-
-    # ── Pulizia ──────────────────────────────────────────────────────────────
-
-    async def _clean(self, text: str) -> str:
-        tokens = _ENCODING.encode(text)
-        if len(tokens) <= _CLEAN_CHUNK_TOKENS:
-            return await self._clean_single(text)
-        return await self._clean_chunked(tokens)
-
-    async def _clean_single(self, text: str) -> str:
-        # Tronca hard se necessario (sicurezza)
         tokens = _ENCODING.encode(text)
         if len(tokens) > MAX_INPUT_TOKENS:
             text = _ENCODING.decode(tokens[:MAX_INPUT_TOKENS])
-            logger.warning(f"  Input troncato a {MAX_INPUT_TOKENS} token")
+            logger.warning(
+                f"  [LLM-CLEAN] Chunk troncato: {len(tokens)} → {MAX_INPUT_TOKENS} token"
+            )
 
         try:
-            result = await _cleaning_agent.run(f"[TESTO DA PULIRE]\n\n{text}")
+            result = await self._agent.run(f"[FRAMMENTO DA PULIRE]\n\n{text}")
             cleaned = result.output.strip()
-            if cleaned == "[EMPTY_DOCUMENT]":
-                return cleaned
-            return _remove_repeated_blocks(cleaned)
+            if not cleaned or cleaned == "[EMPTY_CHUNK]":
+                return ""
+            return cleaned
         except Exception as exc:
-            logger.error(f"  Errore pulizia LLM: {exc}")
+            logger.error(f"  [LLM-CLEAN] Errore: {exc}")
             return text  # fallback: testo originale
 
-    async def _clean_chunked(self, tokens: list) -> str:
-        """
-        Divide in chunk senza overlap, processa ogni chunk in modo
-        indipendente (NESSUN rolling summary → meno allucinazioni).
-        """
-        chunk_size = _CLEAN_CHUNK_TOKENS
-        chunks_tokens = [
-            tokens[i: i + chunk_size]
-            for i in range(0, len(tokens), chunk_size)
-        ]
-        total = len(chunks_tokens)
-        parts = []
 
-        for i, chunk_tok in enumerate(chunks_tokens):
-            chunk_text = _ENCODING.decode(chunk_tok)
-            logger.info(f"    → Pulizia chunk {i + 1}/{total} ({len(chunk_tok)} token)")
-            try:
-                result = await _cleaning_agent.run(
-                    f"[TESTO DA PULIRE — parte {i + 1} di {total}]\n\n{chunk_text}"
-                )
-                cleaned = result.output.strip()
-                if cleaned and cleaned != "[EMPTY_DOCUMENT]":
-                    parts.append(_remove_repeated_blocks(cleaned))
-            except Exception as exc:
-                logger.error(f"  Errore pulizia chunk {i + 1}: {exc}")
-                parts.append(chunk_text)  # fallback: testo originale
+# ══════════════════════════════════════════════════════════════════════════════
+# Estrazione metadati deterministica (usata anche da pdf_extractor.py)
+# ══════════════════════════════════════════════════════════════════════════════
 
-        return "\n\n".join(parts)
-
-
-# ── Estrazione metadati deterministica ────────────────────────────────────────
-
-def _extract_metadata(text: str, source_file: str, source_url: str) -> DocumentMetadata:
+def extract_metadata(text: str, source_file: str, source_url: str) -> DocumentMetadata:
+    """
+    Estrae metadati dal testo con regex deterministiche.
+    Non usa LLM: rapido, prevedibile, senza effetti collaterali.
+    """
     return DocumentMetadata(
         source_file=source_file,
         source_url=source_url,
@@ -218,6 +149,7 @@ def _extract_title(text: str) -> str:
     m = _TITLE_RE.search(text)
     if m:
         return m.group(1).strip()[:120]
+    # Fallback: prima riga non vuota
     for line in text.splitlines():
         line = line.strip()
         if line:
@@ -232,9 +164,9 @@ def _extract_date(text: str) -> str:
 
     m = _DATE_PATTERNS[1].search(text)
     if m:
-        day = m.group(1).zfill(2)
+        day   = m.group(1).zfill(2)
         month = _MONTH_IT.get(m.group(2).lower(), "01")
-        year = m.group(3)
+        year  = m.group(3)
         return f"{year}-{month}-{day}"
 
     m = _DATE_PATTERNS[2].search(text)

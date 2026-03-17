@@ -47,8 +47,8 @@ logging.basicConfig(
 # LLM — LM Studio (o qualsiasi backend compatibile OpenAI)
 # ══════════════════════════════════════════════════════════════════════════════
 
-# LM_STUDIO_URL     = os.getenv("LM_STUDIO_URL",     "http://127.0.0.1:1234/v1")
-LM_STUDIO_URL     = os.getenv("LM_STUDIO_URL",     "http://127.0.0.1:11434/v1") # per ollama
+LM_STUDIO_URL     = os.getenv("LM_STUDIO_URL",     "http://127.0.0.1:1234/v1")
+# LM_STUDIO_URL     = os.getenv("LM_STUDIO_URL",     "http://127.0.0.1:11434/v1") # per ollama
 LM_STUDIO_API_KEY = os.getenv("LM_STUDIO_API_KEY", "lm-studio")
 MODEL_NAME        = os.getenv("MODEL_NAME",         "qwen3.5:2b-q4_K_M")  # Modello più leggero, adatto a CPU e contesti limitati
 # MODEL_NAME        = os.getenv("MODEL_NAME",         "qwen_qwen3.5-2b")  # Modello più performante, ma richiede più risorse
@@ -80,21 +80,30 @@ CHUNK_SIZE = int(os.getenv("CHUNK_SIZE", 10))  # URL per batch
 # STEP 2 — Extract & Process
 # ══════════════════════════════════════════════════════════════════════════════
 
-# Elenco dei sub-step da eseguire, nell'ordine desiderato, separati da virgola.
-# Sub-step disponibili per file .md:
-#   normalize, deduplicate, llm_clean, lang_filter, chunk, enrich_save
-# Sub-step disponibili per file .pdf:
-#   pdf_extract, lang_filter, chunk, enrich_save
+# Elenco dei sub-step da abilitare, separati da virgola.
+# L'ordine di esecuzione è hardcoded nelle pipeline (non dipende da questo valore).
+#
+# Pipeline .md (ordine fisso):
+#   normalize → link_filter → deduplicate → chunk → llm_clean → lang_filter
+#   → chunk_dedup → enrich_save
+#
+# Pipeline .pdf (ordine fisso):
+#   pdf_extract → chunk → llm_clean → lang_filter → chunk_dedup → enrich_save
 #   (pdf_extract viene eseguito solo sui file .pdf, ignorato per i .md)
 #
 # Stringa vuota ("") = salta l'intero Step 2.
 # NOTA: "enrich_save" deve essere sempre presente per produrre output per Step 3.
 #       Se "chunk" è assente ma "enrich_save" è presente, il testo viene salvato
 #       come chunk singolo (qualità RAG ridotta ma compatibilità garantita).
+#       "chunk_dedup" richiede "chunk" per avere effetto.
+#       "llm_clean"   richiede "chunk" (opera sui chunk, non sul documento intero).
 STEP2_ENABLED_SUBSTEPS: str = os.getenv(
     "STEP2_ENABLED_SUBSTEPS",
-    # "normalize,link_filter,deduplicate,llm_clean,pdf_extract,lang_filter,chunk,enrich_save",
-    # "normalize,link_filter,deduplicate,pdf_extract,lang_filter,chunk,enrich_save",
+    # Pipeline completa .md + .pdf con LLM:
+    # "normalize,link_filter,deduplicate,chunk,llm_clean,lang_filter,chunk_dedup,pdf_extract,enrich_save",
+    # Pipeline senza LLM (più veloce, consigliata per siti già ben strutturati):
+    # "normalize,link_filter,deduplicate,chunk,lang_filter,chunk_dedup,enrich_save",
+    # Pipeline minima (sviluppo / debug):
     "normalize,chunk,enrich_save",
 )
 

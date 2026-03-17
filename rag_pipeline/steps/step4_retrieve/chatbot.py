@@ -240,65 +240,90 @@ class RAGChatbot:
 
 async def run_chat_loop(sitemap_url: str) -> None:
     """
-    Loop interattivo principale del chatbot RAG.
-
-    Lancia il chatbot su terminale, turno per turno, fino a che l'utente
-    digita un comando di uscita o preme Ctrl+C.
+    Avvia l'endpoint tramite app.py e un client CLI interattivo,
+    effettuando chiamate HTTP all'API (modalità disaccoppiata).
     """
-    chatbot = RAGChatbot(sitemap_url)
+    import subprocess
+    import httpx
+    import os
+    import sys
+    
+    app_py_path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "app.py")
 
-    # Mostra informazioni diagnostiche sul vector store
-    info = chatbot.retriever.info()
-    if "error" in info:
-        print(f"\n❌  {info['error']}")
-        return
-
+    print(f"\n{SEPARATOR}")
+    print("🚀 Avvio dell'API tramite app.py...")
+    print(f"{SEPARATOR}")
+    
+    # Avvia app.py in background
+    server_process = subprocess.Popen(
+        [sys.executable, app_py_path, sitemap_url, "--port", "5000"]
+    )
+    
+    print("\n⏳ Attesa avvio server (5s)...")
+    await asyncio.sleep(5)
+    
     print()
     print(SEPARATOR)
-    print("🤖  RAG Chatbot")
-    print(SEPARATOR)
-    print(f"  Sito         : {info['site_name']}")
-    print(f"  Collection   : {info['collection']}")
-    print(f"  Documenti    : {info['document_count']}")
-    print(f"  Modello LLM  : {config.MODEL_NAME}")
-    print(f"  Embedding    : {config.EMBEDDING_MODEL}")
-    print(f"  Top-K        : {config.RAG_TOP_K}")
+    print("🤖  RAG CLI Client (connesso all'API Flask locale)")
     print(SEPARATOR)
     print("  Digita la tua domanda, oppure 'quit' per uscire.")
     print(SEPARATOR)
 
     turn = 0
-    while True:
-        print()
-        try:
-            user_input = input("🧑 Tu: ").strip()
-        except (EOFError, KeyboardInterrupt):
-            print("\n\n👋  Chatbot terminato.")
-            break
+    try:
+        async with httpx.AsyncClient(timeout=120.0) as client:
+            while True:
+                print()
+                try:
+                    user_input = input("🧑 Tu: ").strip()
+                except (EOFError, KeyboardInterrupt):
+                    print("\n\n👋  Chatbot CLI terminato.")
+                    break
 
-        if not user_input:
-            continue
+                if not user_input:
+                    continue
 
-        if user_input.lower() in EXIT_COMMANDS:
-            print("👋  Chatbot terminato.")
-            break
+                if user_input.lower() in EXIT_COMMANDS:
+                    print("👋  Chatbot CLI terminato.")
+                    break
 
-        if user_input.lower() in {"reset", "clear", "/reset"}:
-            chatbot.reset_history()
-            print("🔄  History azzerata. Puoi iniziare una nuova conversazione.")
-            continue
+                if user_input.lower() in {"reset", "clear", "/reset"}:
+                    try:
+                        await client.post("http://localhost:5000/api/reset")
+                        print("🔄  History azzerata sul server.")
+                    except Exception as e:
+                        print(f"❌  Errore reset API: {e}")
+                    continue
 
-        turn += 1
-        print(f"\n{SEPARATOR}")
-        print(f"Turno {turn} — recupero dei chunk rilevanti...")
+                turn += 1
+                print(f"\n{SEPARATOR}")
+                print(f"Turno {turn} — invio all'API...")
 
-        try:
-            answer_text = await chatbot.answer(user_input)
-        except Exception as exc:
-            logger.exception("Errore durante la generazione della risposta")
-            print(f"\n❌  Errore: {exc}")
-            continue
+                try:
+                    resp = await client.post(
+                        "http://localhost:5000/api/chat",
+                        json={"message": user_input}
+                    )
+                    resp.raise_for_status()
+                    data = resp.json()
 
-        print(f"🤖 Risposta:\n")
-        print(answer_text)
-        print(f"\n{SEPARATOR}")
+                    print(f"🤖 Risposta:\n")
+                    print(data.get("answer", "(Nessuna risposta dal server)"))
+                    
+                    sources = data.get("sources", [])
+                    if sources:
+                        print("\n[Fonti usate]:")
+                        for s in sources:
+                            print(f"  - {s}")
+                    
+                    print(f"\n{SEPARATOR}")
+                    
+                except Exception as exc:
+                    logger.exception("Errore durante la comunicazione con l'API")
+                    print(f"\n❌  Errore: {exc}")
+                    continue
+
+    finally:
+        print("\n🛑  Chiusura del server API in background...")
+        server_process.terminate()
+        server_process.wait()

@@ -28,8 +28,8 @@ class Normalizer:
 
     # ── Pattern interni ───────────────────────────────────────────────────────
 
-    _CONTROL_CHARS  = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
-    _MULTI_SPACE    = re.compile(r"[ \t]+")
+    _CONTROL_CHARS   = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+    _MULTI_SPACE     = re.compile(r"[ \t]+")
     _EXCESS_NEWLINES = re.compile(r"\n{3,}")
 
     # Header YAML inserito da step1
@@ -52,7 +52,7 @@ class Normalizer:
     # Riga di separazione tabella Markdown (es. | --- | :---: |)
     _TABLE_SEP = re.compile(r"^[\s|:\-]+$")
 
-    # Heading Markdown di qualsiasi livello (H1–H6)
+    # Heading Markdown di qualsiasi livello (H1-H6)
     _HEADING = re.compile(r"^#{1,6}\s+(.+)$")
 
     # ── API pubblica ──────────────────────────────────────────────────────────
@@ -93,12 +93,8 @@ class Normalizer:
         con frasi naturali del tipo "Chiave → Valore", precedute dal contesto
         heading più vicino trovato nel documento.
 
-        Le tabelle con più di 2 colonne vengono lasciate invariate: non sono KV
-        e la loro struttura ha valore semantico che il chunker preserva meglio
-        come testo tabellare.
-
-        La trasformazione è idempotente: se applicata due volte il risultato
-        non cambia.
+        Le tabelle con più di 2 colonne vengono lasciate invariate.
+        La trasformazione è idempotente.
         """
         lines  = text.split("\n")
         output: List[str] = []
@@ -112,13 +108,8 @@ class Normalizer:
                 i += 1
                 continue
 
-            # Trova l'heading contestuale più vicino risalendo l'output già scritto
             context_heading = self._nearest_heading(output)
-
-            # Genera le frasi
-            expanded = self._render_kv_block(
-                table_lines, header_row, context_heading
-            )
+            expanded = self._render_kv_block(table_lines, header_row, context_heading)
             output.extend(expanded)
             i += len(table_lines)
 
@@ -139,11 +130,10 @@ class Normalizer:
             return [], None, False
 
         header_line = lines[start].strip()
-        sep_line    = lines[start + 1].strip() if start + 1 < len(lines) else ""
+        sep_line    = lines[start + 1].strip()
 
-        if not header_line.startswith("|") or not sep_line.startswith("|"):
+        if not header_line.startswith("|") and "|" not in header_line:
             return [], None, False
-
         if not self._TABLE_SEP.match(sep_line.replace("|", "").strip() or "-"):
             return [], None, False
 
@@ -151,23 +141,20 @@ class Normalizer:
         if len(header_cells) != 2:
             return [], None, False
 
-        # Raccogli tutte le righe dati consecutive
+        # Raccoglie tutte le righe dati consecutive
         table_lines = [lines[start], lines[start + 1]]
         j = start + 2
         while j < len(lines):
             row = lines[j].strip()
-            if not row.startswith("|"):
+            if not row or (not row.startswith("|") and "|" not in row):
                 break
             cells = self._parse_row(row)
             if len(cells) != 2:
-                # Riga malformata o con numero diverso di colonne: stop
                 break
             table_lines.append(lines[j])
             j += 1
 
-        # Almeno 2 righe dati per considerarla una vera tabella KV
-        data_rows = len(table_lines) - 2
-        if data_rows < 2:
+        if len(table_lines) < 3:  # header + sep + almeno 1 riga dati
             return [], None, False
 
         return table_lines, header_cells, True
@@ -178,23 +165,8 @@ class Normalizer:
         header_cells: List[str],
         context_heading: Optional[str],
     ) -> List[str]:
-        """
-        Converte le righe della tabella in frasi naturali.
-
-        Formato output:
-            <!-- se c'è un heading contestuale -->
-            <heading>:
-            Chiave1 → Valore1
-            Chiave2 → Valore2
-            ...
-
-        I nomi di colonna vengono usati come etichette solo se sono
-        significativi (non generici tipo "col1", "key", "value").
-        """
         col_key, col_val = header_cells[0], header_cells[1]
 
-        # Intestazione contestuale: heading del documento (se trovato) + nomi colonne
-        # se i nomi sono informativi
         prefix_parts: List[str] = []
         if context_heading:
             prefix_parts.append(context_heading)
@@ -207,7 +179,6 @@ class Normalizer:
         if prefix_parts:
             result.append(": ".join(prefix_parts))
 
-        # Righe dati (salta header e separatore)
         for raw_line in table_lines[2:]:
             cells = self._parse_row(raw_line.strip())
             if len(cells) != 2:
@@ -222,7 +193,7 @@ class Normalizer:
             else:
                 result.append(val)
 
-        result.append("")   # riga vuota dopo il blocco
+        result.append("")
         return result
 
     # ── helpers ───────────────────────────────────────────────────────────────
@@ -236,7 +207,6 @@ class Normalizer:
         """
         Risale le righe già emesse e restituisce il testo dell'heading
         Markdown più recente (qualsiasi livello H1-H6).
-        Restituisce None se non ne trova nessuno.
         """
         for line in reversed(output_lines):
             m = self._HEADING.match(line.strip())
@@ -256,7 +226,6 @@ class Normalizer:
         v_lower = col_val.lower().strip()
         if k_lower in generic and v_lower in generic:
             return ""
-        # Se almeno uno è informativo, usa entrambi come etichetta
         return f"{col_key} / {col_val}"
 
     def _strip_yaml_header(self, text: str) -> Tuple[str, str]:

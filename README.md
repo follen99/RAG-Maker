@@ -103,7 +103,8 @@ Complete rewrite using `PipelineRegistry`:
 - Logs `already embedded / pending` counts at startup
 
 **main.py**  
-Added `--embed-overwrite` CLI flag, passed to `EmbeddingStep(sitemap_url, overwrite=args.embed_overwrite)`.
+Unified overwrite flags: `--overwrite` now forces both Step 2 re-processing and Step 3 re-embedding.
+`--embed-overwrite` remains as a deprecated alias and is passed through the same `overwrite` argument.
 
 **Per-site isolation**: each site's `pipeline.db` lives in `data/processed/<site>/pipeline.db`. Two `PipelineRegistry` instances for different sites use the same schema but all queries are filtered by `site` column — data never mixes.
 ---

@@ -1,35 +1,32 @@
 """
-steps/step2_extract -- Step di pulizia, deduplicazione e chunking semantico.
+steps/step2_extract — Step di pulizia, deduplicazione e chunking semantico.
 
-Sub-step per file .md (da Crawl4AI):
-  2.1  normalizer.py         -- Normalizzazione UTF-8 e whitespace
-  2.1b link_filter.py        -- Filtro file a basso contenuto (menu, nav)
-  2.2  deduplicator.py       -- Deduplicazione SHA-256 + MinHash/LSH (doc-level)
-  2.3  llm_extractor.py      -- Pulizia LLM (senza rolling summary) + metadati
-  2.4  language_filter.py    -- Rilevazione lingua + filtro paragrafi
-  2.5  semantic_chunker.py   -- Chunking su confini Markdown, fallback token-based
-  2.5b chunk_deduplicator.py -- Dedup intra-chunk (blocchi ripetuti) + inter-chunk
-  2.6  metadata_enricher.py  -- Iniezione metadati + salvataggio in pipeline.db
+Pipeline per file .md (da Crawl4AI):
+  normalize → link_filter → deduplicate → chunk → llm_clean → lang_filter
+  → chunk_dedup → enrich_save
 
-Sub-step per file .pdf:
-  2.3b pdf_extractor.py      -- Rendering PNG (PyMuPDF) + estrazione LLM vision
-  2.4  language_filter.py    -- identico al path .md
-  2.5  semantic_chunker.py   -- identico al path .md
-  2.5b chunk_deduplicator.py -- identico al path .md
-  2.6  metadata_enricher.py  -- identico al path .md (chunk_id con prefisso PDF__)
+Pipeline per file .pdf:
+  pdf_extract → chunk → llm_clean → lang_filter → chunk_dedup → enrich_save
 
-File rimossi/obsoleti:
-  chunker.py         -- sostituito da semantic_chunker.py (solo llm_extractor lo usava)
-  context_manager.py -- rolling summary rimosso (causa principale di allucinazioni)
+Sub-step:
+  normalize        normalizer.py          Normalizzazione UTF-8, unicode NFC, whitespace
+  link_filter      link_filter.py         Scarta file quasi interamente composti da link
+  deduplicate      deduplicator.py        Dedup SHA-256 + MinHash/LSH (livello documento)
+  chunk            semantic_chunker.py    Chunking su heading Markdown, fallback token
+  llm_clean        llm_extractor.py       Pulizia boilerplate per chunk via LLM
+  lang_filter      language_filter.py     Rilevazione lingua + filtro paragrafi
+  chunk_dedup      deduplicator.py        Dedup intra-chunk + inter-chunk
+  enrich_save      metadata_enricher.py   Iniezione metadati + salvataggio in pipeline.db
+  pdf_extract      pdf_extractor.py       Rendering PNG (PyMuPDF) + estrazione LLM vision
 
 Tracking incrementale:
-  processing_registry.py     -- Shim: ri-esporta PipelineRegistry (SQLite, pipeline.db)
+  PipelineRegistry (pipeline_registry.py) — SQLite, pipeline.db, condiviso con Step 3.
 
 Unico punto d'ingresso pubblico: ExtractionStep
 """
 
 from .extractor import ExtractionStep
 from .pdf_extractor import PdfLLMExtractor
-from .processing_registry import ProcessingRegistry
+from pipeline_registry import PipelineRegistry
 
-__all__ = ["ExtractionStep", "PdfLLMExtractor", "ProcessingRegistry"]
+__all__ = ["ExtractionStep", "PdfLLMExtractor", "PipelineRegistry"]

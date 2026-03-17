@@ -7,25 +7,16 @@ from typing import Dict, List
 
 
 @dataclass
-class ChunkResult:
-    """Risultato del processing LLM di un singolo chunk di testo grezzo."""
-    chunk_index: int
-    processed_text: str
-    summary: str          # Riassunto carry-over per il chunk successivo
-    metadata: Dict = field(default_factory=dict)
-
-
-@dataclass
 class DocumentMetadata:
     """
-    Metadati estratti dall'LLM per un intero documento.
+    Metadati di un intero documento.
     Vengono iniettati in ogni chunk prodotto dal documento
-    e indicizzati nel manifest.json per il retrieval con filtri.
+    e indicizzati nel registro per il retrieval con filtri.
     """
     source_file: str
     source_url: str = ""
 
-    # Estratti dall'LLM (sub-step 2.3)
+    # Estratti con regex/euristica (sub-step llm_clean / pdf_extract)
     title: str = ""
     language: str = ""          # Codice ISO 639-1 (es. "it", "en")
     summary: str = ""           # Riassunto breve (2-3 frasi)
@@ -36,8 +27,8 @@ class DocumentMetadata:
     # Origine del documento
     source_type: str = "web"    # "web" | "pdf"
 
-    # Prodotti deterministicamente (sub-step 2.1 / 2.2)
-    content_hash: str = ""      # SHA-256 del testo pulito (dedup cross-run)
+    # Prodotti deterministicamente (normalize / deduplicate)
+    content_hash: str = ""      # SHA-256 del testo normalizzato (dedup cross-run)
     char_count: int = 0
     token_count: int = 0
 
@@ -74,7 +65,7 @@ class SemanticChunk:
     heading: str = ""                   # Titolo della sezione di appartenenza
 
     def to_manifest_entry(self) -> Dict:
-        """Serializzazione piatta per manifest.json."""
+        """Serializzazione piatta per il registro SQLite."""
         return {
             "chunk_id":     self.chunk_id,
             "chunk_index":  self.chunk_index,
