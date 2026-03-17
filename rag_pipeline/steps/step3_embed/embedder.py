@@ -19,7 +19,7 @@ from langchain_openai import OpenAIEmbeddings
 
 import config
 from pipeline_registry import PipelineRegistry
-from steps.step3_load.chunk_loader import ChunkLoader
+from utils.chunk_loader import ChunkLoader
 from utils import get_site_name
 
 logger = logging.getLogger(__name__)

@@ -14,7 +14,7 @@ from steps.step1_crawl import CrawlerStep
 from steps.step2_extract import ExtractionStep
 from steps.step3_embed.embedder import EmbeddingStep
 from steps.step4_retrieve import RetrievalStep
-from steps.step3_load.chunk_loader import ChunkLoader
+from utils.chunk_loader import ChunkLoader
 
 # Mappa dei siti conosciuti (nome breve → URL sitemap)
 KNOWN_SITES: dict[str, str] = {
