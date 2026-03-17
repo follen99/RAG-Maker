@@ -94,7 +94,8 @@ CHUNK_SIZE = int(os.getenv("CHUNK_SIZE", 10))  # URL per batch
 STEP2_ENABLED_SUBSTEPS: str = os.getenv(
     "STEP2_ENABLED_SUBSTEPS",
     # "normalize,link_filter,deduplicate,llm_clean,pdf_extract,lang_filter,chunk,enrich_save",
-    "normalize,link_filter,deduplicate,pdf_extract,lang_filter,chunk,enrich_save",
+    # "normalize,link_filter,deduplicate,pdf_extract,lang_filter,chunk,enrich_save",
+    "normalize,chunk,enrich_save",
 )
 
 # ── Parallelismo Step 2 ────────────────────────────────────────────────────────
@@ -203,8 +204,8 @@ RAG_TEMPERATURE = 0.6
 # Per un chatbot su sito istituzionale italiano, 0.6 bilancia correttezza
 # e naturalezza della risposta.
 
-RAG_MAX_TOKENS = 512
-# Da 1024 → 512. Il modello da 0.8B degrada visibilmente oltre i 400-600
+RAG_MAX_TOKENS = 4096
+# ALTO per modelli reasoning.
 # token di output: inizia a ripetere o a divagare. Risposte più brevi e
 # precise sono preferibili. Se serve una risposta lunga, l'utente può chiedere
 # di espandere. Riduce anche la latenza in modo significativo.

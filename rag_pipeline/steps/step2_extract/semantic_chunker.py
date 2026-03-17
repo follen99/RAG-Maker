@@ -109,29 +109,139 @@ class SemanticChunkerImpl:
 
         return sections
 
+    def _split_qa(self, text: str) -> List[str]:
+        """Identifica blocchi Domanda-Risposta (Q&A) e previene che vengano divisi a metà."""
+        lines = text.split('\n')
+        blocks = []
+        current_block = []
+        
+        for line in lines:
+            stripped = line.strip()
+            is_question = stripped.endswith('?') 
+            
+            if is_question:
+                # Se abbiamo già iniziato a costruire una risposta nel blocco corrente
+                has_answer = any(not l.strip().endswith('?') and l.strip() != '' for l in current_block)
+                if current_block and has_answer:
+                    blocks.append('\n'.join(current_block))
+                    current_block = [line]
+                else:
+                    current_block.append(line)
+            else:
+                current_block.append(line)
+                
+        if current_block:
+            blocks.append('\n'.join(current_block))
+            
+        return blocks
+
+    def _split_qa(self, text: str) -> List[str]:
+        """Identifica blocchi Domanda-Risposta (Q&A) e previene che vengano divisi a metà."""
+        lines = text.split('\n')
+        blocks = []
+        current_block = []
+        
+        for line in lines:
+            stripped = line.strip()
+            is_question = stripped.endswith('?') 
+            
+            if is_question:
+                # Se abbiamo già iniziato a costruire una risposta nel blocco corrente
+                has_answer = any(not l.strip().endswith('?') and l.strip() != '' for l in current_block)
+                if current_block and has_answer:
+                    blocks.append('\n'.join(current_block))
+                    current_block = [line]
+                else:
+                    current_block.append(line)
+            else:
+                current_block.append(line)
+                
+        if current_block:
+            blocks.append('\n'.join(current_block))
+            
+        return blocks
+
     def _split_section(self, heading: str, body: str) -> List[Tuple[str, str]]:
-        """Suddivide una singola sezione per paragrafo se supera max_tokens."""
-        if _token_count(body) <= self.max_tokens:
-            return [(heading, body)]
+        """Suddivide una singola sezione ricorsivamente per rispettare max_tokens."""
+        qa_blocks = self._split_qa(body)
+        separators = ["\n\n", "\n", ". ", " ", ""]
+        
+        def _recursive_split(text: str, seps: List[str]) -> List[str]:
+            if _token_count(text) <= self.max_tokens:
+                return [text]
+            
+            if not seps:
+                return [text] # Fallback extremo: non può più splittare in modo intelligente
+                
+            separator = seps[0]
+            # Troviamo un separatore che generi almeno 2 split validi
+            for s in seps:
+                if s == "":
+                    separator = s
+                    break
+                if s in text:
+                    separator = s
+                    break
+            
+            next_seps = seps[seps.index(separator) + 1:] if separator in seps else []
+            splits = text.split(separator) if separator != "" else list(text)
+            
+            # Ricorsione sui pezzi grandi ed accorpamento dei piccoli
+            chunks = []
+            current_pieces = []
+            current_tokens = 0
+            
+            for piece in splits:
+                # Riaggiungi il separatore tranne all'ultimo elemento (gestito nativamente da split)
+                # Per comodità, manteniamo la stringa ricostruita
+                sub_pieces = _recursive_split(piece, next_seps)
+                for sub in sub_pieces:
+                    sub_toks = _token_count(sub)
+                    # Gestiamo lo spazio se usavamo un separatore non vuoto
+                    # Per essere accurati al 100% con il reconnect, di base 
+                    # langchain lo unisce controllando la size totale.
+                    # Qui facciamo un merge semplificato per rispettare i token.
+                    
+                    if current_tokens + sub_toks > self.max_tokens and current_pieces:
+                        # Flush del buffer
+                        joined_chunk = separator.join(current_pieces)
+                        # Assicuriamoci che non superi i token, altrimenti tronchiamo aggressivamente come ultima spiaggia (non dovrebbe accadere con ricorsione ben fatta)
+                        if _token_count(joined_chunk) > self.max_tokens:
+                            # Hard fallback to token-based split for this chunk
+                            chunks.extend(self._hard_token_split(joined_chunk))
+                        else:
+                            chunks.append(joined_chunk)
+                        current_pieces = [sub]
+                        current_tokens = sub_toks
+                    else:
+                        current_pieces.append(sub)
+                        current_tokens += sub_toks + (0 if not current_pieces else _token_count(separator))
+                        
+            if current_pieces:
+                joined_chunk = separator.join(current_pieces)
+                if _token_count(joined_chunk) > self.max_tokens:
+                    chunks.extend(self._hard_token_split(joined_chunk))
+                else:
+                    chunks.append(joined_chunk)
+                    
+            return chunks
 
-        paragraphs = re.split(r"\n{2,}", body)
-        chunks: List[Tuple[str, str]] = []
-        current_parts: List[str] = []
-        current_tokens = 0
+        final_chunks: List[Tuple[str, str]] = []
+        for block in qa_blocks:
+            for c in _recursive_split(block.strip(), separators):
+                if c.strip():
+                    final_chunks.append((heading, c.strip()))
+        
+        return final_chunks
 
-        for para in paragraphs:
-            para_tokens = _token_count(para)
-            if current_tokens + para_tokens > self.max_tokens and current_parts:
-                chunks.append((heading, "\n\n".join(current_parts)))
-                current_parts = []
-                current_tokens = 0
-            current_parts.append(para)
-            current_tokens += para_tokens
-
-        if current_parts:
-            chunks.append((heading, "\n\n".join(current_parts)))
-
-        return chunks
+    def _hard_token_split(self, text: str) -> List[str]:
+        """Ultima spiaggia per porzioni indiscutibilmente indissolubili ma troppo grandi."""
+        tokens = _ENCODING.encode(text)
+        res = []
+        for i in range(0, len(tokens), self.max_tokens):
+            chunk = _ENCODING.decode(tokens[i:i + self.max_tokens])
+            res.append(chunk)
+        return res
 
     def _merge_small_chunks(
         self, chunks: List[Tuple[str, str]]
@@ -146,7 +256,11 @@ class SemanticChunkerImpl:
 
         for heading, text in chunks[1:]:
             tok = _token_count(text)
-            if buffer_tokens < self.min_tokens:
+            
+            # Non uniamo se il buffer corrente risulta essere un blocco di Q&A "isolabile"
+            is_qa = any(l.strip().endswith('?') for l in buffer_text.split('\n'))
+            
+            if buffer_tokens < self.min_tokens and not (is_qa and buffer_tokens > 30):
                 # Aggiunge al buffer corrente
                 buffer_text = buffer_text + "\n\n" + text
                 buffer_tokens += tok

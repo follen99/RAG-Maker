@@ -15,6 +15,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import re
 import sys
 
 from openai import AsyncOpenAI
@@ -111,64 +112,70 @@ class RAGChatbot:
             print(f"  {i}. [{score_pct}] {title}")
             print(f"      {url}")
 
+    def _strip_thinking(self, text: str) -> str:
+        """Rimuove il blocco <think>...</think> prodotto dai modelli reasoning."""
+        # Rimuove il tag completo se presente
+        cleaned = re.sub(r"<think>.*?</think>\n*", "", text, flags=re.DOTALL)
+        # Se il modello ha esaurito i token e non ha chiuso il tag </think>
+        if "<think>" in cleaned and "</think>" not in cleaned:
+            return "" # Restituiamo vuoto per far scattare l'avviso di limite token
+        return cleaned.strip()
+
     # ──────────────────────────────────────────────────────────────────────────
     # Public API
     # ──────────────────────────────────────────────────────────────────────────
 
     async def answer(self, user_query: str) -> str:
-
-    
         """
         Risponde a una singola domanda mantenendo aggiornata la history.
-
         Stampa le sorgenti su stdout prima di restituire la risposta.
         """
-        # 1. Recupera i chunk rilevanti
         chunks = await self.retriever.retrieve(
             query=user_query,
             top_k=config.RAG_TOP_K,
             score_threshold=config.RAG_SCORE_THRESHOLD,
         )
 
-        # Limita il numero di chunk da passare nel contesto
         ctx_chunks = chunks[: config.RAG_MAX_CTX_CHUNKS]
-
-        # 2. Stampa le sorgenti
         self._print_sources(ctx_chunks)
         print()
 
-        # 3. Assembla i messaggi
         context  = self._build_context(ctx_chunks)
         messages = self._build_messages(user_query, context)
 
-        # 4. Chiama l'LLM
+        # Rimuovi extra_body={"think": False} che rompe i modelli reasoning!
         response = await self._openai.chat.completions.create(
             model=config.MODEL_NAME,
             messages=messages,
             temperature=config.RAG_TEMPERATURE,
             max_tokens=config.RAG_MAX_TOKENS,
-            extra_body={"think": False},   # disabilita il thinking per ollama
         )
 
-        answer_text = response.choices[0].message.content or ""
+        raw_text = response.choices[0].message.content or ""
+        
+        
+        # Puliamo i tag di ragionamento
+        answer_text = self._strip_thinking(raw_text)
 
-        # 5. Aggiorna la history (conserva solo la domanda originale, non quella arricchita)
+        # Se dopo aver pulito il ragionamento non c'è testo, significa che i token
+        # sono finiti mentre il modello stava ancora pensando.
+        if not answer_text:
+            if "<think>" in raw_text:
+                answer_text = "⚠️ [Errore: Il modello ha esaurito i token durante la fase di ragionamento. Aumenta RAG_MAX_TOKENS in config.py]"
+            else:
+                answer_text = "⚠️ [Errore: Il modello ha restituito una risposta vuota]"
+
         self._history.append({"role": "user",      "content": user_query})
         self._history.append({"role": "assistant", "content": answer_text})
 
-        # Tronca la history per non sforare il contesto
-        max_turns = config.RAG_MAX_HISTORY_TURNS * 2   # *2 perché ogni turno = 2 messaggi
+        max_turns = config.RAG_MAX_HISTORY_TURNS * 2
         if len(self._history) > max_turns:
             self._history = self._history[-max_turns:]
 
         return answer_text
 
-    # Metodo usato dalla ui per ottenere le risposte
     async def answer_for_ui(self, user_query: str) -> dict:
-        """
-        Versione per l'interfaccia web. Restituisce sia il testo che le fonti
-        strutturate in un dizionario.
-        """
+        """Versione per l'interfaccia web."""
         chunks = await self.retriever.retrieve(
             query=user_query,
             top_k=config.RAG_TOP_K,
@@ -179,14 +186,26 @@ class RAGChatbot:
         context = self._build_context(ctx_chunks)
         messages = self._build_messages(user_query, context)
 
+        # 4. Chiama l'LLM
         response = await self._openai.chat.completions.create(
             model=config.MODEL_NAME,
             messages=messages,
             temperature=config.RAG_TEMPERATURE,
             max_tokens=config.RAG_MAX_TOKENS,
+            # Le opzioni in extra_body sono passate ad Ollama come parametri di "options"
+            extra_body={
+                "options": {
+                    "num_ctx": config.CTX_WINDOW,  # Forza la finestra di contesto
+                    "num_predict": config.RAG_MAX_TOKENS, # Equivalente di max_tokens
+                }
+            }
         )
 
-        answer_text = response.choices[0].message.content or ""
+        raw_text = response.choices[0].message.content or ""
+        answer_text = self._strip_thinking(raw_text)
+
+        if not answer_text and "<think>" in raw_text:
+            answer_text = "⚠️ [Errore: Token esauriti nel reasoning. Aumenta RAG_MAX_TOKENS]"
 
         self._history.append({"role": "user", "content": user_query})
         self._history.append({"role": "assistant", "content": answer_text})
@@ -195,7 +214,6 @@ class RAGChatbot:
         if len(self._history) > max_turns:
             self._history = self._history[-max_turns:]
 
-        # Raccoglie le fonti uniche
         seen_urls = set()
         sources = []
         for c in ctx_chunks:
