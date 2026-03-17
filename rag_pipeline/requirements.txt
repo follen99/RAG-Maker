@@ -26,6 +26,7 @@ fake-useragent
 python-dotenv
 
 # Vector DB & Embeddings
+########## DA RIMUOVERE SE SI USA qdrant ##########
 chromadb
 
 # Per il frontend
@@ -38,3 +39,7 @@ httpx
 
 # Per i Documents
 langchain_core
+qdrant-client
+langchain-qdrant
+fastembed
+langchain-openai

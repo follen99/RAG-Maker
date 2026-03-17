@@ -47,10 +47,10 @@ logging.basicConfig(
 # LLM — LM Studio (o qualsiasi backend compatibile OpenAI)
 # ══════════════════════════════════════════════════════════════════════════════
 
-LM_STUDIO_URL     = os.getenv("LM_STUDIO_URL",     "http://127.0.0.1:1234/v1")
-# LM_STUDIO_URL     = os.getenv("LM_STUDIO_URL",     "https://a8f4-34-124-151-68.ngrok-free.app/v1") # servizio 
+# LM_STUDIO_URL     = os.getenv("LM_STUDIO_URL",     "http://127.0.0.1:1234/v1")
+LM_STUDIO_URL     = os.getenv("LM_STUDIO_URL",     "http://127.0.0.1:11434/v1") # per ollama
 LM_STUDIO_API_KEY = os.getenv("LM_STUDIO_API_KEY", "lm-studio")
-MODEL_NAME        = os.getenv("MODEL_NAME",         "Qwn/qwen_qwen3.5-0.8b")  # Modello più leggero, adatto a CPU e contesti limitati
+MODEL_NAME        = os.getenv("MODEL_NAME",         "qwen3.5:2b-q4_K_M")  # Modello più leggero, adatto a CPU e contesti limitati
 # MODEL_NAME        = os.getenv("MODEL_NAME",         "qwen_qwen3.5-2b")  # Modello più performante, ma richiede più risorse
 
 # Limiti modello
@@ -164,7 +164,7 @@ EMBED_OVERWRITE = os.getenv("EMBED_OVERWRITE", "false").lower() == "true"
 # STEP 3 — Embedding
 # ══════════════════════════════════════════════════════════════════════════════
 
-EMBEDDING_MODEL      = os.getenv("EMBEDDING_MODEL", "Qwen/Qwen3-Embedding-0.6B")
+EMBEDDING_MODEL      = os.getenv("EMBEDDING_MODEL", "qwen3-embedding:0.6b-q8_0")
 EMBEDDING_DIM        = int(os.getenv("EMBEDDING_DIM", 1024))
 EMBEDDING_BATCH_SIZE = int(os.getenv("EMBEDDING_BATCH_SIZE", 32))
 
