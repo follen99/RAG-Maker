@@ -1,20 +1,24 @@
 """
 steps/step1_crawl/crawler.py
 
-Config identica allo script minimale che funziona:
-  - word_count_threshold=0
-  - excluded_tags=[]
-  - remove_overlay_elements=False
-  - wait_for_timeout=5000
-  - only_text=False
+Strategia di estrazione a due livelli:
 
-Unica aggiunta: js_code per espandere contenuti dinamici (accordion, tab,
-lazy-load, tabelle paginate). Il JS viene iniettato dopo il caricamento e
-non interferisce con il parsing HTML/markdown.
+  1. TRAFILATURA (leggero, veloce)
+     Fetch statico via aiohttp + estrazione con trafilatura.
+     Confronto strutturale HTML vs output per verificare completezza.
+     → Se sufficiente: salva direttamente, nessun browser avviato.
+
+  2. CRAWL4AI (pesante, con browser)
+     Attivato solo se trafilatura segnala contenuto incompleto:
+     tabelle paginate, accordion, lazy load, output troppo corto.
+     → Se crawl4ai produce un risultato peggiore o vuoto,
+       viene usato il testo di trafilatura come safety net.
 """
 
 import logging
 import os
+import asyncio
+import aiohttp
 from typing import Optional, List
 from urllib.parse import urlparse
 
@@ -33,11 +37,22 @@ from .js_scripts import CRAWLER_JS_CODE
 from .storage import StorageManager
 from .downloader import AsyncDownloader
 from .discovery import URLDiscoverer
+from .html_extractor import extract_or_escalate
 
 logger = logging.getLogger(__name__)
 
 _MIN_CONTENT_CHARS = 50
 _SITEMAP_MIN_URLS  = 50
+
+_HTTP_HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) "
+        "Chrome/124.0.0.0 Safari/537.36"
+    ),
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "it-IT,it;q=0.9,en-US;q=0.8,en;q=0.7",
+}
 
 
 class CrawlerStep:
@@ -63,7 +78,7 @@ class CrawlerStep:
         )
 
     # ──────────────────────────────────────────────────────────────────────────
-    # Config — identica allo script minimale + js_code
+    # Config crawl4ai
     # ──────────────────────────────────────────────────────────────────────────
 
     def _browser_config(self) -> BrowserConfig:
@@ -139,45 +154,44 @@ class CrawlerStep:
         if self.download_files:
             await self.downloader.start()
 
-        run_cfg = self._run_config()
-        disp    = self._dispatcher()
+        # ── Fase 1: trafilatura su tutti gli URL (aiohttp, leggero) ───────────
+        # Per ogni URL teniamo il testo di trafilatura anche quando escalation=True,
+        # così può fungere da safety net nella fase 2.
+        trafilatura_cache: dict[str, Optional[str]] = {}  # url → testo trafilatura
+        dynamic_urls: List[str] = []
 
-        async with AsyncWebCrawler(config=self._browser_config()) as crawler:
-            for i in range(0, len(pending), CHUNK_SIZE):
-                batch = pending[i : i + CHUNK_SIZE]
-                n     = i // CHUNK_SIZE + 1
-                tot   = (len(pending) - 1) // CHUNK_SIZE + 1
-                logger.info(f"[CRAWL] Batch {n}/{tot} ({len(batch)} URL)")
+        async with aiohttp.ClientSession(headers=_HTTP_HEADERS) as session:
+            tasks = [self._try_trafilatura(session, url) for url in pending]
+            results = await asyncio.gather(*tasks, return_exceptions=True)
 
-                try:
-                    results = await crawler.arun_many(
-                        urls=batch, config=run_cfg, dispatcher=disp
-                    )
-                except Exception as e:
-                    logger.error(f"[CRAWL] Errore batch {n}: {e}")
-                    continue
+        for url, result in zip(pending, results):
+            if isinstance(result, Exception):
+                logger.warning(f"[CRAWL] aiohttp error per {url}: {result} → escalation")
+                trafilatura_cache[url] = None
+                dynamic_urls.append(url)
+                continue
 
-                for result in results:
-                    if not result.success:
-                        logger.warning(
-                            f"[CRAWL] Fallito: {result.url} — "
-                            f"{getattr(result, 'error_message', 'N/A')}"
-                        )
-                        continue
+            text, needs_dynamic = result
+            trafilatura_cache[url] = text  # salva sempre, anche se None
 
-                    md = str(result.markdown or "").strip()
-                    logger.info(
-                        f"[CRAWL] html={len(result.html or ''):>7}c  "
-                        f"md={len(md):>6}c  {result.url}"
-                    )
+            if needs_dynamic:
+                dynamic_urls.append(url)
+            elif text and len(text) >= _MIN_CONTENT_CHARS:
+                self.storage.save_markdown(url, text)
+                logger.info(f"[CRAWL] ✓ trafilatura  {url}")
+            else:
+                logger.warning(f"[CRAWL] trafilatura insufficiente, escalation → {url}")
+                dynamic_urls.append(url)
 
-                    if len(md) >= _MIN_CONTENT_CHARS:
-                        self._save(result, md)
-                    else:
-                        logger.warning(f"[CRAWL] Markdown vuoto ({len(md)}c): {result.url}")
+        logger.info(
+            f"[CRAWL] Fase 1 completata — "
+            f"{len(pending) - len(dynamic_urls)} pagine da trafilatura, "
+            f"{len(dynamic_urls)} escalation a crawl4ai"
+        )
 
-                    if os.environ.get("DEBUG_CRAWL") == "1":
-                        self._dump_debug(result, md)
+        # ── Fase 2: crawl4ai solo per gli URL che lo richiedono ───────────────
+        if dynamic_urls:
+            await self._run_crawl4ai(dynamic_urls, trafilatura_cache)
 
         if self.download_files:
             await self.downloader.stop()
@@ -188,13 +202,134 @@ class CrawlerStep:
     # Helpers
     # ──────────────────────────────────────────────────────────────────────────
 
-    def _save(self, result, markdown: str):
-        self.storage.save_markdown(result.url, markdown)
-        if self.download_files and isinstance(getattr(result, "links", None), dict):
-            for link in result.links.get("internal", []) + result.links.get("external", []):
-                href = link.get("href", "")
-                if href.lower().endswith(DOWNLOADABLE_EXTENSIONS):
-                    self.downloader.enqueue(href)
+    async def _fetch_html(self, session: aiohttp.ClientSession, url: str) -> Optional[str]:
+        """Fetch leggero HTML statico via aiohttp."""
+        try:
+            async with session.get(
+                url,
+                timeout=aiohttp.ClientTimeout(total=20),
+                ssl=False,
+                allow_redirects=True,
+            ) as resp:
+                if resp.status >= 400:
+                    logger.debug(f"[CRAWL] HTTP {resp.status} → {url}")
+                    return None
+                return await resp.text(errors="replace")
+        except Exception as e:
+            logger.debug(f"[CRAWL] fetch error → {url}: {e}")
+            return None
+
+    async def _try_trafilatura(
+        self, session: aiohttp.ClientSession, url: str
+    ) -> tuple[Optional[str], bool]:
+        """
+        Fetcha l'HTML statico e tenta l'estrazione con trafilatura.
+        Ritorna (testo, needs_dynamic).
+        """
+        html = await self._fetch_html(session, url)
+        if not html:
+            return None, True
+
+        result = extract_or_escalate(html, url=url)
+        return result.text, result.needs_dynamic
+
+    def _word_count(self, text: Optional[str]) -> int:
+        return len(text.split()) if text else 0
+
+    async def _run_crawl4ai(
+        self,
+        urls: List[str],
+        trafilatura_cache: dict[str, Optional[str]],
+    ):
+        """
+        Esegue crawl4ai sugli URL che richiedono rendering dinamico.
+        Se crawl4ai produce un risultato peggiore del testo già trovato
+        da trafilatura, usa quest'ultimo come safety net.
+        """
+        logger.info(f"[CRAWL] crawl4ai su {len(urls)} URL dinamici")
+
+        run_cfg = self._run_config()
+        disp    = self._dispatcher()
+
+        async with AsyncWebCrawler(config=self._browser_config()) as crawler:
+            for i in range(0, len(urls), CHUNK_SIZE):
+                batch = urls[i : i + CHUNK_SIZE]
+                n     = i // CHUNK_SIZE + 1
+                tot   = (len(urls) - 1) // CHUNK_SIZE + 1
+                logger.info(f"[CRAWL] crawl4ai batch {n}/{tot} ({len(batch)} URL)")
+
+                try:
+                    results = await crawler.arun_many(
+                        urls=batch, config=run_cfg, dispatcher=disp
+                    )
+                except Exception as e:
+                    logger.error(f"[CRAWL] Errore batch crawl4ai {n}: {e}")
+                    # Salva il testo trafilatura per tutti gli URL del batch fallito
+                    for url in batch:
+                        self._save_best(url, None, trafilatura_cache.get(url))
+                    continue
+
+                for result in results:
+                    url = result.url
+                    trafilatura_text = trafilatura_cache.get(url)
+
+                    if not result.success:
+                        logger.warning(
+                            f"[CRAWL] crawl4ai fallito: {url} — "
+                            f"{getattr(result, 'error_message', 'N/A')}"
+                        )
+                        self._save_best(url, None, trafilatura_text)
+                        continue
+
+                    md = str(result.markdown or "").strip()
+                    logger.info(
+                        f"[CRAWL] crawl4ai html={len(result.html or ''):>7}c  "
+                        f"md={len(md):>6}c  {url}"
+                    )
+
+                    saved = self._save_best(url, md, trafilatura_text, result=result)
+                    logger.info(f"[CRAWL] ✓ crawl4ai ({saved})  {url}")
+
+                    if os.environ.get("DEBUG_CRAWL") == "1":
+                        self._dump_debug(result, md)
+
+    def _save_best(
+        self,
+        url: str,
+        crawl4ai_md: Optional[str],
+        trafilatura_text: Optional[str],
+        result=None,
+    ) -> str:
+        """
+        Salva il testo migliore tra crawl4ai e trafilatura.
+        Criterio: word count. Ritorna una stringa descrittiva per il log.
+
+        Se crawl4ai non ha prodotto nulla o trafilatura ha più parole,
+        usa il testo di trafilatura come safety net.
+        """
+        wc_crawl = self._word_count(crawl4ai_md)
+        wc_traf  = self._word_count(trafilatura_text)
+
+        # crawl4ai vince se ha significativamente più contenuto (tabelle, accordion)
+        if crawl4ai_md and len(crawl4ai_md) >= _MIN_CONTENT_CHARS and wc_crawl >= wc_traf:
+            self.storage.save_markdown(url, crawl4ai_md)
+            if result and self.download_files and isinstance(getattr(result, "links", None), dict):
+                for link in result.links.get("internal", []) + result.links.get("external", []):
+                    href = link.get("href", "")
+                    if href.lower().endswith(DOWNLOADABLE_EXTENSIONS):
+                        self.downloader.enqueue(href)
+            return f"crawl4ai {wc_crawl}w"
+
+        # Safety net: trafilatura aveva trovato qualcosa di meglio
+        if trafilatura_text and len(trafilatura_text) >= _MIN_CONTENT_CHARS:
+            self.storage.save_markdown(url, trafilatura_text)
+            logger.info(
+                f"[CRAWL] safety net trafilatura ({wc_traf}w > crawl4ai {wc_crawl}w) — {url}"
+            )
+            return f"trafilatura safety net {wc_traf}w"
+
+        logger.warning(f"[CRAWL] Nessun contenuto valido per: {url}")
+        return "nessun contenuto"
 
     def _dump_debug(self, result, markdown: str):
         debug_dir = os.path.join(self.storage.output_dir, "_debug")

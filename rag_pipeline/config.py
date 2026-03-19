@@ -104,7 +104,7 @@ STEP2_ENABLED_SUBSTEPS: str = os.getenv(
     # Pipeline senza LLM (più veloce, consigliata per siti già ben strutturati):
     # "normalize,link_filter,deduplicate,chunk,lang_filter,chunk_dedup,enrich_save",
     # Pipeline minima (sviluppo / debug):
-    "normalize,link_filter,chunk,enrich_save",
+    "chunk,enrich_save",
 )
 
 # ── Parallelismo Step 2 ────────────────────────────────────────────────────────

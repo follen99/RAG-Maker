@@ -43,3 +43,8 @@ qdrant-client
 langchain-qdrant
 fastembed
 langchain-openai
+
+# per scraping 2.0
+trafilatura
+readability-lxml
+beautifulsoup4
