@@ -84,8 +84,8 @@ class Retriever:
 
         # Inizializza gli embedding come in Step 3
         dense_embeddings = OpenAIEmbeddings(
-            openai_api_base=config.LM_STUDIO_URL,
-            openai_api_key=config.LM_STUDIO_API_KEY,
+            openai_api_base=config.OLLAMA_URL.replace("/api/chat", "/v1"),
+            openai_api_key="ollama",
             model=config.EMBEDDING_MODEL,
             check_embedding_ctx_length=False
         )

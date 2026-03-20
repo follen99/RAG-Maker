@@ -24,6 +24,7 @@ KNOWN_SITES: dict[str, str] = {
     "pydantic-ai":            "https://ai.pydantic.dev/sitemap.xml",
     "fastapi":                "https://fastapi.tiangolo.com/sitemap.xml",
     "cagliari-porta-a-porta": "https://cagliariportaaporta.it/wp-sitemap.xml",
+    "arera":                  "https://www.arera.it/sitemap.xml",
     "localhost":                "http://localhost:8000",
 }
 

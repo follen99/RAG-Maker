@@ -1,306 +1,149 @@
-"""
-semantic_chunker.py — Sub-step 2.3: Chunking semantico del testo pulito.
-
-Strategia principale: split su confini strutturali Markdown (H1/H2/H3,
-poi paragrafi doppi) rispettando limiti di token min/max.
-
-Fallback automatico: se il chunking semantico non produce chunk validi
-(documento privo di heading, o chunk troppo grandi/piccoli), viene
-applicato il chunking token-based con overlap.
-
-Ogni chunk eredita il titolo della sezione di appartenenza (heading),
-che viene usato nell'arricchimento metadati (enrich_save).
-"""
-
 import logging
 import re
-from typing import List, Tuple
+from typing import List
 
-import tiktoken
-
-from config import (
-    CHUNK_OVERLAP_TOKENS,
-    CHUNK_SIZE_TOKENS,
-    CHUNKING_STRATEGY,
-    SEMANTIC_MAX_CHUNK_TOKENS,
-    SEMANTIC_MIN_CHUNK_TOKENS,
-)
+from config import STEP2_CHUNK_SIZE_TOKENS
+from .token_utils import count_tokens
 
 logger = logging.getLogger(__name__)
 
-_ENCODING = tiktoken.get_encoding("cl100k_base")
+# Regex per intercettare i titoli Markdown (da H1 a H6)
+_HEADING_RE = re.compile(r"^(#{1,6}\s+.+)$", re.MULTILINE)
 
-# Pattern di heading Markdown (H1, H2, H3)
-_HEADING_RE = re.compile(r"^(#{1,3})\s+(.+)$", re.MULTILINE)
-
-
-def _token_count(text: str) -> int:
-    try:
-        return len(_ENCODING.encode(text))
-    except Exception:
-        return len(text) // 4
-
-
-# ══════════════════════════════════════════════════════════════════════════════
-
-class SemanticChunkerImpl:
+def chunk_document(text: str) -> List[str]:
     """
-    Chunker semantico basato sulla struttura Markdown del documento.
+    Divide il documento in chunk semantici.
+    Strategia a cascata: Titoli -> Paragrafi (con logica Q&A) -> Frasi -> Token.
     """
+    # 1. Divisione primaria per Titoli Markdown
+    parts = _HEADING_RE.split(text)
+    
+    sections = []
+    # Testo iniziale prima del primo titolo (se presente)
+    if parts[0].strip():
+        sections.append(parts[0].strip())
+        
+    # Ricompone i titoli con il loro corpo testuale
+    for i in range(1, len(parts), 2):
+        heading = parts[i].strip()
+        body = parts[i+1].strip() if i+1 < len(parts) else ""
+        sections.append(f"{heading}\n\n{body}".strip())
+        
+    final_chunks = []
+    
+    # 2. Validazione dimensione sezioni
+    for section in sections:
+        if count_tokens(section) <= STEP2_CHUNK_SIZE_TOKENS:
+            final_chunks.append(section)
+        else:
+            # Se la sezione è troppo grande, scende al livello dei paragrafi
+            final_chunks.extend(_split_by_paragraphs(section, STEP2_CHUNK_SIZE_TOKENS))
+            
+    return final_chunks
 
-    def __init__(
-        self,
-        min_tokens: int = SEMANTIC_MIN_CHUNK_TOKENS,
-        max_tokens: int = SEMANTIC_MAX_CHUNK_TOKENS,
-    ):
-        self.min_tokens = min_tokens
-        self.max_tokens = max_tokens
 
-    def split(self, text: str) -> List[Tuple[str, str]]:
-        """
-        Divide il testo in chunk semantici.
+def _split_by_paragraphs(text: str, max_tokens: int) -> List[str]:
+    """Divide per paragrafi, raggruppandoli e mantenendo unite le Q&A."""
+    paragraphs = re.split(r'\n{2,}', text)
+    chunks = []
+    current_chunk = []
+    current_tokens = 0
+    
+    # Flag per forzare l'unione del paragrafo successivo (Logica Q&A)
+    is_question_pending = False
 
-        Returns:
-            Lista di (heading, testo_chunk). Il heading è il titolo della
-            sezione Markdown più vicina, stringa vuota se assente.
-        """
-        sections = self._split_by_headings(text)
+    for p in paragraphs:
+        p = p.strip()
+        if not p:
+            continue
+            
+        p_tokens = count_tokens(p)
 
-        result: List[Tuple[str, str]] = []
-        for heading, body in sections:
-            result.extend(self._split_section(heading, body))
+        # Fallback 1: Un singolo paragrafo è gigantesco
+        if p_tokens > max_tokens:
+            if current_chunk:
+                chunks.append("\n\n".join(current_chunk))
+                current_chunk = []
+                current_tokens = 0
+                is_question_pending = False
+            # Scende al livello delle frasi
+            chunks.extend(_split_by_sentences(p, max_tokens))
+            continue
 
-        result = self._merge_small_chunks(result)
-        return result
-
-    def is_valid(self, chunks: List[Tuple[str, str]]) -> bool:
-        """Verifica che il chunking semantico abbia prodotto risultati sensati."""
-        if not chunks:
-            return False
-        valid = sum(
-            1 for _, text in chunks
-            if self.min_tokens <= _token_count(text) <= self.max_tokens
-        )
-        return valid >= len(chunks) / 2
-
-    # ── helpers ───────────────────────────────────────────────────────────────
-
-    def _split_by_headings(self, text: str) -> List[Tuple[str, str]]:
-        """Divide il documento alle intestazioni Markdown."""
-        matches = list(_HEADING_RE.finditer(text))
-        if not matches:
-            return [("", text)]
-
-        sections: List[Tuple[str, str]] = []
-
-        # Testo prima del primo heading
-        pre = text[: matches[0].start()].strip()
-        if pre:
-            sections.append(("", pre))
-
-        for i, m in enumerate(matches):
-            heading_text = m.group(2).strip()
-            start = m.end()
-            end   = matches[i + 1].start() if i + 1 < len(matches) else len(text)
-            body  = text[start:end].strip()
-            if body:
-                sections.append((heading_text, body))
-
-        return sections
-
-    def _split_qa(self, text: str) -> List[str]:
-        """
-        Identifica blocchi Domanda-Risposta (Q&A) e previene che vengano
-        divisi a metà durante il chunking ricorsivo.
-        """
-        lines = text.split("\n")
-        blocks: List[str] = []
-        current_block: List[str] = []
-
-        for line in lines:
-            stripped = line.strip()
-            is_question = stripped.endswith("?")
-
-            if is_question:
-                # Se il blocco corrente contiene già una risposta, flush
-                has_answer = any(
-                    not l.strip().endswith("?") and l.strip() != ""
-                    for l in current_block
-                )
-                if current_block and has_answer:
-                    blocks.append("\n".join(current_block))
-                    current_block = [line]
-                else:
-                    current_block.append(line)
+        # Se aggiungendo questo paragrafo superiamo il limite 
+        # E NON stiamo aspettando la risposta a una domanda
+        if not is_question_pending and (current_tokens + p_tokens > max_tokens) and current_chunk:
+            chunks.append("\n\n".join(current_chunk))
+            
+            # Gestione Overlap Naturale: porta l'ultimo paragrafo nel nuovo chunk 
+            # (solo se non occupa troppo spazio, max 30% del nuovo chunk)
+            overlap_p = current_chunk[-1]
+            overlap_tokens = count_tokens(overlap_p)
+            
+            if overlap_tokens < (max_tokens * 0.3):
+                current_chunk = [overlap_p, p]
+                current_tokens = overlap_tokens + p_tokens
             else:
-                current_block.append(line)
+                current_chunk = [p]
+                current_tokens = p_tokens
+        else:
+            current_chunk.append(p)
+            current_tokens += p_tokens
 
-        if current_block:
-            blocks.append("\n".join(current_block))
+        # Rileva se questo paragrafo è una domanda.
+        # Se sì, imposta il flag per impedire lo split prima della risposta.
+        lower_p = p.lower()
+        is_question_pending = p.endswith('?') or lower_p.startswith(('q:', 'domanda:', 'faq:'))
 
-        return blocks
+    if current_chunk:
+        chunks.append("\n\n".join(current_chunk))
 
-    def _split_section(self, heading: str, body: str) -> List[Tuple[str, str]]:
-        """Suddivide una singola sezione ricorsivamente per rispettare max_tokens."""
-        qa_blocks  = self._split_qa(body)
-        separators = ["\n\n", "\n", ". ", " ", ""]
-
-        def _recursive_split(text: str, seps: List[str]) -> List[str]:
-            if _token_count(text) <= self.max_tokens:
-                return [text]
-
-            if not seps:
-                return [text]
-
-            # Trova il primo separatore utile
-            separator = seps[0]
-            for s in seps:
-                if s == "" or s in text:
-                    separator = s
-                    break
-
-            next_seps = seps[seps.index(separator) + 1:] if separator in seps else []
-            splits = text.split(separator) if separator != "" else list(text)
-
-            chunks: List[str] = []
-            current_pieces: List[str] = []
-            current_tokens = 0
-
-            for piece in splits:
-                sub_pieces = _recursive_split(piece, next_seps)
-                for sub in sub_pieces:
-                    sub_toks = _token_count(sub)
-
-                    if current_tokens + sub_toks > self.max_tokens and current_pieces:
-                        joined = separator.join(current_pieces)
-                        if _token_count(joined) > self.max_tokens:
-                            chunks.extend(self._hard_token_split(joined))
-                        else:
-                            chunks.append(joined)
-                        current_pieces = [sub]
-                        current_tokens = sub_toks
-                    else:
-                        current_pieces.append(sub)
-                        current_tokens += sub_toks + (
-                            0 if not current_pieces else _token_count(separator)
-                        )
-
-            if current_pieces:
-                joined = separator.join(current_pieces)
-                if _token_count(joined) > self.max_tokens:
-                    chunks.extend(self._hard_token_split(joined))
-                else:
-                    chunks.append(joined)
-
-            return chunks
-
-        final_chunks: List[Tuple[str, str]] = []
-        for block in qa_blocks:
-            for c in _recursive_split(block.strip(), separators):
-                if c.strip():
-                    final_chunks.append((heading, c.strip()))
-
-        return final_chunks
-
-    def _hard_token_split(self, text: str) -> List[str]:
-        """Ultima spiaggia: split puramente token-based su testo non divisibile."""
-        tokens = _ENCODING.encode(text)
-        result = []
-        for i in range(0, len(tokens), self.max_tokens):
-            result.append(_ENCODING.decode(tokens[i: i + self.max_tokens]))
-        return result
-
-    def _merge_small_chunks(
-        self, chunks: List[Tuple[str, str]]
-    ) -> List[Tuple[str, str]]:
-        """Unisce chunk troppo piccoli al successivo (stesso heading preferito)."""
-        if len(chunks) <= 1:
-            return chunks
-
-        merged: List[Tuple[str, str]] = []
-        buffer_heading, buffer_text = chunks[0]
-        buffer_tokens = _token_count(buffer_text)
-
-        for heading, text in chunks[1:]:
-            tok = _token_count(text)
-
-            # Non unire se il buffer è un blocco Q&A isolabile
-            is_qa = any(l.strip().endswith("?") for l in buffer_text.split("\n"))
-
-            if buffer_tokens < self.min_tokens and not (is_qa and buffer_tokens > 30):
-                buffer_text    = buffer_text + "\n\n" + text
-                buffer_tokens += tok
-                if not buffer_heading:
-                    buffer_heading = heading
-            else:
-                merged.append((buffer_heading, buffer_text))
-                buffer_heading, buffer_text, buffer_tokens = heading, text, tok
-
-        merged.append((buffer_heading, buffer_text))
-        return merged
+    return chunks
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+def _split_by_sentences(paragraph: str, max_tokens: int) -> List[str]:
+    """Divide per frasi (punto seguito da spazio)."""
+    sentences = re.split(r'(?<=\.)\s+', paragraph)
+    chunks = []
+    current_chunk = []
+    current_tokens = 0
 
-class TokenChunkerFallback:
-    """
-    Chunker token-based con overlap.
-    Usato come fallback quando il chunking semantico non è applicabile.
-    """
+    for s in sentences:
+        s = s.strip()
+        if not s:
+            continue
+            
+        s_tokens = count_tokens(s)
 
-    def __init__(
-        self,
-        max_tokens: int = CHUNK_SIZE_TOKENS,
-        overlap: int = CHUNK_OVERLAP_TOKENS,
-    ):
-        self.max_tokens = max_tokens
-        self.overlap    = overlap
+        # Fallback estremo: una singola frase (senza punti) è enorme
+        if s_tokens > max_tokens:
+            if current_chunk:
+                chunks.append(" ".join(current_chunk))
+                current_chunk = []
+                current_tokens = 0
+            chunks.extend(_blind_token_split(s, max_tokens))
+            continue
 
-    def split(self, text: str) -> List[Tuple[str, str]]:
-        """Restituisce lista di ("", testo_chunk)."""
-        tokens = _ENCODING.encode(text)
-        chunks: List[Tuple[str, str]] = []
-        start = 0
+        if (current_tokens + s_tokens > max_tokens) and current_chunk:
+            chunks.append(" ".join(current_chunk))
+            current_chunk = [s]
+            current_tokens = s_tokens
+        else:
+            current_chunk.append(s)
+            current_tokens += s_tokens
 
-        while start < len(tokens):
-            end = min(start + self.max_tokens, len(tokens))
+    if current_chunk:
+        chunks.append(" ".join(current_chunk))
 
-            # Prova ad allineare il boundary a un paragrafo
-            if end < len(tokens):
-                window = _ENCODING.decode(tokens[end: min(end + 200, len(tokens))])
-                pb = window.find("\n\n")
-                if pb != -1 and pb < 100:
-                    end += pb + 2
-
-            chunk_text = _ENCODING.decode(tokens[start:end])
-            chunks.append(("", chunk_text))
-
-            is_last = end >= len(tokens)
-            start   = end - self.overlap if not is_last else end
-
-        return chunks
+    return chunks
 
 
-# ══════════════════════════════════════════════════════════════════════════════
-
-def chunk_document(text: str) -> List[Tuple[str, str]]:
-    """
-    Funzione pubblica: seleziona la strategia in base alla config e
-    applica il fallback automatico se necessario.
-
-    Returns:
-        Lista di (heading, testo_chunk).
-    """
-    if CHUNKING_STRATEGY == "token":
-        logger.debug("  [CHUNK] Strategia: token-based (forzata da config)")
-        return TokenChunkerFallback().split(text)
-
-    semantic = SemanticChunkerImpl()
-    chunks   = semantic.split(text)
-
-    if semantic.is_valid(chunks):
-        logger.debug(f"  [CHUNK] Semantico: {len(chunks)} chunk")
-        return chunks
-
-    logger.info("  [CHUNK] Semantico non applicabile, fallback a token-based")
-    return TokenChunkerFallback().split(text)
+def _blind_token_split(text: str, max_tokens: int) -> List[str]:
+    """Ultima spiaggia: divide brutalmente contando i token (senza overlap)."""
+    import tiktoken
+    enc = tiktoken.get_encoding("cl100k_base")
+    tokens = enc.encode(text)
+    chunks = []
+    for i in range(0, len(tokens), max_tokens):
+        chunks.append(enc.decode(tokens[i:i + max_tokens]))
+    return chunks

@@ -1,90 +1,37 @@
-"""
-link_filter.py — Sub-step 2.1b: Filtro deterministico per file a basso contenuto.
-
-Scarta i file che non contengono informazioni utili per il RAG:
-  - File composti quasi interamente da link Markdown (menu, indici di navigazione,
-    paginatori numerici, liste di download senza testo descrittivo)
-  - File con troppo poco testo informativo dopo la rimozione dei link
-
-Soglie configurabili in config.py:
-  LINK_FILTER_MAX_LINK_RATIO    — frazione massima di righe-link (default 0.5)
-  LINK_FILTER_MIN_USEFUL_TOKENS — token minimi di testo non-link (default 40)
-
-Nessun LLM: tutto deterministico su regex, O(n) sul testo.
-"""
-
-import logging
 import re
-from typing import Tuple
-
-from config import LINK_FILTER_MAX_LINK_RATIO, LINK_FILTER_MIN_USEFUL_TOKENS
+import logging
+from config import LINK_FILTER_MAX_LINK_RATIO, LINK_FILTER_MIN_USEFUL_CHARS
 
 logger = logging.getLogger(__name__)
 
-# ── Pattern ───────────────────────────────────────────────────────────────────
-
-_LIST_OR_HEADING_PREFIX = re.compile(r"^\s*(?:[-*+]|\d+\.|#{1,6})\s+")
-_ALL_LINKS  = re.compile(r"^(?:\[(?:[^\]]*)\]\([^)]+\)\s*)+$")
-_STRIP_LINKS = re.compile(r"\[([^\]]*)\]\([^)]+\)")
-
-_CHARS_PER_TOKEN = 4
-
-
 class LinkFilter:
-    """
-    Analizza un documento normalizzato e decide se è troppo povero di contenuto.
+    def __init__(self):
+        self.max_link_ratio = LINK_FILTER_MAX_LINK_RATIO
+        self.min_chars = LINK_FILTER_MIN_USEFUL_CHARS
+        
+        # Regex per riga composta unicamente da link markdown (es. [testo](url))
+        self._all_links = re.compile(r"^(?:\[(?:[^\]]*)\]\([^)]+\)\s*)+$")
+        # Regex per rimuovere solo la formattazione link e tenere il testo
+        self._strip_links = re.compile(r"\[([^\]]*)\]\([^)]+\)")
 
-    Uso:
-        lf = LinkFilter()
-        should_drop, reason = lf.should_filter(text)
-    """
-
-    def __init__(
-        self,
-        max_link_ratio: float = LINK_FILTER_MAX_LINK_RATIO,
-        min_useful_tokens: int = LINK_FILTER_MIN_USEFUL_TOKENS,
-    ):
-        self.max_link_ratio    = max_link_ratio
-        self.min_useful_tokens = min_useful_tokens
-
-    def should_filter(self, text: str) -> Tuple[bool, str]:
-        """
-        Ritorna (True, motivo) se il file va scartato, (False, "") altrimenti.
-        """
+    def should_drop(self, text: str) -> bool:
+        """Ritorna True se il testo è spazzatura (troppi link, poco testo utile)."""
         lines = [l for l in text.splitlines() if l.strip()]
         if not lines:
-            return True, "file vuoto"
+            return True
 
-        # ── Ratio righe-link ──────────────────────────────────────────────────
-        link_lines = sum(1 for l in lines if self._is_link_only(l))
+        # Conta quante righe sono ESCLUSIVAMENTE link
+        link_lines = sum(1 for l in lines if self._all_links.match(l.strip()))
         ratio = link_lines / len(lines)
 
         if ratio >= self.max_link_ratio:
-            return (
-                True,
-                f"troppi link ({link_lines}/{len(lines)} righe = {ratio:.0%})",
-            )
+            return True
 
-        # ── Testo utile residuo ───────────────────────────────────────────────
-        text_no_links = _STRIP_LINKS.sub(r"\1", text)
-        useful_chars  = len(text_no_links.replace(" ", "").replace("\n", ""))
-        useful_tokens = useful_chars // _CHARS_PER_TOKEN
+        # Rimuove l'ingombro dei link e conta se rimane testo utile reale
+        text_no_links = self._strip_links.sub(r"\1", text)
+        useful_chars = len(text_no_links.replace(" ", "").replace("\n", ""))
 
-        if useful_tokens < self.min_useful_tokens:
-            return (
-                True,
-                f"testo utile insufficiente (~{useful_tokens} token dopo rimozione link)",
-            )
+        if useful_chars < self.min_chars:
+            return True
 
-        return False, ""
-
-    @staticmethod
-    def _is_link_only(line: str) -> bool:
-        """
-        True se la riga, depurata da prefissi lista/heading, contiene
-        solo link Markdown e nulla altro.
-        """
-        content = _LIST_OR_HEADING_PREFIX.sub("", line).strip()
-        if not content:
-            return False
-        return bool(_ALL_LINKS.match(content))
+        return False

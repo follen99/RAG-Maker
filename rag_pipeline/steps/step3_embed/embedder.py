@@ -67,8 +67,8 @@ class EmbeddingStep:
         
         # Dense Embedding (Punta al tuo Ollama / LM Studio)
         dense_embeddings = OpenAIEmbeddings(
-            openai_api_base=config.LM_STUDIO_URL,
-            openai_api_key=config.LM_STUDIO_API_KEY,
+            openai_api_base=config.OLLAMA_BASE_URL,
+            openai_api_key="ollama",          # Ollama non richiede chiave reale
             model=config.EMBEDDING_MODEL,
             check_embedding_ctx_length=False
         )

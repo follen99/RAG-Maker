@@ -47,9 +47,9 @@ class RAGChatbot:
 
     def __init__(self, sitemap_url: str) -> None:
         self.retriever = Retriever(sitemap_url)
-        self._openai   = AsyncOpenAI(
-            base_url=config.LM_STUDIO_URL,
-            api_key=config.LM_STUDIO_API_KEY,
+        self._openai = AsyncOpenAI(
+            base_url=config.OLLAMA_BASE_URL,
+            api_key="ollama",
         )
         self._history: list[Message] = []
 
@@ -145,10 +145,16 @@ class RAGChatbot:
 
         # Rimuovi extra_body={"think": False} che rompe i modelli reasoning!
         response = await self._openai.chat.completions.create(
-            model=config.MODEL_NAME,
+            model=config.OLLAMA_MODEL,
             messages=messages,
             temperature=config.RAG_TEMPERATURE,
             max_tokens=config.RAG_MAX_TOKENS,
+            extra_body={
+                "options": {
+                    "num_ctx": config.CTX_WINDOW,
+                    "num_predict": config.RAG_MAX_TOKENS,
+                }
+            }
         )
 
         raw_text = response.choices[0].message.content or ""
