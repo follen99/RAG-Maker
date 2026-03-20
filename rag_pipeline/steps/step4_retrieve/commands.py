@@ -1,0 +1,100 @@
+"""
+commands.py — Registry dei comandi slash per la CLI RAG.
+
+Ogni comando è una funzione async che riceve il Retriever (per info sul DB)
+e una lista di argomenti (tutto ciò che segue il nome del comando).
+
+Per aggiungere un nuovo comando:
+    1. Definisci una funzione async handle_*(retriever, args) -> str
+    2. Registrala con @register("/nome", "descrizione breve")
+
+Il comando /help è generato automaticamente dal registry.
+"""
+
+from __future__ import annotations
+
+from typing import Callable, Awaitable
+from dataclasses import dataclass
+
+# ── Tipi ──────────────────────────────────────────────────────────────────────
+
+Handler = Callable[..., Awaitable[str]]
+
+
+@dataclass
+class Command:
+    name: str
+    description: str
+    handler: Handler
+
+
+_REGISTRY: dict[str, Command] = {}
+
+
+def register(name: str, description: str) -> Callable[[Handler], Handler]:
+    """Decorator per registrare un comando slash."""
+    def decorator(fn: Handler) -> Handler:
+        _REGISTRY[name.lower()] = Command(name=name, description=description, handler=fn)
+        return fn
+    return decorator
+
+
+def get(name: str) -> Command | None:
+    return _REGISTRY.get(name.lower())
+
+
+def all_commands() -> list[Command]:
+    return sorted(_REGISTRY.values(), key=lambda c: c.name)
+
+
+# ── Comandi built-in ──────────────────────────────────────────────────────────
+
+@register("/help", "Mostra questo messaggio")
+async def handle_help(retriever, args: list[str]) -> str:
+    lines = ["Comandi disponibili:\n"]
+    for cmd in all_commands():
+        lines.append(f"  {cmd.name:<16} {cmd.description}")
+    return "\n".join(lines)
+
+
+@register("/status", "Info sul vector store e sul modello LLM")
+async def handle_status(retriever, args: list[str]) -> str:
+    import config
+    info = retriever.info()
+
+    if "error" in info:
+        db_section = f"  ⚠  Errore vector store: {info['error']}"
+    else:
+        db_section = (
+            f"  Sito          : {info.get('site_name', '—')}\n"
+            f"  Percorso DB   : {info.get('vector_db_path', '—')}\n"
+            f"  Collection    : {info.get('collection', '—')}\n"
+            f"  Chunk indiciz.: {info.get('document_count', '—')}"
+        )
+
+    return (
+        "── Vector Store ─────────────────────────────\n"
+        f"{db_section}\n\n"
+        "── Modello LLM ──────────────────────────────\n"
+        f"  Modello       : {config.OLLAMA_MODEL}\n"
+        f"  URL           : {config.OLLAMA_BASE_URL}\n"
+        f"  Temperatura   : {config.RAG_TEMPERATURE}\n"
+        f"  Max tokens    : {config.RAG_MAX_TOKENS}\n"
+        f"  Context window: {config.CTX_WINDOW}\n\n"
+        "── Retrieval ────────────────────────────────\n"
+        f"  Top-K         : {config.RAG_TOP_K}\n"
+        f"  Score soglia  : {config.RAG_SCORE_THRESHOLD}\n"
+        f"  Max chunk ctx : {config.RAG_MAX_CTX_CHUNKS}"
+    )
+
+
+@register("/reset", "Azzera la cronologia della conversazione")
+async def handle_reset(retriever, args: list[str]) -> str:
+    # Il chatbot viene passato come retriever quando serve resettare la history.
+    # La CLI gestisce questo caso speciale (vedi cli.py).
+    return "__RESET__"
+
+
+@register("/clear", "Alias di /reset")
+async def handle_clear(retriever, args: list[str]) -> str:
+    return "__RESET__"

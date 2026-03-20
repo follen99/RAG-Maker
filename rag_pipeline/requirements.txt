@@ -30,7 +30,8 @@ python-dotenv
 chromadb
 
 # Per il frontend
-flask[async]
+# flask[async]  # Migrazione a FastAPI, quindi non più necessario
+fastapi
 asgiref
 
 # PDF
