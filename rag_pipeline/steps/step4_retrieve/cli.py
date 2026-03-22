@@ -74,18 +74,33 @@ async def run_cli(base_url: str = "http://localhost:5000") -> None:
                         print(f"❌  Errore reset: {exc}")
                     continue
 
+                # /thinking on|off
+                if cmd_name == "/thinking":
+                    if not cmd_args or cmd_args[0].lower() not in {"on", "off"}:
+                        print("Uso: /thinking on  oppure  /thinking off")
+                        continue
+                    enabled = cmd_args[0].lower() == "on"
+                    try:
+                        await client.post("/api/thinking", json={"enabled": enabled})
+                        stato = "✅ ON" if enabled else "⭕ OFF"
+                        print(f"🧠  Thinking: {stato}")
+                    except Exception as exc:
+                        print(f"❌  Errore: {exc}")
+                    continue
+
                 # /status: chiamata HTTP al backend
                 if cmd_name == "/status":
                     try:
                         resp = await client.get("/api/status")
                         resp.raise_for_status()
                         data = resp.json()
-                        # Formatta le info in modo leggibile
-                        info = data.get("info", {})
+                        info     = data.get("info", {})
+                        thinking = data.get("thinking", False)
                         if "error" in info:
                             print(f"⚠  {info['error']}")
                         else:
                             import config
+                            thinking_label = "✅ ON" if thinking else "⭕ OFF"
                             print(
                                 f"\n── Vector Store ─────────────────────────────\n"
                                 f"  Sito          : {info.get('site_name', '—')}\n"
@@ -95,6 +110,7 @@ async def run_cli(base_url: str = "http://localhost:5000") -> None:
                                 f"── Modello LLM ──────────────────────────────\n"
                                 f"  Modello       : {config.OLLAMA_MODEL}\n"
                                 f"  URL           : {config.OLLAMA_BASE_URL}\n"
+                                f"  Thinking      : {thinking_label}\n"
                                 f"  Temperatura   : {config.RAG_TEMPERATURE}\n"
                                 f"  Max tokens    : {config.RAG_MAX_TOKENS}\n"
                                 f"  Context window: {config.CTX_WINDOW}\n\n"

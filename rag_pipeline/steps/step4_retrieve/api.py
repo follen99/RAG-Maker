@@ -70,6 +70,10 @@ class ChatResponse(BaseModel):
 class StatusResponse(BaseModel):
     status: str
     info: dict
+    thinking: bool
+
+class ThinkingRequest(BaseModel):
+    enabled: bool
 
 
 # ── Endpoint ──────────────────────────────────────────────────────────────────
@@ -92,11 +96,17 @@ async def reset() -> dict:
     return {"status": "ok"}
 
 
+@app.post("/api/thinking")
+async def set_thinking(req: ThinkingRequest) -> dict:
+    get_chatbot().set_thinking(req.enabled)
+    return {"thinking": req.enabled}
+
+
 @app.get("/api/status", response_model=StatusResponse)
 async def status() -> StatusResponse:
     chatbot = get_chatbot()
-    info = chatbot.retriever.info()
-    return StatusResponse(status="ok", info=info)
+    info    = chatbot.retriever.info()
+    return StatusResponse(status="ok", info=info, thinking=chatbot.thinking)
 
 
 # ── Entrypoint standalone ──────────────────────────────────────────────────────

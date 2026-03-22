@@ -2,7 +2,8 @@
 chatbot.py — Step 4: Chatbot RAG.
 
 Logica pura: retrieval + chiamata LLM + gestione history.
-Non contiene I/O (né CLI né HTTP server) — quelli stanno in cli.py e api.py.
+Usa l'API nativa Ollama (/api/chat) invece dell'endpoint OpenAI-compatible
+per supportare correttamente "think": true/false.
 """
 
 from __future__ import annotations
@@ -12,7 +13,7 @@ import re
 import sys
 import os
 
-from openai import AsyncOpenAI
+import httpx
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
@@ -27,11 +28,12 @@ Message = dict[str, str]
 class RAGChatbot:
     def __init__(self, sitemap_url: str) -> None:
         self.retriever = Retriever(sitemap_url)
-        self._openai   = AsyncOpenAI(
-            base_url=config.OLLAMA_BASE_URL,
-            api_key="ollama",
-        )
+        self.thinking  = config.RAG_THINKING
         self._history: list[Message] = []
+
+    def set_thinking(self, enabled: bool) -> None:
+        self.thinking = enabled
+        logger.info(f"Modalità thinking: {'ON' if enabled else 'OFF'}")
 
     # ── Helpers ───────────────────────────────────────────────────────────────
 
@@ -63,21 +65,26 @@ class RAGChatbot:
         messages.append({"role": "user", "content": user_content})
         return messages
 
-    def _strip_thinking(self, text: str) -> str:
-        """Rimuove <think>...</think> prodotto dai modelli reasoning."""
-        cleaned = re.sub(r"<think>.*?</think>\n*", "", text, flags=re.DOTALL)
-        if "<think>" in cleaned and "</think>" not in cleaned:
-            return ""
-        return cleaned.strip()
-
-    def _ollama_extra_body(self) -> dict:
+    def _build_payload(self, messages: list[Message]) -> dict:
+        """Costruisce il payload per l'API nativa Ollama /api/chat."""
         return {
+            "model":    config.OLLAMA_MODEL,
+            "stream":   False,
+            "think":    self.thinking,
+            "messages": messages,
             "options": {
                 "num_ctx":     config.CTX_WINDOW,
                 "num_predict": config.RAG_MAX_TOKENS,
+                "temperature": config.RAG_TEMPERATURE,
             },
-            "think": config.RAG_THINKING,   # Possibilità di attivare/disattivare il reasoning (in sviluppo, non ancora stabile)
         }
+
+    def _parse_response(self, data: dict) -> str:
+        """Estrae il testo dalla risposta Ollama."""
+        content = data.get("message", {}).get("content", "").strip()
+        if not content:
+            return "⚠️ [Il modello ha restituito una risposta vuota]"
+        return content
 
     def _update_history(self, user_query: str, answer: str) -> None:
         self._history.append({"role": "user",      "content": user_query})
@@ -86,69 +93,43 @@ class RAGChatbot:
         if len(self._history) > max_turns:
             self._history = self._history[-max_turns:]
 
+    async def _call_ollama(self, messages: list[Message]) -> str:
+        """Chiamata async all'API nativa Ollama. Restituisce il testo della risposta."""
+        payload = self._build_payload(messages)
+        logger.info(
+            f"LLM call — model={config.OLLAMA_MODEL} "
+            f"thinking={self.thinking} num_ctx={config.CTX_WINDOW}"
+        )
+        async with httpx.AsyncClient(timeout=config.RAG_LLM_TIMEOUT) as client:
+            resp = await client.post(config.OLLAMA_URL, json=payload)
+            resp.raise_for_status()
+            return self._parse_response(resp.json())
+
     # ── API pubblica ──────────────────────────────────────────────────────────
 
     async def answer(self, user_query: str) -> str:
-        """Risposta testuale pura — usata dalla CLI diretta (se mai serve)."""
-        chunks = await self.retriever.retrieve(
+        """Risposta testuale pura."""
+        chunks      = await self.retriever.retrieve(
             query=user_query,
             top_k=config.RAG_TOP_K,
             score_threshold=config.RAG_SCORE_THRESHOLD,
         )
-        ctx_chunks = chunks[: config.RAG_MAX_CTX_CHUNKS]
-        context    = self._build_context(ctx_chunks)
-        messages   = self._build_messages(user_query, context)
-
-        response = await self._openai.chat.completions.create(
-            model=config.OLLAMA_MODEL,
-            messages=messages,
-            temperature=config.RAG_TEMPERATURE,
-            max_tokens=config.RAG_MAX_TOKENS,
-            extra_body=self._ollama_extra_body(),
-        )
-
-        raw_text    = response.choices[0].message.content or ""
-        answer_text = self._strip_thinking(raw_text)
-
-        if not answer_text:
-            answer_text = (
-                "⚠️ [Token esauriti nel reasoning — aumenta RAG_MAX_TOKENS]"
-                if "<think>" in raw_text
-                else "⚠️ [Il modello ha restituito una risposta vuota]"
-            )
-
+        ctx_chunks  = chunks[: config.RAG_MAX_CTX_CHUNKS]
+        messages    = self._build_messages(user_query, self._build_context(ctx_chunks))
+        answer_text = await self._call_ollama(messages)
         self._update_history(user_query, answer_text)
         return answer_text
 
     async def answer_for_ui(self, user_query: str) -> dict:
         """Risposta strutturata per il backend HTTP (api.py)."""
-        chunks = await self.retriever.retrieve(
+        chunks      = await self.retriever.retrieve(
             query=user_query,
             top_k=config.RAG_TOP_K,
             score_threshold=config.RAG_SCORE_THRESHOLD,
         )
-        ctx_chunks = chunks[: config.RAG_MAX_CTX_CHUNKS]
-        context    = self._build_context(ctx_chunks)
-        messages   = self._build_messages(user_query, context)
-
-        response = await self._openai.chat.completions.create(
-            model=config.OLLAMA_MODEL,
-            messages=messages,
-            temperature=config.RAG_TEMPERATURE,
-            max_tokens=config.RAG_MAX_TOKENS,
-            extra_body=self._ollama_extra_body(),
-        )
-
-        raw_text    = response.choices[0].message.content or ""
-        answer_text = self._strip_thinking(raw_text)
-
-        if not answer_text:
-            answer_text = (
-                "⚠️ [Token esauriti nel reasoning — aumenta RAG_MAX_TOKENS]"
-                if "<think>" in raw_text
-                else "⚠️ [Il modello ha restituito una risposta vuota]"
-            )
-
+        ctx_chunks  = chunks[: config.RAG_MAX_CTX_CHUNKS]
+        messages    = self._build_messages(user_query, self._build_context(ctx_chunks))
+        answer_text = await self._call_ollama(messages)
         self._update_history(user_query, answer_text)
 
         seen_urls: set[str] = set()

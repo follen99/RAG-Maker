@@ -5,6 +5,7 @@ retriever.py — Step 4: Retrieval ibrido su Qdrant (BM25 + Dense).
 from __future__ import annotations
 
 import logging
+import time
 import os
 import sys
 from dataclasses import dataclass, field
@@ -103,7 +104,10 @@ class Retriever:
         search_query = f"query: {query}" if "e5" in config.EMBEDDING_MODEL.lower() else query
 
         logger.debug(f"Query Qdrant (Hybrid, top_k={top_k})…")
+
+        t0 = time.monotonic() # Timing per debug
         results = vectorstore.similarity_search_with_score(search_query, k=top_k)
+        logger.info(f"Qdrant ha risposto in {time.monotonic() - t0:.2f} secondi.")
 
         chunks: list[RetrievedChunk] = []
         for doc, score in results:

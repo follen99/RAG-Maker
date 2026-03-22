@@ -82,3 +82,4 @@ OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434/v1")
 CTX_WINDOW      = int(os.getenv("CTX_WINDOW", 8192))
 
 RAG_THINKING = os.getenv("RAG_THINKING", "false").lower() == "true"
+RAG_LLM_TIMEOUT = int(os.getenv("RAG_LLM_TIMEOUT", 120))

@@ -98,3 +98,9 @@ async def handle_reset(retriever, args: list[str]) -> str:
 @register("/clear", "Alias di /reset")
 async def handle_clear(retriever, args: list[str]) -> str:
     return "__RESET__"
+
+
+@register("/thinking", "Attiva o disattiva il ragionamento del modello  [on|off]")
+async def handle_thinking(retriever, args: list[str]) -> str:
+    # Gestito direttamente in cli.py (richiede chiamata HTTP).
+    return "__THINKING__"
