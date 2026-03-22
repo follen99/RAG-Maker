@@ -11,6 +11,56 @@ Per aggiungere un nuovo comando:
 Il comando /help è generato automaticamente dal registry.
 """
 
+"""
+TODO: implementare nuovi comandi slash utili per la CLI RAG
+
+/model <nome>
+  - cambia modello LLM a runtime senza riavviare.
+  - utile per confrontare risposte tra modelli diversi.
+  - architettura: potrebbe inviare richiesta HTTP al backend per aggiornare config runtime.
+
+ /top-k <n>
+  - regola quanti chunk recuperare (RAG_TOP_K).
+  - utile per debug qualità retrieval.
+  - logica locale: imposta valore in retriever/sessione.
+
+ /threshold <0.0-1.0>
+  - regola soglia di score per i chunk (RAG_SCORE_THRESHOLD).
+  - abbassa se zero chunk, alza se troppi irrilevanti.
+  - logica locale / HTTP backend.
+
+ /history
+  - mostra cronologia messaggi della sessione corrente.
+  - preso da session state / conversation history.
+
+ /sources last
+  - mostra fonti dell'ultima risposta (senza nuova query).
+  - richiede stato ultimo retrieval + metadata chunk.
+
+ /debug
+  - toggle verbose logging:
+      retrieval time, LLM time, chunk scores, payload inviato.
+  - utile per indagare i problemi di oggi.
+
+ /chunk <n>
+  - mostra testo grezzo dell'n-esimo chunk dell'ultima risposta.
+  - aiuta a capire cosa sta leggendo il modello.
+
+Comandi avanzati (fase successiva):
+
+ /reindex
+  - triggera step 3 embed in background (aggiorna vector store).
+  - senza uscire dalla CLI.
+
+ /sites
+  - lista siti indicizzati disponibili.
+  - permette switch site runtime senza riavviare.
+
+Note:
+  - implementare handler con @register("/nome", "descrizione").
+  - /help è generato automaticamente.
+"""
+
 from __future__ import annotations
 
 from typing import Callable, Awaitable
