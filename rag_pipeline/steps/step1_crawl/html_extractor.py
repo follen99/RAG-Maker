@@ -5,10 +5,12 @@ Estrazione testo da HTML statico + logica per decidere se serve crawl4ai.
 
 Flusso:
   1. HTML grezzo ricevuto (già fetchato da aiohttp)
-  2. Estrazione con trafilatura
-  3. Confronto strutturale: elementi di CONTENUTO nell'HTML vs elementi estratti
-     (nav/header/footer esclusi dal conteggio per evitare falsi positivi)
-  4. Se il ratio è basso → segnala che serve crawl4ai
+  2. Rescue accordion/FAQ: estrae manualmente coppie domanda→risposta da
+     button/summary con testo significativo, rimuovendo i container dal DOM
+     per evitare duplicati nel passaggio successivo.
+  3. Estrazione con trafilatura sul DOM residuo (contenuto non-accordion)
+  4. Composizione: testo trafilatura + blocchi FAQ in ordine (D→R)
+  5. Confronto strutturale sull'HTML originale per decidere se serve crawl4ai
 """
 
 import logging
@@ -38,33 +40,118 @@ except ImportError:
 TABLE_ROW_RATIO_THRESHOLD = 0.6
 LIST_ITEM_RATIO_THRESHOLD = 0.5
 MIN_WORDS = 40
+_INTERACTIVE_MIN_CHARS = 15
 
-# Selettori boilerplate da escludere dal conteggio strutturale
 _BOILERPLATE_TAGS = ["nav", "header", "footer", "aside", "menu"]
+
+_NOISE_CONTEXTS = re.compile(
+    r"cookie|gdpr|chat|popup|modal|newsletter|subscribe|login|signin|search",
+    re.IGNORECASE,
+)
 
 
 # ── Output ────────────────────────────────────────────────────────────────────
 
 @dataclass
 class ExtractionResult:
-    text: Optional[str]      # testo estratto da trafilatura (None se fallisce)
-    needs_dynamic: bool      # True → serve crawl4ai
-    reason: Optional[str]    # motivo per cui serve crawl4ai (per i log)
+    text: Optional[str]
+    needs_dynamic: bool
+    reason: Optional[str]
+
+
+# ── Rescue accordion/FAQ ──────────────────────────────────────────────────────
+
+def _is_noise_context(el) -> bool:
+    """
+    True se l'elemento è in un contesto UI da ignorare (cookie, chat, form, ecc.)
+    """
+    for ancestor in [el] + list(el.parents):
+        for attr in ("id", "class"):
+            val = ancestor.get(attr, "")
+            if isinstance(val, list):
+                val = " ".join(val)
+            if val and _NOISE_CONTEXTS.search(val):
+                return True
+        if ancestor.name == "form":
+            if ancestor.find(["input", "select", "textarea"]):
+                return True
+    return False
+
+
+def _is_real_ui_button(el) -> bool:
+    """
+    True se il <button> è un elemento UI senza testo informativo:
+    submit/reset, testo troppo corto, o in contesto noise.
+    """
+    if (el.get("type") or "").lower() in ("submit", "reset"):
+        return True
+    if len(el.get_text(separator=" ", strip=True)) < _INTERACTIVE_MIN_CHARS:
+        return True
+    if _is_noise_context(el):
+        return True
+    return False
+
+
+def _rescue_accordion_blocks(soup) -> list[tuple[str, str]]:
+    """
+    Estrae coppie (domanda, risposta) da accordion/FAQ basati su
+    button/summary, rimuovendo i container dal soup per evitare
+    che trafilatura li duplichi nel passaggio successivo.
+
+    Logica:
+    - Trova ogni button/summary con testo >= _INTERACTIVE_MIN_CHARS
+    - La "domanda" è il testo del button/summary
+    - La "risposta" è il testo dei siblings successivi dentro lo stesso
+      container padre (pattern comune: button + div.content dentro div.accordion-item)
+    - Rimuove l'intero container padre dal DOM dopo l'estrazione
+
+    Ritorna lista di (domanda, risposta) nell'ordine DOM originale.
+    """
+    rescued: list[tuple[str, str]] = []
+
+    for tag_name in ("button", "summary"):
+        for el in soup.find_all(tag_name):
+            try:
+                if tag_name == "button" and _is_real_ui_button(el):
+                    continue
+                if tag_name == "summary" and _is_noise_context(el):
+                    continue
+
+                domanda = el.get_text(separator=" ", strip=True)
+                if len(domanda) < _INTERACTIVE_MIN_CHARS:
+                    continue
+
+                # Cerca la risposta nei siblings successivi dello stesso container
+                risposta_parts = []
+                for sib in el.find_next_siblings():
+                    sib_text = sib.get_text(separator="\n", strip=True)
+                    if sib_text and len(sib_text) > 10:
+                        risposta_parts.append(sib_text)
+
+                risposta = "\n".join(risposta_parts).strip()
+                rescued.append((domanda, risposta))
+
+                # Rimuovi il container padre per evitare duplicati in trafilatura
+                parent = el.parent
+                if parent and parent.name in ("div", "section", "li", "article"):
+                    parent.decompose()
+                else:
+                    el.decompose()
+
+            except Exception:
+                continue
+
+    return rescued
 
 
 # ── Analisi strutturale HTML ──────────────────────────────────────────────────
 
 def _remove_boilerplate(soup) -> None:
-    """Rimuove in-place nav/header/footer/aside dal soup."""
     for tag in soup(_BOILERPLATE_TAGS):
         tag.decompose()
 
 
 def _count_table_rows(html: str) -> int:
-    """
-    Conta le righe <tr> nell'HTML grezzo escludendo boilerplate.
-    Evita falsi positivi da tabelle di layout in nav/header/footer.
-    """
     if not _HAS_BS4:
         return 0
     soup = _BS(html, "html.parser")
@@ -73,7 +160,6 @@ def _count_table_rows(html: str) -> int:
 
 
 def _count_list_items(html: str) -> int:
-    """Conta i <li> nell'HTML grezzo escludendo boilerplate."""
     if not _HAS_BS4:
         return 0
     soup = _BS(html, "html.parser")
@@ -82,25 +168,22 @@ def _count_list_items(html: str) -> int:
 
 
 def _count_table_rows_in_text(text: str) -> int:
-    """Conta le righe tabella markdown (righe con |) nel testo estratto."""
     if not text:
         return 0
     return sum(1 for line in text.splitlines() if "|" in line and line.strip().startswith("|"))
 
 
 def _count_list_items_in_text(text: str) -> int:
-    """Conta i bullet/item lista nel testo estratto."""
     if not text:
         return 0
     return sum(1 for line in text.splitlines() if re.match(r"^\s*[-*•]\s+\S", line))
 
 
 def _has_dynamic_signals(html: str) -> bool:
-    """Segnali HTML che indicano contenuto caricato via JS."""
     if not html:
         return False
     signals = [
-        r'class=["\'][^"\']*(?:datatable|footable|ninja_footable|dataTable)[^"\']*["\']',
+        r'class=["\'][^\"\']*(datatable|footable|ninja_footable|dataTable)[^\"\'"]*["\']',
         r'\bdata-src\b',
         r'\bdata-lazy\b',
         r'(?:load.more|carica.altri|next.page)',
@@ -133,30 +216,70 @@ def _extract_trafilatura(html: str) -> Optional[str]:
 
 def extract_or_escalate(html: str, url: str = "") -> ExtractionResult:
     """
-    Tenta l'estrazione con trafilatura sull'HTML statico.
-    Confronta strutturalmente l'HTML (senza boilerplate) con l'output
-    per decidere se il contenuto dinamico richiede crawl4ai.
+    Estrazione da HTML statico con rescue accordion/FAQ.
 
-    Ritorna sempre un ExtractionResult con .text popolato se trafilatura
-    ha trovato qualcosa — anche quando needs_dynamic=True, così il crawler
-    può usarlo come safety net se crawl4ai fallisce.
+    Perché non convertiamo semplicemente button→<p> e basta:
+    Trafilatura usa euristiche di "main content detection" che ignorano
+    i <p> fuori da blocchi semantici riconosciuti (article, main, ecc.).
+    Convertire button→<p> preserva i figli annidati (div interni) che
+    trafilatura ignora, oppure produce ordine errato (risposta prima della
+    domanda) perché trafilatura processa i nodi in base al peso del blocco.
+
+    Approccio corretto:
+    1. BS4 individua i container accordion (button/summary + siblings-risposta)
+    2. Estrae manualmente la coppia (domanda, risposta) nell'ordine DOM
+    3. Rimuove il container dal DOM (evita duplicati)
+    4. Trafilatura processa il DOM residuo (contenuto non-accordion)
+    5. Il risultato finale è: testo_trafilatura + blocchi_faq in coda
+       — ma le FAQ erano già state rimosse dal DOM, quindi non ci sono
+       duplicati e l'ordine D→R è garantito per ogni blocco FAQ.
+
+    Il confronto strutturale (tabelle, liste) usa sempre l'HTML originale.
     """
     if not html:
         return ExtractionResult(text=None, needs_dynamic=True, reason="html vuoto")
 
-    text = _extract_trafilatura(html)
+    if _HAS_BS4:
+        try:
+            soup = _BS(html, "html.parser")
+
+            # 1. Estrai i blocchi accordion/FAQ e rimuovili dal DOM
+            accordion_blocks = _rescue_accordion_blocks(soup)
+            if accordion_blocks:
+                logger.debug(
+                    f"[HtmlExtractor] rescued {len(accordion_blocks)} blocchi accordion — {url}"
+                )
+
+            # 2. Trafilatura sul DOM residuo (senza i container accordion)
+            base_text = _extract_trafilatura(str(soup)) or ""
+
+            # 3. Componi: testo base + blocchi FAQ (domanda\nrisposta)
+            faq_parts = []
+            for domanda, risposta in accordion_blocks:
+                if risposta:
+                    faq_parts.append(f"{domanda}\n{risposta}")
+                else:
+                    faq_parts.append(domanda)
+
+            text = "\n\n".join(filter(None, [base_text] + faq_parts)).strip() or None
+
+        except Exception as e:
+            logger.debug(f"[HtmlExtractor] BS4 rescue failed: {e}, fallback a trafilatura pura")
+            text = _extract_trafilatura(html)
+    else:
+        text = _extract_trafilatura(html)
+
     word_count = len(text.split()) if text else 0
 
-    # ── Caso 1: trafilatura non ha estratto nulla di utile ────────────────────
+    # ── Caso 1: output insufficiente ─────────────────────────────────────────
     if not text or word_count < MIN_WORDS:
         reason = f"trafilatura output insufficiente ({word_count} words)"
         logger.info(f"[HtmlExtractor] needs_dynamic=True — {reason} — {url}")
         return ExtractionResult(text=text, needs_dynamic=True, reason=reason)
 
-    # ── Caso 2: confronto strutturale tabelle (solo contenuto, no boilerplate) ─
-    html_rows = _count_table_rows(html)   # già escluso nav/header/footer
+    # ── Caso 2: tabelle incomplete ────────────────────────────────────────────
+    html_rows = _count_table_rows(html)
     text_rows = _count_table_rows_in_text(text)
-
     if html_rows > 3:
         ratio = text_rows / html_rows
         if ratio < TABLE_ROW_RATIO_THRESHOLD:
@@ -167,10 +290,9 @@ def extract_or_escalate(html: str, url: str = "") -> ExtractionResult:
             logger.info(f"[HtmlExtractor] needs_dynamic=True — {reason} — {url}")
             return ExtractionResult(text=text, needs_dynamic=True, reason=reason)
 
-    # ── Caso 3: confronto strutturale liste (solo contenuto, no boilerplate) ───
+    # ── Caso 3: liste incomplete ──────────────────────────────────────────────
     html_items = _count_list_items(html)
     text_items = _count_list_items_in_text(text)
-
     if html_items > 5:
         ratio = text_items / html_items
         if ratio < LIST_ITEM_RATIO_THRESHOLD:
@@ -187,6 +309,6 @@ def extract_or_escalate(html: str, url: str = "") -> ExtractionResult:
         logger.info(f"[HtmlExtractor] needs_dynamic=True — {reason} — {url}")
         return ExtractionResult(text=text, needs_dynamic=True, reason=reason)
 
-    # ── Tutto ok: trafilatura sufficiente ─────────────────────────────────────
+    # ── Tutto ok ──────────────────────────────────────────────────────────────
     logger.info(f"[HtmlExtractor] trafilatura OK ({word_count} words) — {url}")
     return ExtractionResult(text=text, needs_dynamic=False, reason=None)

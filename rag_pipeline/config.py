@@ -31,10 +31,11 @@ OVERWRITE_EXISTING = os.getenv("OVERWRITE_EXISTING", "false").lower() == "true"
 # STEP 1 — CRAWL
 # ==============================================================================
 DOWNLOADABLE_EXTENSIONS = ('.pdf', '.doc', '.docx', '.xls', '.xlsx', '.csv')
-BFS_MAX_DEPTH        = int(os.getenv("BFS_MAX_DEPTH",        0))
+BFS_MAX_DEPTH        = int(os.getenv("BFS_MAX_DEPTH",        3))
 BFS_MAX_PAGES        = int(os.getenv("BFS_MAX_PAGES",        100))
 CONCURRENT_DOWNLOADS = int(os.getenv("CONCURRENT_DOWNLOADS", 5))
 CHUNK_SIZE           = int(os.getenv("CHUNK_SIZE", 10))
+CHECKPOINT_INTERVAL  = int(os.getenv("CHECKPOINT_INTERVAL", 30))    # ogni quanti URL visitati salvare lo stato del crawl (file .bfs_state)
 
 # ==============================================================================
 # STEP 2 — EXTRACTION (LA NUOVA VERSIONE SEMPLIFICATA)

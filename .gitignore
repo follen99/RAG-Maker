@@ -1,6 +1,7 @@
 .venv/
+venv/
 md_files/
-# data/
+data/
 processed/
 raw/
 data.zip

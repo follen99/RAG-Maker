@@ -9,7 +9,7 @@ import socketserver
 import os
 from pathlib import Path
 
-PORT = 8000
+PORT = 8001
 DIRECTORY = Path(__file__).parent
 
 class TestSiteHandler(http.server.SimpleHTTPRequestHandler):

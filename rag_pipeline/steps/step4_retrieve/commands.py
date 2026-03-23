@@ -11,6 +11,12 @@ Per aggiungere un nuovo comando:
 Il comando /help è generato automaticamente dal registry.
 """
 
+
+from __future__ import annotations
+
+from typing import Callable, Awaitable
+from dataclasses import dataclass
+
 """
 TODO: implementare nuovi comandi slash utili per la CLI RAG
 
@@ -60,11 +66,6 @@ Note:
   - implementare handler con @register("/nome", "descrizione").
   - /help è generato automaticamente.
 """
-
-from __future__ import annotations
-
-from typing import Callable, Awaitable
-from dataclasses import dataclass
 
 # ── Tipi ──────────────────────────────────────────────────────────────────────
 

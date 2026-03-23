@@ -1,0 +1,269 @@
+diff --git a/rag_pipeline/steps/step1_crawl/crawler.py b/rag_pipeline/steps/step1_crawl/crawler.py
+index d950400..8a21116 100644
+--- a/rag_pipeline/steps/step1_crawl/crawler.py
++++ b/rag_pipeline/steps/step1_crawl/crawler.py
+@@ -13,6 +13,12 @@ Strategia di estrazione a due livelli:
+      tabelle paginate, accordion, lazy load, output troppo corto.
+      → Se crawl4ai produce un risultato peggiore o vuoto,
+        viene usato il testo di trafilatura come safety net.
++
++Discovery URL (step 1 — prima del crawl):
++
++  - Sitemap XML → BFS statico (aiohttp) → BFS dinamico (crawl4ai)
++  - Il BFS dinamico viene attivato automaticamente se il BFS statico
++    restituisce 0 o 1 URL (es. SPA/siti JS-heavy senza sitemap).
+ """
+ 
+ import logging
+@@ -44,6 +50,10 @@ logger = logging.getLogger(__name__)
+ _MIN_CONTENT_CHARS = 50
+ _SITEMAP_MIN_URLS  = 50
+ 
++# Se il BFS statico trova <= questo numero di URL, si attiva il BFS dinamico.
++# Soglia 1 perché il BFS statico restituisce almeno l'URL di partenza stesso.
++_BFS_STATIC_MIN_URLS = 1
++
+ _HTTP_HEADERS = {
+     "User-Agent": (
+         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+@@ -128,11 +138,30 @@ class CrawlerStep:
+             logger.info(f"[CRAWL] BFS da: {self.bfs_start_url}")
+             urls = await self.discoverer.crawl_links_bfs(self.bfs_start_url)
+ 
++            # Se il BFS statico non ha trovato nulla di utile (SPA/JS-heavy),
++            # ri-tenta con il BFS dinamico (crawl4ai).
++            if len(urls) <= _BFS_STATIC_MIN_URLS:
++                logger.info(
++                    f"[CRAWL] BFS statico ha trovato solo {len(urls)} URL — "
++                    f"attivo BFS dinamico (crawl4ai) per siti JS-heavy."
++                )
++                urls = await self.discoverer.crawl_links_bfs_dynamic(self.bfs_start_url)
++
+         else:
+             urls = await self.discoverer.get_urls_from_sitemap()
+             if len(urls) < _SITEMAP_MIN_URLS:
+-                logger.info(f"[CRAWL] Sitemap povera ({len(urls)} URL) → BFS...")
+-                urls += await self.discoverer.crawl_links_bfs(self.base_url)
++                logger.info(f"[CRAWL] Sitemap povera ({len(urls)} URL) → BFS statico...")
++                bfs_urls = await self.discoverer.crawl_links_bfs(self.base_url)
++
++                # Se anche il BFS statico è deludente, prova quello dinamico
++                if len(bfs_urls) <= _BFS_STATIC_MIN_URLS:
++                    logger.info(
++                        f"[CRAWL] BFS statico ha trovato solo {len(bfs_urls)} URL — "
++                        f"attivo BFS dinamico (crawl4ai)."
++                    )
++                    bfs_urls = await self.discoverer.crawl_links_bfs_dynamic(self.base_url)
++
++                urls += bfs_urls
+ 
+         if not urls:
+             logger.error("[CRAWL] Nessun URL trovato. Abort.")
+@@ -155,9 +184,7 @@ class CrawlerStep:
+             await self.downloader.start()
+ 
+         # ── Fase 1: trafilatura su tutti gli URL (aiohttp, leggero) ───────────
+-        # Per ogni URL teniamo il testo di trafilatura anche quando escalation=True,
+-        # così può fungere da safety net nella fase 2.
+-        trafilatura_cache: dict[str, Optional[str]] = {}  # url → testo trafilatura
++        trafilatura_cache: dict[str, Optional[str]] = {}
+         dynamic_urls: List[str] = []
+ 
+         async with aiohttp.ClientSession(headers=_HTTP_HEADERS) as session:
+@@ -172,7 +199,7 @@ class CrawlerStep:
+                 continue
+ 
+             text, needs_dynamic = result
+-            trafilatura_cache[url] = text  # salva sempre, anche se None
++            trafilatura_cache[url] = text
+ 
+             if needs_dynamic:
+                 dynamic_urls.append(url)
+@@ -264,7 +291,6 @@ class CrawlerStep:
+                     )
+                 except Exception as e:
+                     logger.error(f"[CRAWL] Errore batch crawl4ai {n}: {e}")
+-                    # Salva il testo trafilatura per tutti gli URL del batch fallito
+                     for url in batch:
+                         self._save_best(url, None, trafilatura_cache.get(url))
+                     continue
+@@ -303,14 +329,10 @@ class CrawlerStep:
+         """
+         Salva il testo migliore tra crawl4ai e trafilatura.
+         Criterio: word count. Ritorna una stringa descrittiva per il log.
+-
+-        Se crawl4ai non ha prodotto nulla o trafilatura ha più parole,
+-        usa il testo di trafilatura come safety net.
+         """
+         wc_crawl = self._word_count(crawl4ai_md)
+         wc_traf  = self._word_count(trafilatura_text)
+ 
+-        # crawl4ai vince se ha significativamente più contenuto (tabelle, accordion)
+         if crawl4ai_md and len(crawl4ai_md) >= _MIN_CONTENT_CHARS and wc_crawl >= wc_traf:
+             self.storage.save_markdown(url, crawl4ai_md)
+             if result and self.download_files and isinstance(getattr(result, "links", None), dict):
+@@ -320,7 +342,6 @@ class CrawlerStep:
+                         self.downloader.enqueue(href)
+             return f"crawl4ai {wc_crawl}w"
+ 
+-        # Safety net: trafilatura aveva trovato qualcosa di meglio
+         if trafilatura_text and len(trafilatura_text) >= _MIN_CONTENT_CHARS:
+             self.storage.save_markdown(url, trafilatura_text)
+             logger.info(
+diff --git a/rag_pipeline/steps/step1_crawl/discovery.py b/rag_pipeline/steps/step1_crawl/discovery.py
+index 8708cbe..4509aa7 100644
+--- a/rag_pipeline/steps/step1_crawl/discovery.py
++++ b/rag_pipeline/steps/step1_crawl/discovery.py
+@@ -4,7 +4,8 @@ steps/step1_crawl/discovery.py
+ Scoperta URL tramite:
+   1. Sitemap XML (con supporto sitemap-index, gzip, news/video sitemap)
+   2. BFS asincrono su link HTML statici (fallback o integrazione)
+-  3. Heuristica: se nessuna sitemap trovata, parte direttamente dal BFS
++  3. BFS dinamico via crawl4ai (per SPA e siti JS-heavy, senza sitemap)
++  4. Heuristica: se nessuna sitemap trovata, parte direttamente dal BFS
+ """
+ 
+ import asyncio
+@@ -20,6 +21,7 @@ from collections import deque
+ from .utils import canonicalize_url
+ from .config import BFS_MAX_DEPTH, BFS_MAX_PAGES
+ from .storage import StorageManager
++from config import CHECKPOINT_INTERVAL
+ 
+ logger = logging.getLogger(__name__)
+ 
+@@ -224,7 +226,7 @@ class URLDiscoverer:
+                     collected.add(canonicalize_url(loc))
+ 
+     # ──────────────────────────────────────────────────────────────────────────
+-    # BFS discovery
++    # BFS statico (aiohttp) — per siti con HTML server-side rendering
+     # ──────────────────────────────────────────────────────────────────────────
+ 
+     async def crawl_links_bfs(self, start_url: str) -> List[str]:
+@@ -315,8 +317,8 @@ class URLDiscoverer:
+                         if link not in visited:
+                             bfs_queue.append((link, depth + 1))
+ 
+-                # Salva stato ogni 50 URL visitati
+-                if len(visited) % 50 == 0:
++                # Salva stato ogni _BFS_CHECKPOINT_INTERVAL URL visitati
++                if len(visited) % CHECKPOINT_INTERVAL == 0:
+                     self.storage.save_bfs_state(list(bfs_queue), visited)
+ 
+                 # Piccola pausa per non martellare il server
+@@ -324,4 +326,111 @@ class URLDiscoverer:
+ 
+         self.storage.clear_bfs_state()
+         logger.info(f"[BFS] Completato. URL unici trovati: {len(visited)}")
+-        return list(visited)
+\ No newline at end of file
++        return list(visited)
++
++    # ──────────────────────────────────────────────────────────────────────────
++    # BFS dinamico (crawl4ai) — per SPA e siti JS-heavy senza sitemap
++    # ──────────────────────────────────────────────────────────────────────────
++
++    async def crawl_links_bfs_dynamic(self, start_url: str) -> List[str]:
++        """
++        BFS tramite crawl4ai per siti che usano JavaScript per la navigazione
++        (SPA, React, Vue, Next.js, ecc.) e non hanno sitemap.
++
++        Usa crawl4ai per eseguire il JS e raccogliere i link interni reali
++        da ogni pagina, poi esplora ricorsivamente fino a BFS_MAX_DEPTH /
++        BFS_MAX_PAGES. Il testo estratto NON viene salvato qui: è compito
++        del CrawlerStep nel passaggio successivo.
++
++        Compatibile con la resumability: usa lo stesso storage BFS statico.
++        """
++        from crawl4ai import AsyncWebCrawler, BrowserConfig, CrawlerRunConfig, CacheMode
++
++        logger.info(
++            f"[BFS-DYN] Avvio BFS dinamico da {start_url} "
++            f"(Max depth: {BFS_MAX_DEPTH}, Max pages: {BFS_MAX_PAGES})"
++        )
++
++        base_netloc = urlparse(start_url).netloc
++
++        # Riprende stato precedente se disponibile (stesso meccanismo del BFS statico)
++        state = self.storage.load_bfs_state()
++        if state:
++            logger.info("[BFS-DYN] Ripresa dallo stato precedente.")
++            bfs_queue: deque = deque(tuple(item) for item in state["queue"])
++            visited: Set[str] = set(state["visited"])
++        else:
++            bfs_queue = deque([(canonicalize_url(start_url), 0)])
++            visited: Set[str] = set()
++
++        browser_cfg = BrowserConfig(headless=True, verbose=False)
++        # Configurazione leggera: vogliamo solo i link, non il testo completo
++        run_cfg = CrawlerRunConfig(
++            word_count_threshold=0,
++            excluded_tags=[],
++            only_text=False,
++            cache_mode=CacheMode.BYPASS,
++            page_timeout=20000,
++            wait_for_timeout=2000,
++        )
++
++        collected: Set[str] = set(visited)  # tutti gli URL incontrati
++
++        async with AsyncWebCrawler(config=browser_cfg) as crawler:
++            while bfs_queue and len(visited) < BFS_MAX_PAGES:
++                url, depth = bfs_queue.popleft()
++
++                if url in visited:
++                    continue
++                visited.add(url)
++                collected.add(url)
++
++                logger.info(f"[BFS-DYN] ({len(visited)}/{BFS_MAX_PAGES}) depth={depth} {url}")
++
++                if depth >= BFS_MAX_DEPTH:
++                    continue
++
++                try:
++                    result = await crawler.arun(url, config=run_cfg)
++                except Exception as exc:
++                    logger.warning(f"[BFS-DYN] Errore crawl4ai su {url}: {exc}")
++                    continue
++
++                if not result.success:
++                    logger.warning(f"[BFS-DYN] Fallito: {url}")
++                    continue
++
++                # Raccoglie i link interni trovati da crawl4ai dopo esecuzione JS
++                raw_links: List[str] = []
++                if isinstance(getattr(result, "links", None), dict):
++                    for link in result.links.get("internal", []):
++                        href = link.get("href", "")
++                        if href:
++                            raw_links.append(href)
++
++                for href in raw_links:
++                    href = href.split('#')[0].strip()
++                    if not href:
++                        continue
++                    absolute = urljoin(url, href)
++                    parsed = urlparse(absolute)
++                    if parsed.netloc != base_netloc:
++                        continue
++                    if parsed.scheme not in ('http', 'https'):
++                        continue
++                    if absolute.lower().endswith(_MEDIA_EXT):
++                        continue
++                    canon = canonicalize_url(absolute)
++                    if canon not in visited:
++                        bfs_queue.append((canon, depth + 1))
++
++                # Checkpoint ogni _BFS_CHECKPOINT_INTERVAL URL visitati
++                if len(visited) % CHECKPOINT_INTERVAL== 0:
++                    self.storage.save_bfs_state(list(bfs_queue), visited)
++
++                # Pausa cortese
++                await asyncio.sleep(0.3)
++
++        self.storage.clear_bfs_state()
++        logger.info(f"[BFS-DYN] Completato. URL unici trovati: {len(collected)}")
++        return list(collected)
+\ No newline at end of file

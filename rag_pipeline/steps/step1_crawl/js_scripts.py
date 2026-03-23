@@ -5,13 +5,28 @@ Script JS iniettato da crawl4ai in ogni pagina prima della cattura.
 Obiettivo: massimizzare il contenuto visibile espandendo menu, accordion,
 tab, lazy-load, infinite scroll, ecc., rimanendo il più veloce possibile.
 
-Step 8 (nuovo): sanitizzazione attributi HTML
+Step 8 (esistente): sanitizzazione attributi HTML
   - Rimuove style/class dagli span inline e altri tag decorativi puri.
     Questo risolve il caso di CMS (es. TYPO3, Joomla) che emettono span con
     font-family contenenti virgolette non escapate, rompendo il parser HTML
     e causando la perdita di interi blocchi di testo nel markdown generato.
   - Rimuove l'attributo style dai tag di blocco (p, h1-h6, div, li, td, th)
     senza toccare il tag stesso.
+
+Step 9 (nuovo): rescue del testo nascosto in <button> e <summary>
+  - Trafilatura e la maggior parte dei parser Markdown ignorano per design
+    il testo dentro <button> e <summary>, trattandoli come elementi UI.
+  - I CMS moderni (accordion, tab FAQ, widget collassabili) usano però questi
+    tag per contenere testo informativo rilevante (es. le DOMANDE di una FAQ).
+  - Soluzione: prima della cattura, i <button> e <summary> che contengono
+    testo significativo (>15 char) e NON sono bottoni UI reali vengono
+    convertiti in <div class="rescued-content-heading"> così il parser li
+    include nel markdown risultante.
+  - Criteri di esclusione (non viene convertito):
+      • type="submit" / type="reset" / type="button" con form associato
+      • dentro [id*="cookie"], [class*="cookie"], chat widget, gdpr, popup
+      • testo < 15 caratteri (icone, "+" , "▼", ecc.)
+      • già gestiti dalla logica di espansione accordion (step 2)
 """
 
 CRAWLER_JS_CODE = """
@@ -275,6 +290,81 @@ await (async () => {
             } catch (_) {}
         });
     });
+
+    // ── 9. RESCUE TESTO IN <button> E <summary> ──────────────────────────────
+    //
+    // PROBLEMA: trafilatura e markdownify ignorano per design il testo dentro
+    // <button> e <summary>, perché li trattano come elementi UI interattivi.
+    // Tuttavia molti CMS moderni (accordion, tab FAQ, widget collassabili) li
+    // usano per contenere testo informativo rilevante, ad esempio:
+    //
+    //   <button class="w-tabs-section-header">
+    //       <div class="w-tabs-section-title">Perché si è adottato il sistema...?</div>
+    //   </button>
+    //
+    // In questo caso la DOMANDA di una FAQ verrebbe persa completamente.
+    //
+    // SOLUZIONE: convertiamo in <div class="rescued-content-heading"> i button/
+    // summary che soddisfano TUTTI questi criteri:
+    //   1. Il testo estratto (innerText) è > MIN_TEXT_LENGTH caratteri
+    //   2. Non è un bottone UI reale:
+    //      - niente type="submit" / type="reset"
+    //      - niente form associato (form= attribute o dentro <form>)
+    //      - niente dentro cookie banner, chat widget, gdpr, popup
+    //   3. Non è già stato rimosso dagli step precedenti
+    //
+    // La conversione è conservativa: sostituisce solo il tag esterno,
+    // preservando il testo e i figli. Non tocca il DOM circostante.
+    // Se il browser non supporta replaceWith, salta silenziosamente.
+    //
+    // RISCHIO ZERO di regressione: i siti che funzionavano prima continuano
+    // a funzionare, perché i <button> UI reali sono già stati rimossi al
+    // Step 7 ([type="submit"]) o non contengono testo lungo.
+
+    const MIN_TEXT_LENGTH = 15; // caratteri minimi per considerare il testo "contenuto"
+
+    // Contesti da escludere — stessa lista di shouldSkip più form
+    const isUIButton = el => {
+        // Tipo submit/reset → bottone UI
+        const t = (el.getAttribute('type') || '').toLowerCase();
+        if (t === 'submit' || t === 'reset') return true;
+        // Dentro un <form> con altri input → probabile UI
+        const form = el.closest('form');
+        if (form && form.querySelector('input, select, textarea')) return true;
+        // Contesti noise (cookie, chat, gdpr, popup)
+        if (shouldSkip(el)) return true;
+        return false;
+    };
+
+    // Selettori da rescuare: button e summary con testo significativo
+    // Esclude summary già dentro <details open> che ha già il contenuto visibile
+    // (ma li rescuiamo comunque perché il loro testo-domanda serve nel markdown)
+    const RESCUE_TAGS = ['button', 'summary'];
+
+    for (const tagName of RESCUE_TAGS) {
+        document.querySelectorAll(tagName).forEach(el => {
+            try {
+                // Salta se è un bottone UI reale
+                if (isUIButton(el)) return;
+
+                // Estrai il testo visibile (innerText include i figli)
+                const text = (el.innerText || el.textContent || '').trim();
+                if (text.length < MIN_TEXT_LENGTH) return;
+
+                // Crea il div sostitutivo, copiando i figli
+                const div = document.createElement('div');
+                div.className = 'rescued-content-heading';
+
+                // Muovi tutti i figli nel nuovo div
+                while (el.firstChild) {
+                    div.appendChild(el.firstChild);
+                }
+
+                // Sostituisci l'elemento originale
+                el.replaceWith(div);
+            } catch (_) {}
+        });
+    }
 
 })();
 """

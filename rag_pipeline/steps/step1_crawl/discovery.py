@@ -4,7 +4,8 @@ steps/step1_crawl/discovery.py
 Scoperta URL tramite:
   1. Sitemap XML (con supporto sitemap-index, gzip, news/video sitemap)
   2. BFS asincrono su link HTML statici (fallback o integrazione)
-  3. Heuristica: se nessuna sitemap trovata, parte direttamente dal BFS
+  3. BFS dinamico via crawl4ai (per SPA e siti JS-heavy, senza sitemap)
+  4. Heuristica: se nessuna sitemap trovata, parte direttamente dal BFS
 """
 
 import asyncio
@@ -20,6 +21,7 @@ from collections import deque
 from .utils import canonicalize_url
 from .config import BFS_MAX_DEPTH, BFS_MAX_PAGES
 from .storage import StorageManager
+from config import CHECKPOINT_INTERVAL
 
 logger = logging.getLogger(__name__)
 
@@ -224,7 +226,7 @@ class URLDiscoverer:
                     collected.add(canonicalize_url(loc))
 
     # ──────────────────────────────────────────────────────────────────────────
-    # BFS discovery
+    # BFS statico (aiohttp) — per siti con HTML server-side rendering
     # ──────────────────────────────────────────────────────────────────────────
 
     async def crawl_links_bfs(self, start_url: str) -> List[str]:
@@ -315,8 +317,8 @@ class URLDiscoverer:
                         if link not in visited:
                             bfs_queue.append((link, depth + 1))
 
-                # Salva stato ogni 50 URL visitati
-                if len(visited) % 50 == 0:
+                # Salva stato ogni _BFS_CHECKPOINT_INTERVAL URL visitati
+                if len(visited) % CHECKPOINT_INTERVAL == 0:
                     self.storage.save_bfs_state(list(bfs_queue), visited)
 
                 # Piccola pausa per non martellare il server
@@ -325,3 +327,110 @@ class URLDiscoverer:
         self.storage.clear_bfs_state()
         logger.info(f"[BFS] Completato. URL unici trovati: {len(visited)}")
         return list(visited)
+
+    # ──────────────────────────────────────────────────────────────────────────
+    # BFS dinamico (crawl4ai) — per SPA e siti JS-heavy senza sitemap
+    # ──────────────────────────────────────────────────────────────────────────
+
+    async def crawl_links_bfs_dynamic(self, start_url: str) -> List[str]:
+        """
+        BFS tramite crawl4ai per siti che usano JavaScript per la navigazione
+        (SPA, React, Vue, Next.js, ecc.) e non hanno sitemap.
+
+        Usa crawl4ai per eseguire il JS e raccogliere i link interni reali
+        da ogni pagina, poi esplora ricorsivamente fino a BFS_MAX_DEPTH /
+        BFS_MAX_PAGES. Il testo estratto NON viene salvato qui: è compito
+        del CrawlerStep nel passaggio successivo.
+
+        Compatibile con la resumability: usa lo stesso storage BFS statico.
+        """
+        from crawl4ai import AsyncWebCrawler, BrowserConfig, CrawlerRunConfig, CacheMode
+
+        logger.info(
+            f"[BFS-DYN] Avvio BFS dinamico da {start_url} "
+            f"(Max depth: {BFS_MAX_DEPTH}, Max pages: {BFS_MAX_PAGES})"
+        )
+
+        base_netloc = urlparse(start_url).netloc
+
+        # Riprende stato precedente se disponibile (stesso meccanismo del BFS statico)
+        state = self.storage.load_bfs_state()
+        if state:
+            logger.info("[BFS-DYN] Ripresa dallo stato precedente.")
+            bfs_queue: deque = deque(tuple(item) for item in state["queue"])
+            visited: Set[str] = set(state["visited"])
+        else:
+            bfs_queue = deque([(canonicalize_url(start_url), 0)])
+            visited: Set[str] = set()
+
+        browser_cfg = BrowserConfig(headless=True, verbose=False)
+        # Configurazione leggera: vogliamo solo i link, non il testo completo
+        run_cfg = CrawlerRunConfig(
+            word_count_threshold=0,
+            excluded_tags=[],
+            only_text=False,
+            cache_mode=CacheMode.BYPASS,
+            page_timeout=20000,
+            wait_for_timeout=2000,
+        )
+
+        collected: Set[str] = set(visited)  # tutti gli URL incontrati
+
+        async with AsyncWebCrawler(config=browser_cfg) as crawler:
+            while bfs_queue and len(visited) < BFS_MAX_PAGES:
+                url, depth = bfs_queue.popleft()
+
+                if url in visited:
+                    continue
+                visited.add(url)
+                collected.add(url)
+
+                logger.info(f"[BFS-DYN] ({len(visited)}/{BFS_MAX_PAGES}) depth={depth} {url}")
+
+                if depth >= BFS_MAX_DEPTH:
+                    continue
+
+                try:
+                    result = await crawler.arun(url, config=run_cfg)
+                except Exception as exc:
+                    logger.warning(f"[BFS-DYN] Errore crawl4ai su {url}: {exc}")
+                    continue
+
+                if not result.success:
+                    logger.warning(f"[BFS-DYN] Fallito: {url}")
+                    continue
+
+                # Raccoglie i link interni trovati da crawl4ai dopo esecuzione JS
+                raw_links: List[str] = []
+                if isinstance(getattr(result, "links", None), dict):
+                    for link in result.links.get("internal", []):
+                        href = link.get("href", "")
+                        if href:
+                            raw_links.append(href)
+
+                for href in raw_links:
+                    href = href.split('#')[0].strip()
+                    if not href:
+                        continue
+                    absolute = urljoin(url, href)
+                    parsed = urlparse(absolute)
+                    if parsed.netloc != base_netloc:
+                        continue
+                    if parsed.scheme not in ('http', 'https'):
+                        continue
+                    if absolute.lower().endswith(_MEDIA_EXT):
+                        continue
+                    canon = canonicalize_url(absolute)
+                    if canon not in visited:
+                        bfs_queue.append((canon, depth + 1))
+
+                # Checkpoint ogni _BFS_CHECKPOINT_INTERVAL URL visitati
+                if len(visited) % CHECKPOINT_INTERVAL== 0:
+                    self.storage.save_bfs_state(list(bfs_queue), visited)
+
+                # Pausa cortese
+                await asyncio.sleep(0.3)
+
+        self.storage.clear_bfs_state()
+        logger.info(f"[BFS-DYN] Completato. URL unici trovati: {len(collected)}")
+        return list(collected)

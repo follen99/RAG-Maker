@@ -25,7 +25,8 @@ KNOWN_SITES: dict[str, str] = {
     "fastapi":                "https://fastapi.tiangolo.com/sitemap.xml",
     "cagliari-porta-a-porta": "https://cagliariportaaporta.it/wp-sitemap.xml",
     "arera":                  "https://www.arera.it/sitemap.xml",
-    "localhost":                "http://localhost:8000",
+    "localhost":                "http://localhost:8001",
+    "personal-website":"https://follen99.github.io/ranauro.giuliano/",
 }
 
 

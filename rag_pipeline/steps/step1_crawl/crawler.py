@@ -13,6 +13,12 @@ Strategia di estrazione a due livelli:
      tabelle paginate, accordion, lazy load, output troppo corto.
      → Se crawl4ai produce un risultato peggiore o vuoto,
        viene usato il testo di trafilatura come safety net.
+
+Discovery URL (step 1 — prima del crawl):
+
+  - Sitemap XML → BFS statico (aiohttp) → BFS dinamico (crawl4ai)
+  - Il BFS dinamico viene attivato automaticamente se il BFS statico
+    restituisce 0 o 1 URL (es. SPA/siti JS-heavy senza sitemap).
 """
 
 import logging
@@ -43,6 +49,10 @@ logger = logging.getLogger(__name__)
 
 _MIN_CONTENT_CHARS = 50
 _SITEMAP_MIN_URLS  = 50
+
+# Se il BFS statico trova <= questo numero di URL, si attiva il BFS dinamico.
+# Soglia 1 perché il BFS statico restituisce almeno l'URL di partenza stesso.
+_BFS_STATIC_MIN_URLS = 1
 
 _HTTP_HEADERS = {
     "User-Agent": (
@@ -128,11 +138,30 @@ class CrawlerStep:
             logger.info(f"[CRAWL] BFS da: {self.bfs_start_url}")
             urls = await self.discoverer.crawl_links_bfs(self.bfs_start_url)
 
+            # Se il BFS statico non ha trovato nulla di utile (SPA/JS-heavy),
+            # ri-tenta con il BFS dinamico (crawl4ai).
+            if len(urls) <= _BFS_STATIC_MIN_URLS:
+                logger.info(
+                    f"[CRAWL] BFS statico ha trovato solo {len(urls)} URL — "
+                    f"attivo BFS dinamico (crawl4ai) per siti JS-heavy."
+                )
+                urls = await self.discoverer.crawl_links_bfs_dynamic(self.bfs_start_url)
+
         else:
             urls = await self.discoverer.get_urls_from_sitemap()
             if len(urls) < _SITEMAP_MIN_URLS:
-                logger.info(f"[CRAWL] Sitemap povera ({len(urls)} URL) → BFS...")
-                urls += await self.discoverer.crawl_links_bfs(self.base_url)
+                logger.info(f"[CRAWL] Sitemap povera ({len(urls)} URL) → BFS statico...")
+                bfs_urls = await self.discoverer.crawl_links_bfs(self.base_url)
+
+                # Se anche il BFS statico è deludente, prova quello dinamico
+                if len(bfs_urls) <= _BFS_STATIC_MIN_URLS:
+                    logger.info(
+                        f"[CRAWL] BFS statico ha trovato solo {len(bfs_urls)} URL — "
+                        f"attivo BFS dinamico (crawl4ai)."
+                    )
+                    bfs_urls = await self.discoverer.crawl_links_bfs_dynamic(self.base_url)
+
+                urls += bfs_urls
 
         if not urls:
             logger.error("[CRAWL] Nessun URL trovato. Abort.")
@@ -155,9 +184,7 @@ class CrawlerStep:
             await self.downloader.start()
 
         # ── Fase 1: trafilatura su tutti gli URL (aiohttp, leggero) ───────────
-        # Per ogni URL teniamo il testo di trafilatura anche quando escalation=True,
-        # così può fungere da safety net nella fase 2.
-        trafilatura_cache: dict[str, Optional[str]] = {}  # url → testo trafilatura
+        trafilatura_cache: dict[str, Optional[str]] = {}
         dynamic_urls: List[str] = []
 
         async with aiohttp.ClientSession(headers=_HTTP_HEADERS) as session:
@@ -172,7 +199,7 @@ class CrawlerStep:
                 continue
 
             text, needs_dynamic = result
-            trafilatura_cache[url] = text  # salva sempre, anche se None
+            trafilatura_cache[url] = text
 
             if needs_dynamic:
                 dynamic_urls.append(url)
@@ -264,7 +291,6 @@ class CrawlerStep:
                     )
                 except Exception as e:
                     logger.error(f"[CRAWL] Errore batch crawl4ai {n}: {e}")
-                    # Salva il testo trafilatura per tutti gli URL del batch fallito
                     for url in batch:
                         self._save_best(url, None, trafilatura_cache.get(url))
                     continue
@@ -303,14 +329,10 @@ class CrawlerStep:
         """
         Salva il testo migliore tra crawl4ai e trafilatura.
         Criterio: word count. Ritorna una stringa descrittiva per il log.
-
-        Se crawl4ai non ha prodotto nulla o trafilatura ha più parole,
-        usa il testo di trafilatura come safety net.
         """
         wc_crawl = self._word_count(crawl4ai_md)
         wc_traf  = self._word_count(trafilatura_text)
 
-        # crawl4ai vince se ha significativamente più contenuto (tabelle, accordion)
         if crawl4ai_md and len(crawl4ai_md) >= _MIN_CONTENT_CHARS and wc_crawl >= wc_traf:
             self.storage.save_markdown(url, crawl4ai_md)
             if result and self.download_files and isinstance(getattr(result, "links", None), dict):
@@ -320,7 +342,6 @@ class CrawlerStep:
                         self.downloader.enqueue(href)
             return f"crawl4ai {wc_crawl}w"
 
-        # Safety net: trafilatura aveva trovato qualcosa di meglio
         if trafilatura_text and len(trafilatura_text) >= _MIN_CONTENT_CHARS:
             self.storage.save_markdown(url, trafilatura_text)
             logger.info(
