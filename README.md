@@ -501,6 +501,12 @@ python app.py pydantic-ai --port 8080    # avvia frontend sulla porta 8080
 
 ## 10. Esempi d'uso
 
+### Comandi rapidi:
+```bash
+# Scansione faq cagliari - pipeline completa - senza files
+python3 main.py "https://cagliariportaaporta.it/faq/" --single-page --no-files --steps 1,2,3,4
+```
+
 ### Esempio 1 — Indicizzare la documentazione di Pydantic-AI
 
 ```bash
