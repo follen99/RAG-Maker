@@ -526,6 +526,31 @@
       color: var(--text-dim);
       background: var(--bg-panel);
     }
+  
+    /* ── Chat Tab ──────────────────────────────────────────────────────── */
+    .chat-container { display: flex; flex-direction: column; height: 100%; overflow: hidden; background: var(--bg); }
+    .chat-messages { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 16px; scroll-behavior: smooth; }
+    
+    .chat-msg-wrapper { display: flex; width: 100%; }
+    .chat-msg-wrapper.user { justify-content: flex-end; }
+    .chat-msg-wrapper.bot { justify-content: flex-start; }
+    
+    .chat-bubble { max-width: 75%; padding: 12px 16px; border-radius: 8px; font-size: 13px; line-height: 1.6; word-wrap: break-word; font-family: var(--sans); }
+    .chat-msg-wrapper.user .chat-bubble { background: var(--accent-dim); border: 1px solid var(--accent); color: #fff; border-bottom-right-radius: 2px; }
+    .chat-msg-wrapper.bot .chat-bubble { background: var(--bg-card); border: 1px solid var(--border); color: var(--text); border-bottom-left-radius: 2px; }
+    
+    .chat-sources { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border-lit); font-size: 10px; font-family: var(--mono); color: var(--text-dim); }
+    .chat-source-item { display: inline-block; background: var(--bg-panel); border: 1px solid var(--border); padding: 2px 6px; border-radius: 4px; margin: 2px 4px 2px 0; }
+    
+    .chat-input-area { display: flex; gap: 10px; padding: 16px 20px; background: var(--bg-panel); border-top: 1px solid var(--border); }
+    .chat-input-area input { margin-bottom: 0; flex: 1; border-radius: 20px; padding: 10px 16px; }
+    .chat-input-area button { margin-bottom: 0; width: auto; border-radius: 20px; padding: 0 20px; }
+    
+    .typing-indicator { display: flex; gap: 4px; padding: 4px 0; }
+    .typing-indicator span { width: 6px; height: 6px; background: var(--text-dim); border-radius: 50%; animation: bounce 1.4s infinite ease-in-out both; }
+    .typing-indicator span:nth-child(1) { animation-delay: -0.32s; }
+    .typing-indicator span:nth-child(2) { animation-delay: -0.16s; }
+    @keyframes bounce { 0%, 80%, 100% { transform: scale(0); } 40% { transform: scale(1); } }
   </style>
 </head>
 <body>
@@ -602,6 +627,23 @@
         </button>
       </div>
 
+      <!-- Server Chat -->
+      <div class="section">
+        <div class="section-title">Inferenza RAG</div>
+        <p style="font-size:11px;color:var(--text-dim);margin-bottom:12px;line-height:1.7">
+          Avvia le API per abilitare il chatbot (Step 4).
+        </p>
+        
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <span style="font-size:11px; color:var(--text-dim)">Stato del Server:</span>
+          <span id="chatServerBadge" style="font-size:10px; padding:3px 6px; border-radius:3px; background:var(--bg-card); border:1px solid var(--border); color:var(--text-dim)">Controllo...</span>
+        </div>
+        
+        <button class="btn btn-primary" id="btnToggleChat" onclick="toggleChatServer()" disabled>
+          ▶ Avvia Server Chat
+        </button>
+      </div>
+
       <!-- Existing domains -->
       <div class="section">
         <div class="section-title">Domini esistenti</div>
@@ -616,7 +658,10 @@
       <div class="tab-bar">
         <div class="tab active" onclick="switchTab('log')" id="tab-log">📋 Log</div>
         <div class="tab" onclick="switchTab('files')" id="tab-files">📁 File Scraped</div>
+        <div class="tab" onclick="switchTab('chat')" id="tab-chat">💬 Inferenza</div>
       </div>
+
+      
 
       <!-- Log tab -->
       <div class="tab-content active" id="tabcontent-log">
@@ -655,6 +700,22 @@
               <div class="icon">📂</div>
               <div class="msg">Avvia lo scraping per vedere i file</div>
             </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Chat tab -->
+      <div class="tab-content" id="tabcontent-chat">
+        <div class="chat-container">
+          <div class="chat-messages" id="chatMessages">
+            <div class="empty-state" id="chatEmptyState">
+              <div class="icon">💬</div>
+              <div class="msg">Avvia il server e scrivi un messaggio per testare il RAG.</div>
+            </div>
+          </div>
+          <div class="chat-input-area">
+            <input type="text" id="chatInput" placeholder="Chiedi qualcosa alla knowledge base..." onkeypress="if(event.key === 'Enter') sendChatMessage()" disabled>
+            <button class="btn btn-primary" id="btnSendChat" onclick="sendChatMessage()" disabled>Invia ➢</button>
           </div>
         </div>
       </div>
@@ -844,7 +905,8 @@
   const _origRunStep1 = runStep1;
 
   // ── Pipeline 2-3-4 ────────────────────────────────────────────────────────
-  function runPipeline() {
+  // ── Pipeline 2-3-4 (Con Hot Reload per Chat) ──────────────────────────────
+  async function runPipeline() {
     const url = getUrl();
     if (!url) return;
 
@@ -855,6 +917,17 @@
     document.getElementById('logLabel').textContent = 'Pipeline (step 2 → 3)';
     switchTab('log');
 
+    // 1. GESTIONE HOT RELOAD: Memorizziamo se la chat era attiva
+    const wasChatRunning = isChatServerRunning;
+    if (wasChatRunning) {
+      appendLog('[INFO] ⏳ Sospensione temporanea Server Chat per sbloccare il database...');
+      await fetch('/pipeline/chat-server/stop', { method: 'POST' });
+      isChatServerRunning = false;
+      // Diamo tempo al sistema operativo di rilasciare i file
+      await new Promise(r => setTimeout(r, 1500)); 
+    }
+
+    // 2. AVVIO PIPELINE
     const params = new URLSearchParams({
       url,
       steps:     '2,3',
@@ -864,14 +937,31 @@
 
     activeEventSource = new EventSource(`/pipeline/stream/pipeline?${params}`);
 
-    activeEventSource.onmessage = (e) => {
+    activeEventSource.onmessage = async (e) => {
       const text = e.data;
       if (text !== '[EXIT]') appendLog(text);
+      
       if (text === '[EXIT]') {
         activeEventSource.close();
         activeEventSource = null;
         setStatus('done', 'pipeline completata');
         document.getElementById('logLabel').textContent = 'Pipeline completata';
+        
+        // 3. HOT RELOAD: Riavviamo la chat se era accesa in precedenza
+        if (wasChatRunning) {
+          appendLog('[INFO] ⏳ Riavvio automatico del Server Chat con i nuovi documenti...');
+          await fetch('/pipeline/chat-server/start', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ url: url })
+          });
+          appendLog('[DONE] 🤖 Server Chat di nuovo operativo!');
+          
+          // Avvisiamo anche nella UI della chat
+          appendBotMessage("🔄 *Knowledge base aggiornata con successo!* I nuovi documenti sono stati caricati.");
+        }
+        
+        setTimeout(checkChatServerStatus, 1500);
       }
     };
 
@@ -1115,6 +1205,190 @@
     if (bytes < 1024)       return bytes + 'B';
     if (bytes < 1024*1024)  return (bytes/1024).toFixed(1) + 'KB';
     return (bytes/1024/1024).toFixed(1) + 'MB';
+  }
+
+
+  // ── Gestione Chat Server e Inferenza ────────────────────────────────────────
+
+  let isChatServerRunning = false;
+  // Assumiamo che api.py esponga sulla porta 5000 dello stesso host
+  const CHAT_API_BASE_URL = window.location.protocol + '//' + window.location.hostname + ':5000/api';
+
+  // Controlla lo stato del server periodicamente
+  setInterval(checkChatServerStatus, 3000);
+  
+  // Al caricamento, fai un check immediato
+  window.addEventListener('DOMContentLoaded', checkChatServerStatus);
+
+  async function checkChatServerStatus() {
+    try {
+      const res = await fetch('/pipeline/chat-server/status');
+      const data = await res.json();
+      updateChatUI(data.running);
+    } catch (e) {
+      updateChatUI(false);
+    }
+  }
+
+  function updateChatUI(running) {
+    isChatServerRunning = running;
+    
+    const badge = document.getElementById('chatServerBadge');
+    const btnToggle = document.getElementById('btnToggleChat');
+    const chatInput = document.getElementById('chatInput');
+    const btnSend = document.getElementById('btnSendChat');
+    const url = getUrl();
+
+    if (running) {
+      badge.textContent = '● Attivo';
+      badge.style.color = 'var(--green)';
+      badge.style.borderColor = 'var(--green)';
+      badge.style.background = 'var(--green-dim)';
+      
+      btnToggle.innerHTML = '◼ Ferma Server Chat';
+      btnToggle.className = 'btn';
+      btnToggle.style.color = 'var(--red)';
+      btnToggle.style.borderColor = 'var(--red)';
+      btnToggle.disabled = false;
+
+      chatInput.disabled = false;
+      btnSend.disabled = false;
+    } else {
+      badge.textContent = '○ Inattivo';
+      badge.style.color = 'var(--text-dim)';
+      badge.style.borderColor = 'var(--border)';
+      badge.style.background = 'var(--bg-card)';
+      
+      btnToggle.innerHTML = '▶ Avvia Server Chat';
+      btnToggle.className = 'btn btn-primary';
+      btnToggle.removeAttribute('style');
+      btnToggle.disabled = !url.startsWith('http');
+
+      chatInput.disabled = true;
+      btnSend.disabled = true;
+    }
+  }
+
+  // Chiamato quando si digita un URL nel box "Sito target" per sbloccare i tasti
+  const originalUpdateAll = updateAll;
+  updateAll = function() {
+    originalUpdateAll();
+    const url = getUrl();
+    const valid = url.startsWith('http');
+    if (!isChatServerRunning) {
+      document.getElementById('btnToggleChat').disabled = !valid;
+    }
+  }
+
+  async function toggleChatServer() {
+    const url = getUrl();
+    const btnToggle = document.getElementById('btnToggleChat');
+    btnToggle.disabled = true;
+
+    if (isChatServerRunning) {
+      btnToggle.textContent = 'Arresto...';
+      await fetch('/pipeline/chat-server/stop', { method: 'POST' });
+    } else {
+      if (!url) return;
+      btnToggle.textContent = 'Avvio...';
+      await fetch('/pipeline/chat-server/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: url })
+      });
+      // Il server FastAPI impiega ~2/3 secondi a salire sulla porta 5000
+      setTimeout(() => appendBotMessage("🤖 Server chat avviato. Come posso aiutarti?"), 2500);
+    }
+    
+    setTimeout(checkChatServerStatus, 1000);
+  }
+
+  async function sendChatMessage() {
+    const input = document.getElementById('chatInput');
+    const text = input.value.trim();
+    if (!text || !isChatServerRunning) return;
+
+    input.value = '';
+    
+    // Rimuovi empty state
+    const empty = document.getElementById('chatEmptyState');
+    if (empty) empty.style.display = 'none';
+
+    // Aggiungi messaggio utente
+    appendUserMessage(text);
+    
+    // Aggiungi loader
+    const loaderId = appendTypingIndicator();
+
+    try {
+      const res = await fetch(`${CHAT_API_BASE_URL}/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: text })
+      });
+
+      if (!res.ok) throw new Error("Errore API Server");
+
+      const data = await res.json();
+      removeElement(loaderId);
+      appendBotMessage(data.answer, data.sources);
+
+    } catch (e) {
+      removeElement(loaderId);
+      appendBotMessage("❌ Errore di comunicazione col server. Controlla che il processo sia ancora attivo o prova a riavviarlo.");
+    }
+  }
+
+  function appendUserMessage(text) {
+    const html = `
+      <div class="chat-msg-wrapper user">
+        <div class="chat-bubble">${esc(text)}</div>
+      </div>`;
+    insertHTMLAndScroll(html);
+  }
+
+  function appendBotMessage(text, sources = null) {
+    let sourcesHtml = '';
+    if (sources && sources.length > 0) {
+      // Usa un set per deduplicare i link sorgente
+      const uniqueSources = [...new Set(sources.map(s => s.url || s.source))];
+      sourcesHtml = `<div class="chat-sources">
+        Sorgenti: <br>
+        ${uniqueSources.map(s => `<span class="chat-source-item">${esc(s)}</span>`).join('')}
+      </div>`;
+    }
+
+    const html = `
+      <div class="chat-msg-wrapper bot">
+        <div class="chat-bubble">
+          ${text.replace(/\n/g, '<br>')}
+          ${sourcesHtml}
+        </div>
+      </div>`;
+    insertHTMLAndScroll(html);
+  }
+
+  function appendTypingIndicator() {
+    const id = 'loader-' + Date.now();
+    const html = `
+      <div class="chat-msg-wrapper bot" id="${id}">
+        <div class="chat-bubble" style="padding: 10px 16px;">
+          <div class="typing-indicator"><span></span><span></span><span></span></div>
+        </div>
+      </div>`;
+    insertHTMLAndScroll(html);
+    return id;
+  }
+
+  function insertHTMLAndScroll(html) {
+    const panel = document.getElementById('chatMessages');
+    panel.insertAdjacentHTML('beforeend', html);
+    panel.scrollTop = panel.scrollHeight;
+  }
+
+  function removeElement(id) {
+    const el = document.getElementById(id);
+    if (el) el.remove();
   }
 </script>
 </body>

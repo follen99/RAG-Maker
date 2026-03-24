@@ -14,6 +14,9 @@ from services.runner import (
     build_step1_command,
     build_pipeline_command,
     stream_command,
+    start_chat_server,
+    stop_chat_server,
+    is_chat_server_running
 )
 
 router = APIRouter(prefix="/pipeline", tags=["pipeline"])
@@ -34,13 +37,12 @@ class PipelineRequest(BaseModel):
     overwrite: bool = False
 
 
+class ChatStartRequest(BaseModel):
+    url: str
+
+
 @router.post("/run/step1")
 async def run_step1(req: Step1Request):
-    """
-    Avvia lo step 1 (crawl) e ritorna un endpoint SSE.
-    Il client deve fare una GET su /pipeline/stream/step1?... per i log.
-    Siccome POST + SSE non si combinano bene, usiamo GET con query params.
-    """
     return {"status": "use GET /pipeline/stream/step1 with query params"}
 
 
@@ -52,7 +54,6 @@ async def stream_step1(
     overwrite: bool = False,
     max_depth: int = 3,
 ):
-    """SSE endpoint per lo step 1."""
     cmd = build_step1_command(
         url=url,
         single_page=single_page,
@@ -60,14 +61,10 @@ async def stream_step1(
         overwrite=overwrite,
         max_depth=max_depth,
     )
-
     return StreamingResponse(
         stream_command(cmd),
         media_type="text/event-stream",
-        headers={
-            "Cache-Control": "no-cache",
-            "X-Accel-Buffering": "no",
-        },
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
 
 
@@ -78,19 +75,31 @@ async def stream_pipeline(
     no_files: bool = False,
     overwrite: bool = False,
 ):
-    """SSE endpoint per gli step 2-3-4."""
     cmd = build_pipeline_command(
         url=url,
         steps=steps,
         no_files=no_files,
         overwrite=overwrite,
     )
-
     return StreamingResponse(
         stream_command(cmd),
         media_type="text/event-stream",
-        headers={
-            "Cache-Control": "no-cache",
-            "X-Accel-Buffering": "no",
-        },
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
+
+
+# --- ENDPOINT PER IL SERVER CHAT (STEP 4) ---
+
+@router.post("/chat-server/start")
+async def api_start_chat(req: ChatStartRequest):
+    success = await start_chat_server(req.url)
+    return {"status": "started" if success else "already_running"}
+
+@router.post("/chat-server/stop")
+async def api_stop_chat():
+    success = await stop_chat_server()
+    return {"status": "stopped" if success else "not_running"}
+
+@router.get("/chat-server/status")
+async def api_status_chat():
+    return {"running": is_chat_server_running()}
