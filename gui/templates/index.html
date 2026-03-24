@@ -1,0 +1,1121 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RAG Pipeline</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet">
+  <style>
+    /* ── Reset & Variables ─────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:         #0a0c0f;
+      --bg-panel:   #111318;
+      --bg-card:    #161a22;
+      --bg-hover:   #1d2230;
+      --border:     #232a38;
+      --border-lit: #2e3a52;
+      --text:       #c8d0e0;
+      --text-dim:   #5a6478;
+      --text-muted: #3a4255;
+      --accent:     #3b82f6;
+      --accent-dim: #1e3a5f;
+      --green:      #22c55e;
+      --green-dim:  #14532d;
+      --amber:      #f59e0b;
+      --amber-dim:  #451a03;
+      --red:        #ef4444;
+      --red-dim:    #450a0a;
+      --mono:       'JetBrains Mono', monospace;
+      --sans:       'Syne', sans-serif;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    /* ── Layout ────────────────────────────────────────────────────────── */
+    .app {
+      display: grid;
+      grid-template-rows: 52px 1fr;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 0 24px;
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+      z-index: 10;
+    }
+
+    header .logo {
+      font-family: var(--sans);
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: #fff;
+    }
+
+    header .logo span { color: var(--accent); }
+
+    header .status-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--text-muted);
+      transition: background 0.3s;
+    }
+    header .status-dot.running { background: var(--amber); box-shadow: 0 0 6px var(--amber); animation: pulse 1s infinite; }
+    header .status-dot.done    { background: var(--green); box-shadow: 0 0 6px var(--green); }
+    header .status-dot.error   { background: var(--red);   box-shadow: 0 0 6px var(--red); }
+
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+    header .status-label {
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    .main {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      overflow: hidden;
+    }
+
+    /* ── Left panel ────────────────────────────────────────────────────── */
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-panel);
+      border-right: 1px solid var(--border);
+      overflow-y: auto;
+      overflow-x: hidden;
+    }
+
+    .section {
+      border-bottom: 1px solid var(--border);
+      padding: 18px 20px;
+    }
+
+    .section-title {
+      font-family: var(--sans);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      margin-bottom: 14px;
+    }
+
+    /* ── Form Controls ─────────────────────────────────────────────────── */
+    label {
+      display: block;
+      font-size: 11px;
+      color: var(--text-dim);
+      margin-bottom: 5px;
+    }
+
+    input[type="text"], input[type="number"], select {
+      width: 100%;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 8px 10px;
+      outline: none;
+      transition: border-color 0.2s;
+      margin-bottom: 12px;
+    }
+
+    input[type="text"]:focus, input[type="number"]:focus {
+      border-color: var(--accent);
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 0;
+      color: var(--text);
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .toggle-row:hover { color: #fff; }
+
+    /* Custom toggle switch */
+    .toggle {
+      position: relative;
+      width: 36px; height: 20px;
+      flex-shrink: 0;
+    }
+
+    .toggle input { opacity: 0; width: 0; height: 0; }
+
+    .toggle-track {
+      position: absolute;
+      inset: 0;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      transition: all 0.2s;
+      cursor: pointer;
+    }
+
+    .toggle-track::after {
+      content: '';
+      position: absolute;
+      left: 3px; top: 50%;
+      transform: translateY(-50%);
+      width: 12px; height: 12px;
+      border-radius: 50%;
+      background: var(--text-muted);
+      transition: all 0.2s;
+    }
+
+    .toggle input:checked + .toggle-track {
+      background: var(--accent-dim);
+      border-color: var(--accent);
+    }
+
+    .toggle input:checked + .toggle-track::after {
+      left: calc(100% - 15px);
+      background: var(--accent);
+    }
+
+    /* ── Command preview ───────────────────────────────────────────────── */
+    .cmd-preview {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 10px 12px;
+      font-size: 11px;
+      color: var(--accent);
+      word-break: break-all;
+      margin-bottom: 14px;
+      min-height: 40px;
+      line-height: 1.8;
+    }
+
+    .cmd-preview .cmd-arg { color: var(--amber); }
+    .cmd-preview .cmd-flag { color: var(--green); }
+
+    /* ── Buttons ───────────────────────────────────────────────────────── */
+    .btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      width: 100%;
+      padding: 9px 16px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s;
+      text-align: center;
+      background: var(--bg-card);
+      color: var(--text);
+      margin-bottom: 8px;
+    }
+
+    .btn:hover { border-color: var(--border-lit); background: var(--bg-hover); color: #fff; }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .btn-primary {
+      background: var(--accent-dim);
+      border-color: var(--accent);
+      color: #93c5fd;
+    }
+    .btn-primary:hover { background: #1e40af; color: #fff; }
+
+    .btn-green {
+      background: var(--green-dim);
+      border-color: var(--green);
+      color: #86efac;
+    }
+    .btn-green:hover { background: #166534; color: #fff; }
+
+    .btn-sm {
+      padding: 5px 10px;
+      font-size: 11px;
+      margin-bottom: 0;
+      width: auto;
+    }
+
+    /* ── Right panel ───────────────────────────────────────────────────── */
+    .content {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .tab-bar {
+      display: flex;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-panel);
+      padding: 0 20px;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+
+    .tab {
+      padding: 12px 16px;
+      font-size: 11px;
+      color: var(--text-dim);
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      transition: all 0.2s;
+      white-space: nowrap;
+    }
+
+    .tab:hover { color: var(--text); }
+    .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+    .tab-content {
+      flex: 1;
+      overflow: hidden;
+      display: none;
+    }
+    .tab-content.active { display: flex; flex-direction: column; }
+
+    /* ── Log terminal ──────────────────────────────────────────────────── */
+    .log-panel {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 20px;
+      background: var(--bg);
+    }
+
+    .log-line {
+      display: block;
+      padding: 1px 0;
+      font-size: 12px;
+      line-height: 1.7;
+      white-space: pre-wrap;
+      word-break: break-all;
+      color: var(--text);
+      border-bottom: 1px solid transparent;
+    }
+
+    .log-line.info    { color: var(--text); }
+    .log-line.cmd     { color: var(--accent); font-weight: 700; margin-bottom: 8px; }
+    .log-line.done    { color: var(--green); font-weight: 700; margin-top: 8px; }
+    .log-line.error   { color: var(--red); font-weight: 700; }
+    .log-line.warning { color: var(--amber); }
+
+    .log-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 20px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-panel);
+      flex-shrink: 0;
+    }
+
+    .log-toolbar .label { font-size: 11px; color: var(--text-dim); flex: 1; }
+
+    /* ── Files panel ───────────────────────────────────────────────────── */
+    .files-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .files-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 20px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-panel);
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+
+    .files-toolbar .count {
+      font-size: 11px;
+      color: var(--text-dim);
+      flex: 1;
+    }
+
+    .files-search {
+      flex: 1;
+      min-width: 180px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 5px 10px;
+      outline: none;
+    }
+    .files-search:focus { border-color: var(--accent); }
+
+    .files-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0;
+    }
+
+    .file-group-header {
+      padding: 8px 20px;
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+
+    .file-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 9px 20px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      transition: background 0.12s;
+    }
+
+    .file-item:hover { background: var(--bg-hover); }
+    .file-item.ignored { opacity: 0.5; }
+    .file-item.ignored .file-name { text-decoration: line-through; color: var(--text-dim); }
+
+    .file-checkbox {
+      width: 15px; height: 15px;
+      accent-color: var(--accent);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .file-icon { font-size: 14px; flex-shrink: 0; line-height: 1; }
+    .file-name { flex: 1; font-size: 12px; word-break: break-all; }
+    .file-size { font-size: 10px; color: var(--text-muted); flex-shrink: 0; }
+
+    .file-badge {
+      font-size: 9px;
+      padding: 2px 6px;
+      border-radius: 3px;
+      flex-shrink: 0;
+    }
+
+    .badge-ignored { background: var(--red-dim); color: var(--red); }
+    .badge-active  { background: var(--green-dim); color: var(--green); }
+    .badge-pdf     { background: var(--amber-dim); color: var(--amber); }
+
+    /* ── Preview modal ─────────────────────────────────────────────────── */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.7);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-overlay.open { display: flex; }
+
+    .modal {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-lit);
+      border-radius: 6px;
+      width: 760px;
+      max-width: 95vw;
+      max-height: 80vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .modal-title { font-family: var(--sans); font-size: 14px; font-weight: 600; }
+    .modal-close { background: none; border: none; color: var(--text-dim); cursor: pointer; font-size: 18px; }
+    .modal-close:hover { color: var(--text); }
+
+    .modal-body {
+      overflow-y: auto;
+      padding: 16px 20px;
+      flex: 1;
+    }
+
+    .modal-content-text {
+      font-size: 12px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      line-height: 1.8;
+      color: var(--text);
+    }
+
+    /* ── Scrollbar ─────────────────────────────────────────────────────── */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border-lit); border-radius: 3px; }
+
+    /* ── Empty state ───────────────────────────────────────────────────── */
+    .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      color: var(--text-muted);
+      gap: 10px;
+    }
+
+    .empty-state .icon { font-size: 32px; }
+    .empty-state .msg  { font-size: 12px; }
+
+    /* ── Misc ──────────────────────────────────────────────────────────── */
+    .domain-display {
+      font-size: 11px;
+      color: var(--accent);
+      background: var(--accent-dim);
+      padding: 3px 8px;
+      border-radius: 3px;
+      display: inline-block;
+      margin-bottom: 12px;
+      word-break: break-all;
+    }
+
+    .spinner {
+      display: inline-block;
+      width: 12px; height: 12px;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .select-all-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 20px;
+      border-bottom: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--text-dim);
+      background: var(--bg-panel);
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ── Header ──────────────────────────────────────────────────────────── -->
+  <header>
+    <div class="logo">RAG<span>Pipeline</span></div>
+    <div class="status-dot" id="statusDot"></div>
+    <div class="status-label" id="statusLabel">inattivo</div>
+  </header>
+
+  <div class="main">
+
+    <!-- ── Sidebar ─────────────────────────────────────────────────────── -->
+    <aside class="sidebar">
+
+      <!-- URL config -->
+      <div class="section">
+        <div class="section-title">Sito target</div>
+        <label>URL del sito</label>
+        <input type="text" id="urlInput" placeholder="https://example.com/pagina" oninput="updateAll()">
+
+        <div id="domainDisplay" class="domain-display" style="display:none"></div>
+
+        <div class="toggle-row" onclick="toggleCheck('singlePage')">
+          <span>Singola pagina <code style="font-size:10px;color:var(--text-dim)">--single-page</code></span>
+          <label class="toggle" onclick="event.stopPropagation()">
+            <input type="checkbox" id="singlePage" onchange="updateAll()">
+            <span class="toggle-track"></span>
+          </label>
+        </div>
+
+        <div class="toggle-row" onclick="toggleCheck('noFiles')">
+          <span>No downloads <code style="font-size:10px;color:var(--text-dim)">--no-files</code></span>
+          <label class="toggle" onclick="event.stopPropagation()">
+            <input type="checkbox" id="noFiles" onchange="updateAll()">
+            <span class="toggle-track"></span>
+          </label>
+        </div>
+
+        <div class="toggle-row" onclick="toggleCheck('overwrite')">
+          <span>Sovrascrivi esistenti <code style="font-size:10px;color:var(--text-dim)">--overwrite</code></span>
+          <label class="toggle" onclick="event.stopPropagation()">
+            <input type="checkbox" id="overwrite" onchange="updateAll()">
+            <span class="toggle-track"></span>
+          </label>
+        </div>
+
+        <div style="margin-top:4px">
+          <label>Profondità BFS <code style="font-size:10px;color:var(--text-dim)">--max-depth</code></label>
+          <input type="number" id="maxDepth" value="3" min="1" max="10" oninput="updateAll()" style="margin-bottom:0">
+        </div>
+      </div>
+
+      <!-- Command preview -->
+      <div class="section">
+        <div class="section-title">Comando step 1</div>
+        <div class="cmd-preview" id="cmdPreview">— inserisci un URL —</div>
+        <button class="btn btn-primary" id="btnStep1" onclick="runStep1()" disabled>
+          ▶ Avvia Scraping (Step 1)
+        </button>
+      </div>
+
+      <!-- Pipeline 2-3-4 -->
+      <div class="section">
+        <div class="section-title">Pipeline knowledge base</div>
+        <p style="font-size:11px;color:var(--text-dim);margin-bottom:12px;line-height:1.7">
+          Esegue step 2 (estrazione), 3 (embedding).
+          Prima applica la selezione dei file.
+        </p>
+        <button class="btn btn-green" id="btnPipeline" onclick="runPipeline()" disabled>
+          ⚡ Refresh data (2 → 3)
+        </button>
+      </div>
+
+      <!-- Existing domains -->
+      <div class="section">
+        <div class="section-title">Domini esistenti</div>
+        <div id="domainList" style="font-size:11px;color:var(--text-dim)">caricamento...</div>
+      </div>
+
+    </aside>
+
+    <!-- ── Content ──────────────────────────────────────────────────────── -->
+    <div class="content">
+
+      <div class="tab-bar">
+        <div class="tab active" onclick="switchTab('log')" id="tab-log">📋 Log</div>
+        <div class="tab" onclick="switchTab('files')" id="tab-files">📁 File Scraped</div>
+      </div>
+
+      <!-- Log tab -->
+      <div class="tab-content active" id="tabcontent-log">
+        <div class="log-toolbar">
+          <span class="label" id="logLabel">Nessun processo avviato</span>
+          <button class="btn btn-sm" onclick="clearLog()">Cancella</button>
+          <label class="toggle" title="Auto-scroll">
+            <input type="checkbox" id="autoScroll" checked>
+            <span class="toggle-track"></span>
+          </label>
+          <span style="font-size:11px;color:var(--text-dim)">Auto-scroll</span>
+        </div>
+        <div class="log-panel" id="logPanel">
+          <div class="empty-state">
+            <div class="icon">⌨️</div>
+            <div class="msg">Inserisci un URL e avvia lo scraping</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Files tab -->
+      <div class="tab-content" id="tabcontent-files">
+        <div class="files-panel">
+          <div class="files-toolbar">
+            <span class="count" id="filesCount">—</span>
+            <input type="text" class="files-search" id="filesSearch" placeholder="Cerca file..." oninput="filterFiles()">
+            <button class="btn btn-sm" onclick="loadFiles()">↻ Ricarica</button>
+            <button class="btn btn-sm btn-primary" onclick="applySelection()">✓ Applica selezione</button>
+          </div>
+          <div class="select-all-row">
+            <input type="checkbox" id="selectAll" class="file-checkbox" onchange="toggleSelectAll(this.checked)">
+            <span>Seleziona / deseleziona tutto</span>
+          </div>
+          <div class="files-list" id="filesList">
+            <div class="empty-state">
+              <div class="icon">📂</div>
+              <div class="msg">Avvia lo scraping per vedere i file</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /content -->
+  </div><!-- /main -->
+</div><!-- /app -->
+
+<!-- ── Preview Modal ─────────────────────────────────────────────────────── -->
+<div class="modal-overlay" id="previewModal" onclick="closePreview(event)">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="previewTitle">—</div>
+      <button class="modal-close" onclick="closePreview()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-content-text" id="previewBody"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ── State ─────────────────────────────────────────────────────────────────
+  let currentDomain   = '';
+  let allFiles        = [];
+  let selectedSet     = new Set();   // filenames selezionati
+  let activeEventSource = null;
+
+  // ── Init ──────────────────────────────────────────────────────────────────
+  window.addEventListener('DOMContentLoaded', () => {
+    loadDomains();
+  });
+
+  // ── Helpers ───────────────────────────────────────────────────────────────
+  function getUrl()        { return document.getElementById('urlInput').value.trim(); }
+  function isSinglePage()  { return document.getElementById('singlePage').checked; }
+  function isNoFiles()     { return document.getElementById('noFiles').checked; }
+  function isOverwrite()   { return document.getElementById('overwrite').checked; }
+  function getMaxDepth()   { return parseInt(document.getElementById('maxDepth').value) || 3; }
+
+  function toggleCheck(id) {
+    const el = document.getElementById(id);
+    el.checked = !el.checked;
+    updateAll();
+  }
+
+  function domainFromUrl(url) {
+    try {
+      const u = new URL(url);
+      return u.hostname;
+    } catch { return ''; }
+  }
+
+  // ── Update UI on input ────────────────────────────────────────────────────
+  function updateAll() {
+    const url = getUrl();
+    const domain = domainFromUrl(url);
+    currentDomain = domain;
+
+    // Domain badge
+    const dd = document.getElementById('domainDisplay');
+    if (domain) {
+      dd.textContent = domain;
+      dd.style.display = 'inline-block';
+    } else {
+      dd.style.display = 'none';
+    }
+
+    // Command preview
+    buildCmdPreview(url, domain);
+
+    // Buttons
+    const valid = url.startsWith('http');
+    document.getElementById('btnStep1').disabled = !valid;
+    document.getElementById('btnPipeline').disabled = !valid;
+  }
+
+  function buildCmdPreview(url, domain) {
+    const preview = document.getElementById('cmdPreview');
+    if (!url) { preview.textContent = '— inserisci un URL —'; return; }
+
+    let parts = [];
+    parts.push('<span>python3 main.py</span>');
+    parts.push(`<span class="cmd-arg">"${url}"</span>`);
+    parts.push('<span class="cmd-flag">--steps 1</span>');
+    if (isSinglePage()) parts.push('<span class="cmd-flag">--single-page</span>');
+    if (isNoFiles())    parts.push('<span class="cmd-flag">--no-files</span>');
+    if (isOverwrite())  parts.push('<span class="cmd-flag">--overwrite</span>');
+    if (getMaxDepth() !== 3) parts.push(`<span class="cmd-flag">--max-depth ${getMaxDepth()}</span>`);
+    preview.innerHTML = parts.join(' ');
+  }
+
+  // ── Tabs ──────────────────────────────────────────────────────────────────
+  function switchTab(name) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+    document.getElementById('tab-' + name).classList.add('active');
+    document.getElementById('tabcontent-' + name).classList.add('active');
+    if (name === 'files' && currentDomain) loadFiles();
+  }
+
+  // ── Log ───────────────────────────────────────────────────────────────────
+  function clearLog() {
+    document.getElementById('logPanel').innerHTML = '';
+  }
+
+  function appendLog(text) {
+    const panel = document.getElementById('logPanel');
+
+    // Rimuovi empty state
+    const empty = panel.querySelector('.empty-state');
+    if (empty) empty.remove();
+
+    const line = document.createElement('span');
+    line.className = 'log-line ' + classifyLine(text);
+    line.textContent = text;
+    panel.appendChild(line);
+    panel.appendChild(document.createElement('br'));
+
+    if (document.getElementById('autoScroll').checked) {
+      panel.scrollTop = panel.scrollHeight;
+    }
+  }
+
+  function classifyLine(text) {
+    if (text.startsWith('[CMD]'))   return 'cmd';
+    if (text.startsWith('[DONE]'))  return 'done';
+    if (text.startsWith('[ERROR]')) return 'error';
+    if (text.includes('WARNING') || text.includes('[WARN]')) return 'warning';
+    return 'info';
+  }
+
+  function setStatus(state, label) {
+    const dot = document.getElementById('statusDot');
+    dot.className = 'status-dot ' + state;
+    document.getElementById('statusLabel').textContent = label;
+  }
+
+  // ── Step 1 ────────────────────────────────────────────────────────────────
+  function runStep1() {
+    const url = getUrl();
+    if (!url) return;
+
+    if (activeEventSource) { activeEventSource.close(); }
+
+    clearLog();
+    setStatus('running', 'step 1 in esecuzione...');
+    document.getElementById('logLabel').textContent = 'Step 1 — Scraping';
+    switchTab('log');
+
+    const params = new URLSearchParams({
+      url,
+      single_page: isSinglePage(),
+      no_files:    isNoFiles(),
+      overwrite:   isOverwrite(),
+      max_depth:   getMaxDepth(),
+    });
+
+    activeEventSource = new EventSource(`/pipeline/stream/step1?${params}`);
+
+    activeEventSource.onmessage = (e) => {
+      const text = e.data;
+      appendLog(text);
+      if (text === '[EXIT]') {
+        activeEventSource.close();
+        activeEventSource = null;
+        // Auto-load file tab
+        const isDone = text.includes('[DONE]') || document.getElementById('logPanel')
+          .innerText.includes('[DONE]');
+        setStatus('done', 'step 1 completato');
+        document.getElementById('logLabel').textContent = 'Step 1 completato';
+        // Ricarica lista file automaticamente
+        if (currentDomain) loadFilesBackground();
+      }
+    };
+
+    activeEventSource.onerror = () => {
+      setStatus('error', 'errore connessione');
+      appendLog('[ERROR] Connessione SSE interrotta');
+      activeEventSource.close();
+      activeEventSource = null;
+    };
+  }
+
+  // Detect [EXIT] inside onmessage properly
+  // (override to catch [EXIT] correctly)
+  const _origRunStep1 = runStep1;
+
+  // ── Pipeline 2-3-4 ────────────────────────────────────────────────────────
+  function runPipeline() {
+    const url = getUrl();
+    if (!url) return;
+
+    if (activeEventSource) { activeEventSource.close(); }
+
+    clearLog();
+    setStatus('running', 'pipeline in esecuzione...');
+    document.getElementById('logLabel').textContent = 'Pipeline (step 2 → 3)';
+    switchTab('log');
+
+    const params = new URLSearchParams({
+      url,
+      steps:     '2,3',
+      no_files:  isNoFiles(),
+      overwrite: isOverwrite(),
+    });
+
+    activeEventSource = new EventSource(`/pipeline/stream/pipeline?${params}`);
+
+    activeEventSource.onmessage = (e) => {
+      const text = e.data;
+      if (text !== '[EXIT]') appendLog(text);
+      if (text === '[EXIT]') {
+        activeEventSource.close();
+        activeEventSource = null;
+        setStatus('done', 'pipeline completata');
+        document.getElementById('logLabel').textContent = 'Pipeline completata';
+      }
+    };
+
+    activeEventSource.onerror = () => {
+      setStatus('error', 'errore connessione');
+      appendLog('[ERROR] Connessione SSE interrotta');
+      activeEventSource.close();
+      activeEventSource = null;
+    };
+  }
+
+  // ── Files ─────────────────────────────────────────────────────────────────
+  async function loadFilesBackground() {
+    if (currentDomain) await _fetchFiles(currentDomain);
+  }
+
+  async function loadFiles() {
+    if (!currentDomain) {
+      // Prova a derivarlo dall'input
+      const url = getUrl();
+      currentDomain = domainFromUrl(url);
+    }
+    if (!currentDomain) {
+      document.getElementById('filesList').innerHTML =
+        '<div class="empty-state"><div class="icon">⚠️</div><div class="msg">Inserisci prima un URL valido</div></div>';
+      return;
+    }
+    await _fetchFiles(currentDomain);
+  }
+
+  async function _fetchFiles(domain) {
+    const list = document.getElementById('filesList');
+    list.innerHTML = '<div class="empty-state"><div class="icon"><span class="spinner"></span></div><div class="msg">Caricamento...</div></div>';
+
+    try {
+      const res = await fetch(`/files/list/${encodeURIComponent(domain)}`);
+      if (!res.ok) throw new Error(res.statusText);
+      const data = await res.json();
+      allFiles = data.files;
+
+      // Inizializza selectedSet con i file attualmente attivi
+      selectedSet = new Set(allFiles.filter(f => f.selected).map(f => f.filename));
+
+      renderFiles(allFiles);
+      updateFilesCount();
+    } catch (e) {
+      list.innerHTML = `<div class="empty-state"><div class="icon">❌</div><div class="msg">Errore: ${e.message}</div></div>`;
+    }
+  }
+
+  function renderFiles(files) {
+    const list = document.getElementById('filesList');
+    const query = document.getElementById('filesSearch').value.toLowerCase();
+
+    const filtered = query
+      ? files.filter(f => f.filename.toLowerCase().includes(query))
+      : files;
+
+    if (!filtered.length) {
+      list.innerHTML = '<div class="empty-state"><div class="icon">📭</div><div class="msg">Nessun file trovato</div></div>';
+      return;
+    }
+
+    const mdFiles  = filtered.filter(f => f.file_type === 'markdown');
+    const docFiles = filtered.filter(f => f.file_type === 'document');
+
+    let html = '';
+
+    if (mdFiles.length) {
+      html += `<div class="file-group-header">📄 Pagine web (${mdFiles.length})</div>`;
+      html += mdFiles.map(f => fileItemHtml(f)).join('');
+    }
+    if (docFiles.length) {
+      html += `<div class="file-group-header">📎 Documenti (${docFiles.length})</div>`;
+      html += docFiles.map(f => fileItemHtml(f)).join('');
+    }
+
+    list.innerHTML = html;
+  }
+
+  function fileItemHtml(f) {
+    const isSelected = selectedSet.has(f.filename);
+    const ignoredClass = isSelected ? '' : 'ignored';
+    const badge = isSelected
+      ? '<span class="file-badge badge-active">attivo</span>'
+      : '<span class="file-badge badge-ignored">ignorato</span>';
+    const docBadge = f.file_type === 'document'
+      ? '<span class="file-badge badge-pdf">DOC</span>'
+      : '';
+    const icon = f.file_type === 'document' ? '📎' : '📄';
+    const size = formatSize(f.size_bytes);
+    const canPreview = f.file_type === 'markdown';
+
+    return `
+      <div class="file-item ${ignoredClass}" data-filename="${esc(f.filename)}">
+        <input type="checkbox" class="file-checkbox"
+               ${isSelected ? 'checked' : ''}
+               onchange="toggleFile('${esc(f.filename)}', this.checked)"
+               onclick="event.stopPropagation()">
+        <span class="file-icon">${icon}</span>
+        <span class="file-name" ${canPreview ? `onclick="previewFile('${esc(f.filename)}')" style="cursor:pointer;text-decoration:underline dotted"` : ''}>
+          ${esc(f.filename)}
+        </span>
+        ${docBadge}
+        ${badge}
+        <span class="file-size">${size}</span>
+      </div>`;
+  }
+
+  function toggleFile(filename, checked) {
+    if (checked) {
+      selectedSet.add(filename);
+    } else {
+      selectedSet.delete(filename);
+    }
+    // Aggiorna classe visuale della riga
+    const row = document.querySelector(`.file-item[data-filename="${CSS.escape(filename)}"]`);
+    if (row) {
+      row.classList.toggle('ignored', !checked);
+      const badge = row.querySelector('.file-badge:last-of-type');
+      if (badge) {
+        badge.className = checked ? 'file-badge badge-active' : 'file-badge badge-ignored';
+        badge.textContent = checked ? 'attivo' : 'ignorato';
+      }
+    }
+    updateFilesCount();
+  }
+
+  function toggleSelectAll(checked) {
+    allFiles.forEach(f => {
+      if (checked) selectedSet.add(f.filename);
+      else selectedSet.delete(f.filename);
+    });
+    renderFiles(allFiles);
+    updateFilesCount();
+  }
+
+  function filterFiles() {
+    renderFiles(allFiles);
+  }
+
+  function updateFilesCount() {
+    const total    = allFiles.length;
+    const selected = selectedSet.size;
+    document.getElementById('filesCount').textContent =
+      `${selected} / ${total} file selezionati`;
+  }
+
+  async function applySelection() {
+    if (!currentDomain) return;
+    const btn = document.querySelector('[onclick="applySelection()"]');
+    btn.disabled = true;
+    btn.textContent = '⏳ Applicando...';
+
+    try {
+      const res = await fetch('/files/apply-selection', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          domain: currentDomain,
+          selected_filenames: Array.from(selectedSet),
+        }),
+      });
+      const data = await res.json();
+      appendLog(`[INFO] Selezione applicata: ${data.moved_in} file attivati, ${data.moved_out} file ignorati`);
+      await _fetchFiles(currentDomain);
+      switchTab('files');
+    } catch (e) {
+      appendLog(`[ERROR] Errore nella selezione: ${e.message}`);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '✓ Applica selezione';
+    }
+  }
+
+  // ── Preview ───────────────────────────────────────────────────────────────
+  async function previewFile(filename) {
+    document.getElementById('previewTitle').textContent = filename;
+    document.getElementById('previewBody').textContent  = 'Caricamento...';
+    document.getElementById('previewModal').classList.add('open');
+
+    try {
+      const res = await fetch(`/files/preview/${encodeURIComponent(currentDomain)}/${encodeURIComponent(filename)}`);
+      const data = await res.json();
+      document.getElementById('previewBody').textContent = data.content;
+    } catch (e) {
+      document.getElementById('previewBody').textContent = `Errore: ${e.message}`;
+    }
+  }
+
+  function closePreview(e) {
+    if (!e || e.target === document.getElementById('previewModal')) {
+      document.getElementById('previewModal').classList.remove('open');
+    }
+  }
+
+  // ── Domains list ──────────────────────────────────────────────────────────
+  async function loadDomains() {
+    try {
+      const res  = await fetch('/files/domains');
+      const data = await res.json();
+      const el   = document.getElementById('domainList');
+      if (!data.domains.length) {
+        el.textContent = 'Nessun sito ancora scansionato';
+        return;
+      }
+      el.innerHTML = data.domains.map(d =>
+        `<div style="padding:4px 0;border-bottom:1px solid var(--border);cursor:pointer"
+              onclick="selectDomain('${esc(d)}')"
+              class="toggle-row">
+           <span style="color:var(--accent)">${esc(d)}</span>
+           <span style="font-size:10px;color:var(--text-muted)">→</span>
+         </div>`
+      ).join('');
+    } catch (e) {
+      document.getElementById('domainList').textContent = 'Errore caricamento';
+    }
+  }
+
+  function selectDomain(domain) {
+    currentDomain = domain;
+    // Popola l'URL field se vuoto
+    const urlInput = document.getElementById('urlInput');
+    if (!urlInput.value) {
+      urlInput.value = 'https://' + domain;
+      updateAll();
+    }
+    switchTab('files');
+    loadFiles();
+  }
+
+  // ── Utils ─────────────────────────────────────────────────────────────────
+  function esc(str) {
+    return String(str)
+      .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+      .replace(/>/g,'&gt;').replace(/"/g,'&quot;')
+      .replace(/'/g,'&#39;');
+  }
+
+  function formatSize(bytes) {
+    if (bytes < 1024)       return bytes + 'B';
+    if (bytes < 1024*1024)  return (bytes/1024).toFixed(1) + 'KB';
+    return (bytes/1024/1024).toFixed(1) + 'MB';
+  }
+</script>
+</body>
+</html>
