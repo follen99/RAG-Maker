@@ -28,9 +28,9 @@ Step 9 (nuovo): rescue del testo nascosto in <button> e <summary>
       • testo < 15 caratteri (icone, "+" , "▼", ecc.)
       • già gestiti dalla logica di espansione accordion (step 2)
 """
-
-CRAWLER_JS_CODE = """
-await (async () => {
+# ho rimosso await per risolvere l'errore "Playwright execution error: Page.evaluate: SyntaxError: Invalid or unexpected token"
+CRAWLER_JS_CODE = r"""
+(async () => {
     const sleep = ms => new Promise(r => setTimeout(r, ms));
 
     // ── 0. ATTENDI IL DOM ────────────────────────────────────────────────────
@@ -365,6 +365,184 @@ await (async () => {
             } catch (_) {}
         });
     }
+
+    // -- 10. INLINE DOWNLOAD LINKS --
+    //
+    // OBIETTIVO: per ogni elemento scaricabile trovato nel DOM, inietta un
+    // nodo testo inline con l'URL assoluto subito dopo il blocco di testo
+    // contestuale. Questo permette al chunker (step 2) di associare
+    // naturalmente il link al testo che lo descrive.
+    //
+    // OUTPUT nel markdown:
+    //   Descrizione del servizio
+    //   Modulo: https://esempio.it/downloads/file.pdf
+    //   (linea vuota per aiutare il chunking)
+    //
+    // CASI COPERTI:
+    //   A. <a href="...pdf"> statici
+    //   B. <a> senza estensione ma con Content-Disposition (non rilevabile
+    //      lato DOM - esclusi, gestiti da Playwright)
+    //   C. <button data-href|data-url|data-file|data-link="...">
+    //   D. <button> o <a> dentro un container che ha un attributo href/data-*
+    //      su un antenato (pattern CMS: wrapper clickable)
+    //   E. <button> senza href dove l'URL e' ricavabile da un <a> sibling
+    //      nello stesso container padre (pattern: card con testo + button)
+
+    const DOWNLOADABLE_EXTS = [
+        '.pdf', '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx',
+        '.zip', '.rar', '.gz', '.tar', '.7z',
+        '.odt', '.ods', '.odp', '.csv',
+    ];
+
+    const isDownloadableUrl = url => {
+        if (!url) return false;
+        const clean = url.split('?')[0].split('#')[0].toLowerCase();
+        return DOWNLOADABLE_EXTS.some(ext => clean.endsWith(ext));
+    };
+
+    // Risolve un href relativo in URL assoluto
+    const toAbsolute = href => {
+        try {
+            return new URL(href, document.baseURI).href;
+        } catch (_) {
+            return null;
+        }
+    };
+
+    // Estrae l'URL scaricabile da un elemento, con fallback progressivi
+    const extractDownloadUrl = el => {
+        // 1. href diretto
+        const href = el.getAttribute('href');
+        if (href && isDownloadableUrl(href)) return toAbsolute(href);
+
+        // 2. data-href, data-url, data-file, data-link, data-src, data-download
+        const dataAttrs = ['data-href', 'data-url', 'data-file',
+                           'data-link', 'data-src', 'data-download'];
+        for (const attr of dataAttrs) {
+            const val = el.getAttribute(attr);
+            if (val && isDownloadableUrl(val)) return toAbsolute(val);
+        }
+
+        // 3. Antenato con href scaricabile (wrapper clickable)
+        let ancestor = el.parentElement;
+        for (let i = 0; i < 4 && ancestor; i++) {
+            const aHref = ancestor.getAttribute('href');
+            if (aHref && isDownloadableUrl(aHref)) return toAbsolute(aHref);
+            for (const attr of dataAttrs) {
+                const val = ancestor.getAttribute(attr);
+                if (val && isDownloadableUrl(val)) return toAbsolute(val);
+            }
+            ancestor = ancestor.parentElement;
+        }
+
+        // 4. <a> sibling nello stesso container (pattern: card con button)
+        const parent = el.parentElement;
+        if (parent) {
+            const siblingA = parent.querySelector('a[href]');
+            if (siblingA) {
+                const sibHref = siblingA.getAttribute('href');
+                if (sibHref && isDownloadableUrl(sibHref)) return toAbsolute(sibHref);
+            }
+        }
+
+        return null;
+    };
+
+    // Trova il blocco di testo contestuale piu' vicino all'elemento
+    // (il container padre piu' prossimo che abbia testo significativo)
+    const findContextBlock = el => {
+        let node = el.parentElement;
+        for (let i = 0; i < 6 && node && node !== document.body; i++) {
+            const text = (node.innerText || node.textContent || '').trim();
+            // Blocco valido: ha testo > 20 char oltre al testo del bottone stesso
+            const elText = (el.innerText || el.textContent || '').trim();
+            const contextText = text.replace(elText, '').trim();
+            if (contextText.length > 20) return node;
+            node = node.parentElement;
+        }
+        return el.parentElement;
+    };
+
+    // Label da usare come prefisso - usa il testo del link/button se informativo,
+    // altrimenti "Documento"
+    const GENERIC_LABELS = new Set([
+        'scarica', 'download', 'scarica pdf', 'download pdf',
+        'apri', 'open', 'clicca qui', 'click here', 'qui', 'here',
+        'pdf', 'doc', 'file', 'allegato',
+    ]);
+
+    const extractLabel = (el, fallbackFilename) => {
+        const raw = (el.innerText || el.textContent || '').trim()
+            .replace(/\s+/g, ' ')
+            .toLowerCase();
+        if (raw && raw.length > 2 && !GENERIC_LABELS.has(raw)) {
+            // Capitalizza prima lettera
+            return raw.charAt(0).toUpperCase() + raw.slice(1);
+        }
+        // Usa il nome file senza estensione come label
+        if (fallbackFilename) {
+            return fallbackFilename
+                .replace(/[-_]/g, ' ')
+                .replace(/\.[^.]+$/, '')
+                .trim();
+        }
+        return 'Documento';
+    };
+
+    // Set per evitare di iniettare lo stesso URL piu' volte nella stessa pagina
+    const injectedUrls = new Set();
+
+    // Candidati: tutti i <a> e <button> nel DOM
+    document.querySelectorAll('a, button').forEach(el => {
+        try {
+            // Salta elementi in contesti noise (cookie, chat, gdpr, ecc.)
+            if (shouldSkip(el)) return;
+            if (el.closest(
+                'header, footer, nav, aside, ' +
+                '[role="navigation"], [role="banner"], [role="contentinfo"], ' +
+                '[id*="menu"], [id*="header"], [id*="footer"], [id*="nav"], ' +
+                '[class*="menu"], [class*="header"], [class*="footer"], ' +
+                '[class*="nav"], [class*="sidebar"], [class*="breadcrumb"]'
+            )) return;
+            // Salta elementi dentro header, footer, nav, sidebar
+            if (el.closest('header, footer, nav, aside, [role="navigation"], [role="banner"], [id*="menu"], [class*="menu"], [class*="sidebar"], [class*="header"], [class*="footer"]')) return;
+
+            const dlUrl = extractDownloadUrl(el);
+            if (!dlUrl) return;
+            if (injectedUrls.has(dlUrl)) {
+                // URL gia' iniettato: rimuovi solo l'elemento originale
+                // senza aggiungere un secondo blocco
+                el.remove();
+                return;
+            }
+            injectedUrls.add(dlUrl);
+
+            // Estrai label e filename per il testo iniettato
+            const filename = dlUrl.split('/').pop().split('?')[0];
+            const label = extractLabel(el, filename);
+
+            // Crea il nodo di testo da iniettare
+            // Formato: "Label: URL\n" + paragrafo vuoto per il chunker
+            const wrapper = document.createElement('p');
+            wrapper.className = 'injected-download-ref';
+            wrapper.textContent = `${label}: ${dlUrl}`;
+
+            // Paragrafo vuoto per separazione chunk
+            const spacer = document.createElement('p');
+            spacer.className = 'injected-download-spacer';
+            spacer.innerHTML = '&nbsp;';
+
+            // Inserisci dopo il blocco contestuale
+            const contextBlock = findContextBlock(el);
+            contextBlock.insertAdjacentElement('afterend', spacer);
+            contextBlock.insertAdjacentElement('afterend', wrapper);
+
+            // Rimuovi l'elemento originale (bottone/link) per evitare
+            // che markdownify lo trasformi in un link orfano senza contesto
+            el.remove();
+
+        } catch (_) {}
+    });
 
 })();
 """

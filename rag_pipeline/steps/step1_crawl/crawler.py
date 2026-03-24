@@ -113,7 +113,7 @@ class CrawlerStep:
     def _run_config(self) -> CrawlerRunConfig:
         return CrawlerRunConfig(
             word_count_threshold=0,
-            excluded_tags=[],
+            excluded_tags=["nav", "header", "footer", "aside"],  # ← aggiungi questo
             remove_overlay_elements=False,
             page_timeout=30000,
             wait_for_timeout=5000,
@@ -441,9 +441,9 @@ class CrawlerStep:
                 # Inietta il JS di espansione (stesso usato da crawl4ai)
                 from .js_scripts import CRAWLER_JS_CODE
                 # CRAWLER_JS_CODE è una IIFE async — lo wrappa in una chiamata diretta
-                js_unwrapped = CRAWLER_JS_CODE.strip()
                 try:
-                    await page.evaluate(js_unwrapped)
+                    await page.add_script_tag(content=CRAWLER_JS_CODE.strip())
+                    await page.wait_for_timeout(1000)
                 except Exception as e:
                     logger.debug(f"[INTERCEPT] JS injection warning: {e}")
 
