@@ -40,8 +40,11 @@ class EmbeddingStep:
         logger.info("--- STEP 3: Embedding & Vector DB (Qdrant Hybrid) ---")
 
         if self.overwrite:
-            logger.info("[Embedding] Modalità overwrite — reset embedded=0 per tutti i chunk.")
+            logger.info("[Embedding] Modalità overwrite — reset embedded=0 per tutti i chunk e pulizia DB vettoriale.")
             self._registry.reset_embed_status()
+            import shutil
+            if os.path.exists(self.vector_db_dir):
+                shutil.rmtree(self.vector_db_dir)
 
         # ── Recupera i chunk non ancora embeddati tramite ChunkLoader ─────────
         pending_docs = self._chunk_loader.get_documents(
