@@ -1,20 +1,48 @@
-# Refactoring Report — GUI RAG Pipeline
+# Changelog — GUI RAG Pipeline (2026-03-25)
 
-## File modificati
+## File modificati in questa chat
 
-| File | Tipo di modifica |
-|------|-----------------|
-| `config.py` | **nuovo** |
-| `server.py` | aggiornato |
-| `services/runner.py` | refactor |
-| `services/file_manager.py` | refactor + nuove funzioni |
-| `routers/files.py` | aggiornato + nuovi endpoint |
-| `routers/pipeline.py` | pulizia |
-| `templates/index.html` | refactor JS + nuove funzionalità UI |
+- `gui/services/runner.py`
+- `gui/routers/pipeline.py`
+- `gui/templates/index.html`
 
 ---
 
-## Correzioni applicate
+## Modifiche applicate in questa chat
+
+1. Chat server readiness + stati
+   - `start_chat_server` attende readiness su `/api/status` (timeout 20s).
+   - Endpoint `POST /pipeline/chat-server/start` restituisce:
+     - `started_ready`, `already_running_ready`, `already_running_not_ready`, `startup_timeout`.
+   - Endpoint `GET /pipeline/chat-server/readiness` e `GET /pipeline/chat-server/status` ritornano:
+     - `running`, `ready`, `pid`, `last_error`.
+
+2. Chat server restart in caso di cambio sito
+   - Stato frontend: `chatBoundUrl`, `chatBoundDomain`, `chatTransitionInProgress`.
+   - `selectDomain(domain)` ora imposta sempre `urlInput` con `https://domain` e chiama `updateAll()` + `loadFiles()`.
+   - `_ensureChatDomainConsistency(url, domain)` arresta e riavvia la chat se si cambia dominio.
+
+3. Log chat unificati
+   - `services/runner.py` cattura stdout/stderr chat in buffer circolare `_chat_server_logs`.
+   - nuovo endpoint `GET /pipeline/chat-server/logs?cursor=`.
+   - frontend `pollChatServerLogs` appende log chat nella tab Log.
+
+4. Rendering markdown chat sicuro
+   - `marked.js` + `DOMPurify` integrati in UI.
+   - `appendBotMessage` renderizza e sanitizza markdown.
+   - CSS aggiuntivo per formattazione markdown in bubble.
+
+5. Stato UI clear + domain info
+   - badge con stati: inattivo / avvio / attivo.
+   - al `ready`, viene mostrato `Chat attiva su: <domain>` e placeholder personalizzato.
+   - disabilitazione invio chat finché non pronto.
+
+---
+
+## Rimozioni
+
+- Tutte le informazioni relative alla versione precedente sono state rimosse.
+- Ora il changelog tiene solo il tracking delle modifiche di questa chat.
 
 ### 1. Path centralizzati in `config.py` (nuovo file)
 **Problema:** `RAG_PIPELINE_PATH` e i path correlati erano ricalcolati con `Path(__file__).parent.parent` in modo indipendente sia in `routers/files.py` che in `services/runner.py`.
@@ -90,8 +118,8 @@
 - L'editor markdown non include un diff/undo avanzato: il browser fornisce undo nativo nella textarea tramite Ctrl+Z.
 
 # Da implementare
-- migliore gestione dei siti, se clicco su un link diverso dal sito attuale bisogna ricaricare la chat su quei dati
-- attivare la chat solo quando è effettivamente attiva, attendere di piu
-- mostrare anche i log della chat
-- aggiungere diverse modalità di scraping
+- migliore gestione dei siti, se clicco su un link diverso dal sito attuale bisogna ricaricare la chat su quei dati fermando la chat e ricaricandola sui nuovi dati.
+- attivare la chat solo quando è effettivamente attiva, al momento dice "attiva" ma se invio un messaggio dopo poco si verifica un errore.
+- mostrare anche i log della chat, oltre a quelli degli step precedenti
 - supporto rendering markdown per la chat
+- voglio che quando clicco un sito sulla lista in absso dei siti disponibili, questo venga aggiornato anche nel campo di testo in alto "url del sito" (anche quando questo campo è già presente) e che la chat avviata e i files listati sia sempre relativa al sito collegato. la chat deve riportare un testo che fa capire quale sito sta effettivamente servendo

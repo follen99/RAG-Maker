@@ -16,6 +16,9 @@ from services.runner import (
     start_chat_server,
     stop_chat_server,
     is_chat_server_running,
+    is_chat_server_ready,
+    get_chat_server_pid,
+    get_chat_server_logs,
 )
 
 router = APIRouter(prefix="/pipeline", tags=["pipeline"])
@@ -71,8 +74,8 @@ async def stream_pipeline(
 
 @router.post("/chat-server/start")
 async def api_start_chat(req: ChatStartRequest):
-    success = await start_chat_server(req.url)
-    return {"status": "started" if success else "already_running"}
+    result = await start_chat_server(req.url)
+    return result
 
 
 @router.post("/chat-server/stop")
@@ -83,4 +86,28 @@ async def api_stop_chat():
 
 @router.get("/chat-server/status")
 async def api_status_chat():
-    return {"running": is_chat_server_running()}
+    running = is_chat_server_running()
+    ready, last_error = await is_chat_server_ready() if running else (False, None)
+    return {"running": running, "ready": ready, "pid": get_chat_server_pid(), "last_error": last_error}
+
+
+@router.get("/chat-server/readiness")
+async def api_readiness_chat():
+    running = is_chat_server_running()
+    ready, last_error = await is_chat_server_ready() if running else (False, None)
+    return {"running": running, "ready": ready, "pid": get_chat_server_pid(), "last_error": last_error}
+
+
+@router.get("/chat-server/logs")
+async def api_chat_server_logs(cursor: int = 0):
+    lines, next_cursor = await get_chat_server_logs(cursor)
+    running = is_chat_server_running()
+    ready, last_error = await is_chat_server_ready() if running else (False, None)
+    return {
+        "lines": lines,
+        "next_cursor": next_cursor,
+        "running": running,
+        "ready": ready,
+        "pid": get_chat_server_pid(),
+        "last_error": last_error,
+    }

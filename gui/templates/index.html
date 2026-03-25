@@ -183,6 +183,15 @@
     .chat-bubble { max-width: 75%; padding: 12px 16px; border-radius: 8px; font-size: 13px; line-height: 1.6; word-wrap: break-word; font-family: var(--sans); }
     .chat-msg-wrapper.user .chat-bubble { background: var(--accent-dim); border: 1px solid var(--accent); color: #fff; border-bottom-right-radius: 2px; }
     .chat-msg-wrapper.bot  .chat-bubble { background: var(--bg-card); border: 1px solid var(--border); color: var(--text); border-bottom-left-radius: 2px; }
+    .chat-bubble p { margin: 0 0 0.6em; }
+    .chat-bubble ul, .chat-bubble ol { margin: 0.5em 0 0.8em 1.1em; }
+    .chat-bubble li { margin-bottom: 0.3em; }
+    .chat-bubble pre { background: var(--bg); border: 1px solid var(--border); border-radius: 4px; padding: 10px; overflow-x: auto; margin: 0.5em 0; }
+    .chat-bubble code { background: var(--bg-panel); border: 1px solid var(--border); border-radius: 3px; padding: 1px 4px; font-family: var(--mono); font-size: 12px; }
+    .chat-bubble blockquote { border-left: 3px solid var(--accent); margin: 0.8em 0; padding: 6px 14px; color: var(--text-dim); }
+    .chat-bubble table { border-collapse: collapse; width: 100%; margin: 0.5em 0; }
+    .chat-bubble th, .chat-bubble td { border: 1px solid var(--border); padding: 6px 8px; }
+    .chat-bubble img { max-width: 100%; height: auto; }
     .chat-sources { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border-lit); font-size: 10px; font-family: var(--mono); color: var(--text-dim); }
     .chat-source-item { display: inline-block; background: var(--bg-panel); border: 1px solid var(--border); padding: 2px 6px; border-radius: 4px; margin: 2px 4px 2px 0; }
     .chat-input-area { display: flex; gap: 10px; padding: 16px 20px; background: var(--bg-panel); border-top: 1px solid var(--border); }
@@ -316,6 +325,7 @@
               <div class="msg">Avvia il server e scrivi un messaggio per testare il RAG.</div>
             </div>
           </div>
+          <div id="chatContext" style="font-size:11px;color:var(--text-dim);padding:8px 20px;">Chat non avviata</div>
           <div class="chat-input-area">
             <input type="text" id="chatInput" placeholder="Chiedi qualcosa alla knowledge base..." onkeypress="if(event.key==='Enter') sendChatMessage()" disabled>
             <button class="btn btn-primary" id="btnSendChat" onclick="sendChatMessage()" disabled>Invia ➢</button>
@@ -344,11 +354,16 @@
 const CHAT_API_BASE = window.location.protocol + '//' + window.location.hostname + ':5000/api';
 
 // ── State ─────────────────────────────────────────────────────────────────────
-let currentDomain     = '';
-let allFiles          = [];
-let selectedSet       = new Set();
-let activeEventSource = null;
-let chatServerRunning = false;
+let currentDomain           = '';
+let allFiles                = [];
+let selectedSet             = new Set();
+let activeEventSource       = null;
+let chatServerRunning       = false;
+let chatServerReady         = false;
+let chatBoundUrl            = '';
+let chatBoundDomain         = '';
+let chatTransitionInProgress = false;
+let chatLogCursor           = 0;
 
 // Stato del modal corrente
 let modal = { filename: '', content: '', isDirty: false, mode: 'view' };
@@ -357,7 +372,11 @@ let modal = { filename: '', content: '', isDirty: false, mode: 'view' };
 window.addEventListener('DOMContentLoaded', () => {
   loadDomains();
   checkChatServerStatus();
-  setInterval(checkChatServerStatus, 5000);
+  pollChatServerLogs();
+  setInterval(() => {
+    checkChatServerStatus();
+    pollChatServerLogs();
+  }, 5000);
 });
 
 // ── Utils ─────────────────────────────────────────────────────────────────────
@@ -385,6 +404,41 @@ async function _syncDomain(url) {
     const d = await r.json();
     if (d.domain) currentDomain = d.domain;
   } catch (_) {}
+}
+
+async function _ensureChatDomainConsistency(url, domain) {
+  if (!chatServerReady || !chatBoundDomain || !domain || domain === chatBoundDomain || chatTransitionInProgress) return;
+
+  chatTransitionInProgress = true;
+  appendLog(`[INFO] Dominio cambiato da ${chatBoundDomain} a ${domain}, riavvio chat in corso...`);
+
+  try {
+    await fetch('/pipeline/chat-server/stop', { method: 'POST' });
+    chatServerRunning = false;
+    chatServerReady = false;
+    chatBoundDomain = '';
+    chatBoundUrl = '';
+
+    const r = await fetch('/pipeline/chat-server/start', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url }),
+    });
+    const data = await r.json();
+
+    if (data.status === 'started_ready' || data.status === 'already_running_ready') {
+      chatBoundDomain = domain;
+      chatBoundUrl = url;
+      appendLog('[DONE] Server chat riavviato per dominio ' + domain);
+    } else {
+      appendLog('[ERROR] Riavvio chat fallito: ' + (data.last_error || data.status));
+    }
+  } catch (e) {
+    appendLog('[ERROR] Errore riavvio chat: ' + e.message);
+  } finally {
+    chatTransitionInProgress = false;
+    setTimeout(checkChatServerStatus, 1000);
+  }
 }
 
 // ── Update UI ─────────────────────────────────────────────────────────────────
@@ -415,6 +469,9 @@ function updateAll() {
   document.getElementById('btnStep1').disabled    = !valid;
   document.getElementById('btnPipeline').disabled = !valid;
   if (!chatServerRunning) document.getElementById('btnToggleChat').disabled = !valid;
+
+  // Controlla se la chat è attiva su un dominio diverso da quello selezionato.
+  if (valid) _ensureChatDomainConsistency(url, domain);
 }
 
 // ── Tabs ──────────────────────────────────────────────────────────────────────
@@ -427,7 +484,7 @@ function switchTab(name) {
 }
 
 // ── Log ───────────────────────────────────────────────────────────────────────
-function clearLog() { document.getElementById('logPanel').innerHTML = ''; }
+function clearLog() { document.getElementById('logPanel').innerHTML = ''; chatLogCursor = 0; }
 
 function appendLog(text) {
   const panel = document.getElementById('logPanel');
@@ -511,9 +568,18 @@ async function runPipeline() {
       document.getElementById('logLabel').textContent = 'Pipeline completata';
       if (wasChatRunning) {
         appendLog('[INFO] ⏳ Riavvio automatico del Server Chat...');
-        await fetch('/pipeline/chat-server/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url }) });
-        appendLog('[DONE] 🤖 Server Chat di nuovo operativo!');
-        appendBotMessage('🔄 Knowledge base aggiornata. I nuovi documenti sono stati caricati.');
+        const r = await fetch('/pipeline/chat-server/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url }) });
+        const d = await r.json();
+        if (d.status === 'started_ready' || d.status === 'already_running_ready') {
+          appendLog('[DONE] 🤖 Server Chat di nuovo operativo!');
+          appendBotMessage('🔄 Knowledge base aggiornata. I nuovi documenti sono stati caricati.');
+          chatBoundUrl = url;
+          chatBoundDomain = _domainLocal(url);
+        } else if (d.status === 'startup_timeout') {
+          appendLog('[ERROR] Riavvio server chat fallito: ' + (d.last_error || 'timeout'));
+        } else {
+          appendLog('[INFO] Stato server chat: ' + d.status);
+        }
       }
       setTimeout(checkChatServerStatus, 1500);
     } else {
@@ -776,35 +842,124 @@ async function loadDomains() {
 function selectDomain(domain) {
   currentDomain = domain;
   const ui = document.getElementById('urlInput');
-  if (!ui.value) { ui.value = 'https://' + domain; updateAll(); }
+  const newUrl = 'https://' + domain;
+
+  // Aggiorna sempre il campo URL, anche se già presente.
+  ui.value = newUrl;
+  updateAll();
+
+  // Forza ricarica file per dominio selezionato.
   switchTab('files');
   loadFiles();
+
+  // Se chat è in esecuzione, allinea il dominio effettivo
+  if (chatServerReady && chatBoundDomain && chatBoundDomain !== domain && !chatTransitionInProgress) {
+    _ensureChatDomainConsistency(newUrl, domain);
+  }
 }
+
 
 // ── Chat server ───────────────────────────────────────────────────────────────
 async function checkChatServerStatus() {
   try {
-    const r    = await fetch('/pipeline/chat-server/status');
+    const r    = await fetch('/pipeline/chat-server/readiness');
     const data = await r.json();
-    updateChatUI(data.running);
-  } catch (_) { updateChatUI(false); }
+    updateChatUI(data);
+    if (data.running && data.ready && !chatBoundDomain) {
+      const domain = _domainLocal(getUrl());
+      if (domain) {
+        chatBoundDomain = domain;
+        chatBoundUrl = getUrl();
+      }
+    }
+  } catch (_) {
+    updateChatUI({ running: false, ready: false });
+  }
 }
 
-function updateChatUI(running) {
+function updateChatUI({ running = false, ready = false, pid = null, last_error = null } = {}) {
   chatServerRunning = running;
+  chatServerReady = ready;
+
   const badge     = document.getElementById('chatServerBadge');
   const btnToggle = document.getElementById('btnToggleChat');
   const chatInput = document.getElementById('chatInput');
   const btnSend   = document.getElementById('btnSendChat');
 
-  if (running) {
-    badge.textContent = '● Attivo'; badge.style.color = 'var(--green)'; badge.style.borderColor = 'var(--green)'; badge.style.background = 'var(--green-dim)';
-    btnToggle.textContent = '◼ Ferma Server Chat'; btnToggle.className = 'btn'; btnToggle.style.color = 'var(--red)'; btnToggle.style.borderColor = 'var(--red)'; btnToggle.disabled = false;
-    chatInput.disabled = false; btnSend.disabled = false;
+  if (!running) {
+    badge.textContent = '○ Inattivo';
+    badge.style.color = 'var(--text-dim)';
+    badge.style.borderColor = 'var(--border)';
+    badge.style.background = 'var(--bg-card)';
+
+    btnToggle.textContent = '▶ Avvia Server Chat';
+    btnToggle.className = 'btn btn-primary';
+    btnToggle.removeAttribute('style');
+    btnToggle.disabled = !getUrl().startsWith('http');
+
+    chatInput.disabled = true;
+    btnSend.disabled = true;
+
+    const chatContext = document.getElementById('chatContext');
+    if (chatContext) chatContext.textContent = 'Chat non avviata. Seleziona un dominio e avvia.';
+  } else if (running && !ready) {
+    badge.textContent = '● Avvio...';
+    badge.style.color = 'var(--amber)';
+    badge.style.borderColor = 'var(--amber)';
+    badge.style.background = 'var(--amber-dim)';
+
+    btnToggle.textContent = '⏳ Attendo server...';
+    btnToggle.className = 'btn';
+    btnToggle.style.color = 'var(--text-dim)';
+    btnToggle.style.borderColor = 'var(--border)';
+    btnToggle.disabled = true;
+
+    chatInput.disabled = true;
+    btnSend.disabled = true;
+
+    const domain = chatBoundDomain || _domainLocal(getUrl()) || 'dominio non impostato';
+    const chatContext = document.getElementById('chatContext');
+    if (chatContext) chatContext.textContent = `Chat in avvio per: ${domain}`;
+    chatInput.placeholder = `Attendi avvio server per ${domain}...`;
   } else {
-    badge.textContent = '○ Inattivo'; badge.style.color = 'var(--text-dim)'; badge.style.borderColor = 'var(--border)'; badge.style.background = 'var(--bg-card)';
-    btnToggle.textContent = '▶ Avvia Server Chat'; btnToggle.className = 'btn btn-primary'; btnToggle.removeAttribute('style'); btnToggle.disabled = !getUrl().startsWith('http');
-    chatInput.disabled = true; btnSend.disabled = true;
+    const domain = chatBoundDomain || _domainLocal(getUrl()) || 'dominio non impostato';
+    badge.textContent = `● Attivo (${domain})`;
+    badge.style.color = 'var(--green)';
+    badge.style.borderColor = 'var(--green)';
+    badge.style.background = 'var(--green-dim)';
+
+    btnToggle.textContent = '◼ Ferma Server Chat';
+    btnToggle.className = 'btn';
+    btnToggle.style.color = 'var(--red)';
+    btnToggle.style.borderColor = 'var(--red)';
+    btnToggle.disabled = false;
+
+    chatInput.disabled = false;
+    btnSend.disabled = false;
+
+    const chatContext = document.getElementById('chatContext');
+    if (chatContext) chatContext.textContent = `Chat attiva su: ${domain}`;
+    chatInput.placeholder = `Chiedi qualcosa alla knowledge base di ${domain}...`;
+  }
+
+  if (running && !ready && last_error) {
+    appendLog('[WARNING] Server chat in esecuzione ma non pronto: ' + last_error);
+  }
+}
+
+async function pollChatServerLogs() {
+  try {
+    const r = await fetch('/pipeline/chat-server/logs?cursor=' + chatLogCursor);
+    if (!r.ok) return;
+    const data = await r.json();
+    if (Array.isArray(data.lines) && data.lines.length) {
+      for (const line of data.lines) {
+        appendLog('[CHAT] ' + line);
+      }
+      chatLogCursor = data.next_cursor;
+    }
+  } catch (e) {
+    // non blocchiamo l'interfaccia in caso di problemi temporanei
   }
 }
 
@@ -812,15 +967,44 @@ async function toggleChatServer() {
   const url = getUrl();
   const btn = document.getElementById('btnToggleChat');
   btn.disabled = true;
+
   if (chatServerRunning) {
     btn.textContent = 'Arresto...';
     await fetch('/pipeline/chat-server/stop', { method: 'POST' });
+    chatBoundUrl = '';
+    chatBoundDomain = '';
+    chatServerReady = false;
+    appendLog('[INFO] Server chat arrestato.');
   } else {
     if (!url) { btn.disabled = false; return; }
     btn.textContent = 'Avvio...';
-    await fetch('/pipeline/chat-server/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url }) });
-    setTimeout(() => appendBotMessage('🤖 Server chat avviato. Come posso aiutarti?'), 2500);
+
+    try {
+      const r = await fetch('/pipeline/chat-server/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url }),
+      });
+      const data = await r.json();
+
+      if (data.status === 'started_ready' || data.status === 'already_running_ready') {
+        appendLog('[DONE] Server chat pronto.');
+        appendBotMessage('🤖 Server chat pronto. Come posso aiutarti?');
+        chatBoundUrl = url;
+        chatBoundDomain = _domainLocal(url);
+      } else if (data.status === 'already_running_not_ready') {
+        appendLog('[INFO] Server chat già in esecuzione, in attesa readiness...');
+      } else if (data.status === 'startup_timeout') {
+        appendLog('[ERROR] Impossibile avviare server chat: ' + (data.last_error || 'timeout'));
+      } else {
+        appendLog('[INFO] Stato avvio: ' + data.status);
+      }
+
+    } catch (e) {
+      appendLog('[ERROR] Errore nell’avvio server chat: ' + e.message);
+    }
   }
+
   setTimeout(checkChatServerStatus, 1000);
 }
 
@@ -857,7 +1041,11 @@ function appendBotMessage(text, sources) {
     const u = [...new Set(sources.map(s => s.url || s.source))];
     src = '<div class="chat-sources">Sorgenti:<br>' + u.map(s => `<span class="chat-source-item">${esc(s)}</span>`).join('') + '</div>';
   }
-  _insertChat(`<div class="chat-msg-wrapper bot"><div class="chat-bubble">${text.replace(/\n/g,'<br>')}${src}</div></div>`);
+
+  const markdown = text || '';
+  const html = DOMPurify.sanitize(marked.parse(markdown));
+
+  _insertChat(`<div class="chat-msg-wrapper bot"><div class="chat-bubble">${html}${src}</div></div>`);
 }
 
 function appendTypingIndicator() {
