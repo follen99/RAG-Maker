@@ -6,8 +6,10 @@
   <title>RAG Pipeline</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet">
+  <!-- marked.js per rendering markdown, DOMPurify per sanitizzazione XSS -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/9.1.6/marked.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.6/purify.min.js"></script>
   <style>
-    /* ── Reset & Variables ─────────────────────────────────────────────── */
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
     :root {
@@ -32,531 +34,181 @@
       --sans:       'Syne', sans-serif;
     }
 
-    html, body {
-      height: 100%;
-      background: var(--bg);
-      color: var(--text);
-      font-family: var(--mono);
-      font-size: 13px;
-      line-height: 1.6;
-    }
+    html, body { height: 100%; background: var(--bg); color: var(--text); font-family: var(--mono); font-size: 13px; line-height: 1.6; }
 
-    /* ── Layout ────────────────────────────────────────────────────────── */
-    .app {
-      display: grid;
-      grid-template-rows: 52px 1fr;
-      height: 100vh;
-      overflow: hidden;
-    }
+    .app { display: grid; grid-template-rows: 52px 1fr; height: 100vh; overflow: hidden; }
 
-    header {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-      padding: 0 24px;
-      background: var(--bg-panel);
-      border-bottom: 1px solid var(--border);
-      z-index: 10;
-    }
-
-    header .logo {
-      font-family: var(--sans);
-      font-size: 15px;
-      font-weight: 800;
-      letter-spacing: -0.02em;
-      color: #fff;
-    }
-
+    /* Header */
+    header { display: flex; align-items: center; gap: 16px; padding: 0 24px; background: var(--bg-panel); border-bottom: 1px solid var(--border); z-index: 10; }
+    header .logo { font-family: var(--sans); font-size: 15px; font-weight: 800; letter-spacing: -0.02em; color: #fff; }
     header .logo span { color: var(--accent); }
-
-    header .status-dot {
-      width: 7px; height: 7px;
-      border-radius: 50%;
-      background: var(--text-muted);
-      transition: background 0.3s;
-    }
+    header .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-muted); transition: background 0.3s; }
     header .status-dot.running { background: var(--amber); box-shadow: 0 0 6px var(--amber); animation: pulse 1s infinite; }
     header .status-dot.done    { background: var(--green); box-shadow: 0 0 6px var(--green); }
     header .status-dot.error   { background: var(--red);   box-shadow: 0 0 6px var(--red); }
-
     @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+    header .status-label { font-size: 11px; color: var(--text-dim); }
 
-    header .status-label {
-      font-size: 11px;
-      color: var(--text-dim);
-    }
+    .main { display: grid; grid-template-columns: 340px 1fr; overflow: hidden; }
 
-    .main {
-      display: grid;
-      grid-template-columns: 340px 1fr;
-      overflow: hidden;
-    }
+    /* Sidebar */
+    .sidebar { display: flex; flex-direction: column; background: var(--bg-panel); border-right: 1px solid var(--border); overflow-y: auto; overflow-x: hidden; }
+    .section { border-bottom: 1px solid var(--border); padding: 18px 20px; }
+    .section-title { font-family: var(--sans); font-size: 10px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-dim); margin-bottom: 14px; }
 
-    /* ── Left panel ────────────────────────────────────────────────────── */
-    .sidebar {
-      display: flex;
-      flex-direction: column;
-      background: var(--bg-panel);
-      border-right: 1px solid var(--border);
-      overflow-y: auto;
-      overflow-x: hidden;
-    }
-
-    .section {
-      border-bottom: 1px solid var(--border);
-      padding: 18px 20px;
-    }
-
-    .section-title {
-      font-family: var(--sans);
-      font-size: 10px;
-      font-weight: 600;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      color: var(--text-dim);
-      margin-bottom: 14px;
-    }
-
-    /* ── Form Controls ─────────────────────────────────────────────────── */
-    label {
-      display: block;
-      font-size: 11px;
-      color: var(--text-dim);
-      margin-bottom: 5px;
-    }
-
-    input[type="text"], input[type="number"], select {
-      width: 100%;
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      color: var(--text);
-      font-family: var(--mono);
-      font-size: 12px;
-      padding: 8px 10px;
-      outline: none;
-      transition: border-color 0.2s;
-      margin-bottom: 12px;
-    }
-
-    input[type="text"]:focus, input[type="number"]:focus {
-      border-color: var(--accent);
-    }
-
-    .toggle-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 6px 0;
-      color: var(--text);
-      font-size: 12px;
-      cursor: pointer;
-    }
-
+    /* Form */
+    label { display: block; font-size: 11px; color: var(--text-dim); margin-bottom: 5px; }
+    input[type="text"], input[type="number"], select { width: 100%; background: var(--bg-card); border: 1px solid var(--border); border-radius: 4px; color: var(--text); font-family: var(--mono); font-size: 12px; padding: 8px 10px; outline: none; transition: border-color 0.2s; margin-bottom: 12px; }
+    input[type="text"]:focus, input[type="number"]:focus { border-color: var(--accent); }
+    .toggle-row { display: flex; align-items: center; justify-content: space-between; padding: 6px 0; color: var(--text); font-size: 12px; cursor: pointer; }
     .toggle-row:hover { color: #fff; }
-
-    /* Custom toggle switch */
-    .toggle {
-      position: relative;
-      width: 36px; height: 20px;
-      flex-shrink: 0;
-    }
-
+    .toggle { position: relative; width: 36px; height: 20px; flex-shrink: 0; }
     .toggle input { opacity: 0; width: 0; height: 0; }
+    .toggle-track { position: absolute; inset: 0; background: var(--bg-card); border: 1px solid var(--border); border-radius: 20px; transition: all 0.2s; cursor: pointer; }
+    .toggle-track::after { content: ''; position: absolute; left: 3px; top: 50%; transform: translateY(-50%); width: 12px; height: 12px; border-radius: 50%; background: var(--text-muted); transition: all 0.2s; }
+    .toggle input:checked + .toggle-track { background: var(--accent-dim); border-color: var(--accent); }
+    .toggle input:checked + .toggle-track::after { left: calc(100% - 15px); background: var(--accent); }
 
-    .toggle-track {
-      position: absolute;
-      inset: 0;
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: 20px;
-      transition: all 0.2s;
-      cursor: pointer;
-    }
-
-    .toggle-track::after {
-      content: '';
-      position: absolute;
-      left: 3px; top: 50%;
-      transform: translateY(-50%);
-      width: 12px; height: 12px;
-      border-radius: 50%;
-      background: var(--text-muted);
-      transition: all 0.2s;
-    }
-
-    .toggle input:checked + .toggle-track {
-      background: var(--accent-dim);
-      border-color: var(--accent);
-    }
-
-    .toggle input:checked + .toggle-track::after {
-      left: calc(100% - 15px);
-      background: var(--accent);
-    }
-
-    /* ── Command preview ───────────────────────────────────────────────── */
-    .cmd-preview {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      padding: 10px 12px;
-      font-size: 11px;
-      color: var(--accent);
-      word-break: break-all;
-      margin-bottom: 14px;
-      min-height: 40px;
-      line-height: 1.8;
-    }
-
-    .cmd-preview .cmd-arg { color: var(--amber); }
+    /* Command preview */
+    .cmd-preview { background: var(--bg); border: 1px solid var(--border); border-radius: 4px; padding: 10px 12px; font-size: 11px; color: var(--accent); word-break: break-all; margin-bottom: 14px; min-height: 40px; line-height: 1.8; }
+    .cmd-preview .cmd-arg  { color: var(--amber); }
     .cmd-preview .cmd-flag { color: var(--green); }
 
-    /* ── Buttons ───────────────────────────────────────────────────────── */
-    .btn {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 7px;
-      width: 100%;
-      padding: 9px 16px;
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      font-family: var(--mono);
-      font-size: 12px;
-      font-weight: 500;
-      cursor: pointer;
-      transition: all 0.15s;
-      text-align: center;
-      background: var(--bg-card);
-      color: var(--text);
-      margin-bottom: 8px;
-    }
-
+    /* Buttons */
+    .btn { display: flex; align-items: center; justify-content: center; gap: 7px; width: 100%; padding: 9px 16px; border: 1px solid var(--border); border-radius: 4px; font-family: var(--mono); font-size: 12px; font-weight: 500; cursor: pointer; transition: all 0.15s; text-align: center; background: var(--bg-card); color: var(--text); margin-bottom: 8px; }
     .btn:hover { border-color: var(--border-lit); background: var(--bg-hover); color: #fff; }
     .btn:disabled { opacity: 0.4; cursor: not-allowed; }
-
-    .btn-primary {
-      background: var(--accent-dim);
-      border-color: var(--accent);
-      color: #93c5fd;
-    }
+    .btn-primary { background: var(--accent-dim); border-color: var(--accent); color: #93c5fd; }
     .btn-primary:hover { background: #1e40af; color: #fff; }
-
-    .btn-green {
-      background: var(--green-dim);
-      border-color: var(--green);
-      color: #86efac;
-    }
+    .btn-green { background: var(--green-dim); border-color: var(--green); color: #86efac; }
     .btn-green:hover { background: #166534; color: #fff; }
+    .btn-sm { padding: 5px 10px; font-size: 11px; margin-bottom: 0; width: auto; }
 
-    .btn-sm {
-      padding: 5px 10px;
-      font-size: 11px;
-      margin-bottom: 0;
-      width: auto;
-    }
-
-    /* ── Right panel ───────────────────────────────────────────────────── */
-    .content {
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-    }
-
-    .tab-bar {
-      display: flex;
-      border-bottom: 1px solid var(--border);
-      background: var(--bg-panel);
-      padding: 0 20px;
-      gap: 2px;
-      flex-shrink: 0;
-    }
-
-    .tab {
-      padding: 12px 16px;
-      font-size: 11px;
-      color: var(--text-dim);
-      cursor: pointer;
-      border-bottom: 2px solid transparent;
-      transition: all 0.2s;
-      white-space: nowrap;
-    }
-
+    /* Content / tabs */
+    .content { display: flex; flex-direction: column; overflow: hidden; }
+    .tab-bar { display: flex; border-bottom: 1px solid var(--border); background: var(--bg-panel); padding: 0 20px; gap: 2px; flex-shrink: 0; }
+    .tab { padding: 12px 16px; font-size: 11px; color: var(--text-dim); cursor: pointer; border-bottom: 2px solid transparent; transition: all 0.2s; white-space: nowrap; }
     .tab:hover { color: var(--text); }
     .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
-
-    .tab-content {
-      flex: 1;
-      overflow: hidden;
-      display: none;
-    }
+    .tab-content { flex: 1; overflow: hidden; display: none; }
     .tab-content.active { display: flex; flex-direction: column; }
 
-    /* ── Log terminal ──────────────────────────────────────────────────── */
-    .log-panel {
-      flex: 1;
-      overflow-y: auto;
-      padding: 16px 20px;
-      background: var(--bg);
-    }
-
-    .log-line {
-      display: block;
-      padding: 1px 0;
-      font-size: 12px;
-      line-height: 1.7;
-      white-space: pre-wrap;
-      word-break: break-all;
-      color: var(--text);
-      border-bottom: 1px solid transparent;
-    }
-
+    /* Log */
+    .log-panel { flex: 1; overflow-y: auto; padding: 16px 20px; background: var(--bg); }
+    .log-line { display: block; padding: 1px 0; font-size: 12px; line-height: 1.7; white-space: pre-wrap; word-break: break-all; }
     .log-line.info    { color: var(--text); }
     .log-line.cmd     { color: var(--accent); font-weight: 700; margin-bottom: 8px; }
-    .log-line.done    { color: var(--green); font-weight: 700; margin-top: 8px; }
-    .log-line.error   { color: var(--red); font-weight: 700; }
+    .log-line.done    { color: var(--green);  font-weight: 700; margin-top: 8px; }
+    .log-line.error   { color: var(--red);    font-weight: 700; }
     .log-line.warning { color: var(--amber); }
-
-    .log-toolbar {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 8px 20px;
-      border-bottom: 1px solid var(--border);
-      background: var(--bg-panel);
-      flex-shrink: 0;
-    }
-
+    .log-toolbar { display: flex; align-items: center; gap: 10px; padding: 8px 20px; border-bottom: 1px solid var(--border); background: var(--bg-panel); flex-shrink: 0; }
     .log-toolbar .label { font-size: 11px; color: var(--text-dim); flex: 1; }
 
-    /* ── Files panel ───────────────────────────────────────────────────── */
-    .files-panel {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-    }
-
-    .files-toolbar {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 10px 20px;
-      border-bottom: 1px solid var(--border);
-      background: var(--bg-panel);
-      flex-shrink: 0;
-      flex-wrap: wrap;
-    }
-
-    .files-toolbar .count {
-      font-size: 11px;
-      color: var(--text-dim);
-      flex: 1;
-    }
-
-    .files-search {
-      flex: 1;
-      min-width: 180px;
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      color: var(--text);
-      font-family: var(--mono);
-      font-size: 11px;
-      padding: 5px 10px;
-      outline: none;
-    }
+    /* Files */
+    .files-panel { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+    .files-toolbar { display: flex; align-items: center; gap: 10px; padding: 10px 20px; border-bottom: 1px solid var(--border); background: var(--bg-panel); flex-shrink: 0; flex-wrap: wrap; }
+    .files-toolbar .count { font-size: 11px; color: var(--text-dim); flex: 1; }
+    .files-search { flex: 1; min-width: 180px; background: var(--bg-card); border: 1px solid var(--border); border-radius: 4px; color: var(--text); font-family: var(--mono); font-size: 11px; padding: 5px 10px; outline: none; }
     .files-search:focus { border-color: var(--accent); }
-
-    .files-list {
-      flex: 1;
-      overflow-y: auto;
-      padding: 0;
-    }
-
-    .file-group-header {
-      padding: 8px 20px;
-      font-size: 10px;
-      font-weight: 600;
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
-      color: var(--text-muted);
-      background: var(--bg-panel);
-      border-bottom: 1px solid var(--border);
-      position: sticky;
-      top: 0;
-      z-index: 1;
-    }
-
-    .file-item {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      padding: 9px 20px;
-      border-bottom: 1px solid var(--border);
-      cursor: pointer;
-      transition: background 0.12s;
-    }
-
+    .files-list { flex: 1; overflow-y: auto; }
+    .file-group-header { padding: 8px 20px; font-size: 10px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-muted); background: var(--bg-panel); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 1; }
+    .file-item { display: flex; align-items: center; gap: 12px; padding: 9px 20px; border-bottom: 1px solid var(--border); transition: background 0.12s; }
     .file-item:hover { background: var(--bg-hover); }
     .file-item.ignored { opacity: 0.5; }
     .file-item.ignored .file-name { text-decoration: line-through; color: var(--text-dim); }
-
-    .file-checkbox {
-      width: 15px; height: 15px;
-      accent-color: var(--accent);
-      cursor: pointer;
-      flex-shrink: 0;
-    }
-
+    .file-checkbox { width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; flex-shrink: 0; }
     .file-icon { font-size: 14px; flex-shrink: 0; line-height: 1; }
     .file-name { flex: 1; font-size: 12px; word-break: break-all; }
     .file-size { font-size: 10px; color: var(--text-muted); flex-shrink: 0; }
-
-    .file-badge {
-      font-size: 9px;
-      padding: 2px 6px;
-      border-radius: 3px;
-      flex-shrink: 0;
-    }
-
-    .badge-ignored { background: var(--red-dim); color: var(--red); }
+    .file-badge { font-size: 9px; padding: 2px 6px; border-radius: 3px; flex-shrink: 0; }
+    .badge-ignored { background: var(--red-dim);   color: var(--red); }
     .badge-active  { background: var(--green-dim); color: var(--green); }
     .badge-pdf     { background: var(--amber-dim); color: var(--amber); }
+    .file-actions { display: flex; gap: 4px; flex-shrink: 0; }
+    .file-action-btn { background: none; border: 1px solid var(--border); border-radius: 3px; color: var(--text-dim); font-size: 10px; padding: 2px 6px; cursor: pointer; font-family: var(--mono); transition: all 0.15s; }
+    .file-action-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .select-all-row { display: flex; align-items: center; gap: 8px; padding: 8px 20px; border-bottom: 1px solid var(--border); font-size: 11px; color: var(--text-dim); background: var(--bg-panel); }
 
-    /* ── Preview modal ─────────────────────────────────────────────────── */
-    .modal-overlay {
-      display: none;
-      position: fixed;
-      inset: 0;
-      background: rgba(0,0,0,0.7);
-      z-index: 100;
-      align-items: center;
-      justify-content: center;
-    }
+    /* Modal */
+    .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 100; align-items: center; justify-content: center; }
     .modal-overlay.open { display: flex; }
-
-    .modal {
-      background: var(--bg-panel);
-      border: 1px solid var(--border-lit);
-      border-radius: 6px;
-      width: 760px;
-      max-width: 95vw;
-      max-height: 80vh;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-    }
-
-    .modal-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 14px 20px;
-      border-bottom: 1px solid var(--border);
-    }
-
-    .modal-title { font-family: var(--sans); font-size: 14px; font-weight: 600; }
-    .modal-close { background: none; border: none; color: var(--text-dim); cursor: pointer; font-size: 18px; }
+    .modal { background: var(--bg-panel); border: 1px solid var(--border-lit); border-radius: 6px; width: 900px; max-width: 96vw; height: 85vh; display: flex; flex-direction: column; overflow: hidden; }
+    .modal-header { display: flex; align-items: center; gap: 10px; padding: 14px 20px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+    .modal-title { font-family: var(--sans); font-size: 14px; font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .modal-header-actions { display: flex; gap: 6px; flex-shrink: 0; align-items: center; }
+    .modal-close { background: none; border: none; color: var(--text-dim); cursor: pointer; font-size: 18px; flex-shrink: 0; }
     .modal-close:hover { color: var(--text); }
+    .modal-body { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
 
-    .modal-body {
-      overflow-y: auto;
-      padding: 16px 20px;
-      flex: 1;
-    }
+    /* Markdown rendered */
+    .modal-md-rendered { overflow-y: auto; padding: 20px 28px; flex: 1; }
+    .modal-md-rendered h1 { font-family: var(--sans); color: #fff; font-size: 20px; margin: 1.2em 0 0.5em; }
+    .modal-md-rendered h2 { font-family: var(--sans); color: #e2e8f0; font-size: 16px; border-bottom: 1px solid var(--border); padding-bottom: 6px; margin: 1.1em 0 0.5em; }
+    .modal-md-rendered h3 { font-family: var(--sans); color: var(--accent); font-size: 13px; margin: 1em 0 0.4em; }
+    .modal-md-rendered p  { margin-bottom: 0.8em; font-size: 13px; line-height: 1.8; }
+    .modal-md-rendered a  { color: var(--accent); }
+    .modal-md-rendered code { background: var(--bg-card); border: 1px solid var(--border); border-radius: 3px; padding: 1px 5px; font-family: var(--mono); font-size: 11px; }
+    .modal-md-rendered pre  { background: var(--bg); border: 1px solid var(--border); border-radius: 4px; padding: 12px; overflow-x: auto; margin-bottom: 0.8em; }
+    .modal-md-rendered pre code { background: none; border: none; padding: 0; }
+    .modal-md-rendered ul, .modal-md-rendered ol { margin: 0.5em 0 0.8em 1.4em; }
+    .modal-md-rendered li { margin-bottom: 0.3em; font-size: 13px; line-height: 1.7; }
+    .modal-md-rendered blockquote { border-left: 3px solid var(--accent); margin: 0.8em 0; padding: 6px 14px; color: var(--text-dim); }
+    .modal-md-rendered table { border-collapse: collapse; width: 100%; margin-bottom: 0.8em; font-size: 12px; }
+    .modal-md-rendered th, .modal-md-rendered td { border: 1px solid var(--border); padding: 6px 10px; }
+    .modal-md-rendered th { background: var(--bg-card); }
+    .modal-md-rendered hr { border: none; border-top: 1px solid var(--border); margin: 1em 0; }
 
-    .modal-content-text {
-      font-size: 12px;
-      white-space: pre-wrap;
-      word-break: break-word;
-      line-height: 1.8;
-      color: var(--text);
-    }
+    /* Markdown editor */
+    .modal-md-editor { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+    .modal-md-editor textarea { flex: 1; background: var(--bg); border: none; border-top: 1px solid var(--border); color: var(--text); font-family: var(--mono); font-size: 12px; line-height: 1.7; padding: 16px 20px; resize: none; outline: none; }
+    .editor-status { font-size: 10px; color: var(--text-dim); padding: 4px 20px; background: var(--bg-panel); border-top: 1px solid var(--border); height: 24px; flex-shrink: 0; }
 
-    /* ── Scrollbar ─────────────────────────────────────────────────────── */
-    ::-webkit-scrollbar { width: 5px; height: 5px; }
-    ::-webkit-scrollbar-track { background: transparent; }
-    ::-webkit-scrollbar-thumb { background: var(--border-lit); border-radius: 3px; }
+    /* PDF viewer */
+    .modal-pdf-viewer { flex: 1; background: #222; overflow: hidden; }
+    .modal-pdf-viewer iframe { width: 100%; height: 100%; border: none; }
 
-    /* ── Empty state ───────────────────────────────────────────────────── */
-    .empty-state {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      height: 100%;
-      color: var(--text-muted);
-      gap: 10px;
-    }
+    /* Modal mode toggle buttons */
+    .modal-mode-btn { background: var(--bg-card); border: 1px solid var(--border); border-radius: 3px; color: var(--text-dim); font-size: 10px; padding: 3px 9px; cursor: pointer; font-family: var(--mono); transition: all 0.15s; text-decoration: none; display: inline-flex; align-items: center; }
+    .modal-mode-btn:hover { border-color: var(--border-lit); color: var(--text); }
+    .modal-mode-btn.active { background: var(--accent-dim); border-color: var(--accent); color: #93c5fd; }
+    .modal-mode-btn.save { border-color: var(--green); color: var(--green); }
+    .modal-mode-btn.save:hover { background: var(--green-dim); }
 
-    .empty-state .icon { font-size: 32px; }
-    .empty-state .msg  { font-size: 12px; }
-
-    /* ── Misc ──────────────────────────────────────────────────────────── */
-    .domain-display {
-      font-size: 11px;
-      color: var(--accent);
-      background: var(--accent-dim);
-      padding: 3px 8px;
-      border-radius: 3px;
-      display: inline-block;
-      margin-bottom: 12px;
-      word-break: break-all;
-    }
-
-    .spinner {
-      display: inline-block;
-      width: 12px; height: 12px;
-      border: 2px solid var(--border);
-      border-top-color: var(--accent);
-      border-radius: 50%;
-      animation: spin 0.6s linear infinite;
-    }
-    @keyframes spin { to { transform: rotate(360deg); } }
-
-    .select-all-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 8px 20px;
-      border-bottom: 1px solid var(--border);
-      font-size: 11px;
-      color: var(--text-dim);
-      background: var(--bg-panel);
-    }
-  
-    /* ── Chat Tab ──────────────────────────────────────────────────────── */
+    /* Chat */
     .chat-container { display: flex; flex-direction: column; height: 100%; overflow: hidden; background: var(--bg); }
     .chat-messages { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 16px; scroll-behavior: smooth; }
-    
     .chat-msg-wrapper { display: flex; width: 100%; }
     .chat-msg-wrapper.user { justify-content: flex-end; }
-    .chat-msg-wrapper.bot { justify-content: flex-start; }
-    
+    .chat-msg-wrapper.bot  { justify-content: flex-start; }
     .chat-bubble { max-width: 75%; padding: 12px 16px; border-radius: 8px; font-size: 13px; line-height: 1.6; word-wrap: break-word; font-family: var(--sans); }
     .chat-msg-wrapper.user .chat-bubble { background: var(--accent-dim); border: 1px solid var(--accent); color: #fff; border-bottom-right-radius: 2px; }
-    .chat-msg-wrapper.bot .chat-bubble { background: var(--bg-card); border: 1px solid var(--border); color: var(--text); border-bottom-left-radius: 2px; }
-    
+    .chat-msg-wrapper.bot  .chat-bubble { background: var(--bg-card); border: 1px solid var(--border); color: var(--text); border-bottom-left-radius: 2px; }
     .chat-sources { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border-lit); font-size: 10px; font-family: var(--mono); color: var(--text-dim); }
     .chat-source-item { display: inline-block; background: var(--bg-panel); border: 1px solid var(--border); padding: 2px 6px; border-radius: 4px; margin: 2px 4px 2px 0; }
-    
     .chat-input-area { display: flex; gap: 10px; padding: 16px 20px; background: var(--bg-panel); border-top: 1px solid var(--border); }
     .chat-input-area input { margin-bottom: 0; flex: 1; border-radius: 20px; padding: 10px 16px; }
     .chat-input-area button { margin-bottom: 0; width: auto; border-radius: 20px; padding: 0 20px; }
-    
     .typing-indicator { display: flex; gap: 4px; padding: 4px 0; }
     .typing-indicator span { width: 6px; height: 6px; background: var(--text-dim); border-radius: 50%; animation: bounce 1.4s infinite ease-in-out both; }
     .typing-indicator span:nth-child(1) { animation-delay: -0.32s; }
     .typing-indicator span:nth-child(2) { animation-delay: -0.16s; }
-    @keyframes bounce { 0%, 80%, 100% { transform: scale(0); } 40% { transform: scale(1); } }
+    @keyframes bounce { 0%,80%,100%{transform:scale(0)} 40%{transform:scale(1)} }
+
+    /* Misc */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border-lit); border-radius: 3px; }
+    .empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: var(--text-muted); gap: 10px; }
+    .empty-state .icon { font-size: 32px; }
+    .empty-state .msg  { font-size: 12px; }
+    .domain-display { font-size: 11px; color: var(--accent); background: var(--accent-dim); padding: 3px 8px; border-radius: 3px; display: inline-block; margin-bottom: 12px; word-break: break-all; }
+    .spinner { display: inline-block; width: 12px; height: 12px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.6s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
   </style>
 </head>
 <body>
 <div class="app">
 
-  <!-- ── Header ──────────────────────────────────────────────────────────── -->
   <header>
     <div class="logo">RAG<span>Pipeline</span></div>
     <div class="status-dot" id="statusDot"></div>
@@ -564,121 +216,75 @@
   </header>
 
   <div class="main">
-
-    <!-- ── Sidebar ─────────────────────────────────────────────────────── -->
     <aside class="sidebar">
-
-      <!-- URL config -->
       <div class="section">
         <div class="section-title">Sito target</div>
         <label>URL del sito</label>
         <input type="text" id="urlInput" placeholder="https://example.com/pagina" oninput="updateAll()">
-
         <div id="domainDisplay" class="domain-display" style="display:none"></div>
-
         <div class="toggle-row" onclick="toggleCheck('singlePage')">
           <span>Singola pagina <code style="font-size:10px;color:var(--text-dim)">--single-page</code></span>
-          <label class="toggle" onclick="event.stopPropagation()">
-            <input type="checkbox" id="singlePage" onchange="updateAll()">
-            <span class="toggle-track"></span>
-          </label>
+          <label class="toggle" onclick="event.stopPropagation()"><input type="checkbox" id="singlePage" onchange="updateAll()"><span class="toggle-track"></span></label>
         </div>
-
         <div class="toggle-row" onclick="toggleCheck('noFiles')">
           <span>No downloads <code style="font-size:10px;color:var(--text-dim)">--no-files</code></span>
-          <label class="toggle" onclick="event.stopPropagation()">
-            <input type="checkbox" id="noFiles" onchange="updateAll()">
-            <span class="toggle-track"></span>
-          </label>
+          <label class="toggle" onclick="event.stopPropagation()"><input type="checkbox" id="noFiles" onchange="updateAll()"><span class="toggle-track"></span></label>
         </div>
-
         <div class="toggle-row" onclick="toggleCheck('overwrite')">
           <span>Sovrascrivi esistenti <code style="font-size:10px;color:var(--text-dim)">--overwrite</code></span>
-          <label class="toggle" onclick="event.stopPropagation()">
-            <input type="checkbox" id="overwrite" onchange="updateAll()">
-            <span class="toggle-track"></span>
-          </label>
+          <label class="toggle" onclick="event.stopPropagation()"><input type="checkbox" id="overwrite" onchange="updateAll()"><span class="toggle-track"></span></label>
         </div>
-
         <div style="margin-top:4px">
           <label>Profondità BFS <code style="font-size:10px;color:var(--text-dim)">--max-depth</code></label>
           <input type="number" id="maxDepth" value="3" min="1" max="10" oninput="updateAll()" style="margin-bottom:0">
         </div>
       </div>
 
-      <!-- Command preview -->
       <div class="section">
         <div class="section-title">Comando step 1</div>
         <div class="cmd-preview" id="cmdPreview">— inserisci un URL —</div>
-        <button class="btn btn-primary" id="btnStep1" onclick="runStep1()" disabled>
-          ▶ Avvia Scraping (Step 1)
-        </button>
+        <button class="btn btn-primary" id="btnStep1" onclick="runStep1()" disabled>▶ Avvia Scraping (Step 1)</button>
       </div>
 
-      <!-- Pipeline 2-3-4 -->
       <div class="section">
         <div class="section-title">Pipeline knowledge base</div>
-        <p style="font-size:11px;color:var(--text-dim);margin-bottom:12px;line-height:1.7">
-          Esegue step 2 (estrazione), 3 (embedding).
-          Prima applica la selezione dei file.
-        </p>
-        <button class="btn btn-green" id="btnPipeline" onclick="runPipeline()" disabled>
-          ⚡ Refresh data (2 → 3)
-        </button>
+        <p style="font-size:11px;color:var(--text-dim);margin-bottom:12px;line-height:1.7">Esegue step 2 (estrazione), 3 (embedding). Prima applica la selezione dei file.</p>
+        <button class="btn btn-green" id="btnPipeline" onclick="runPipeline()" disabled>⚡ Refresh data (2 → 3)</button>
       </div>
 
-      <!-- Server Chat -->
       <div class="section">
         <div class="section-title">Inferenza RAG</div>
-        <p style="font-size:11px;color:var(--text-dim);margin-bottom:12px;line-height:1.7">
-          Avvia le API per abilitare il chatbot (Step 4).
-        </p>
-        
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-          <span style="font-size:11px; color:var(--text-dim)">Stato del Server:</span>
-          <span id="chatServerBadge" style="font-size:10px; padding:3px 6px; border-radius:3px; background:var(--bg-card); border:1px solid var(--border); color:var(--text-dim)">Controllo...</span>
+        <p style="font-size:11px;color:var(--text-dim);margin-bottom:12px;line-height:1.7">Avvia le API per abilitare il chatbot (Step 4).</p>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <span style="font-size:11px;color:var(--text-dim)">Stato del Server:</span>
+          <span id="chatServerBadge" style="font-size:10px;padding:3px 6px;border-radius:3px;background:var(--bg-card);border:1px solid var(--border);color:var(--text-dim)">Controllo...</span>
         </div>
-        
-        <button class="btn btn-primary" id="btnToggleChat" onclick="toggleChatServer()" disabled>
-          ▶ Avvia Server Chat
-        </button>
+        <button class="btn btn-primary" id="btnToggleChat" onclick="toggleChatServer()" disabled>▶ Avvia Server Chat</button>
       </div>
 
-      <!-- Existing domains -->
       <div class="section">
         <div class="section-title">Domini esistenti</div>
         <div id="domainList" style="font-size:11px;color:var(--text-dim)">caricamento...</div>
       </div>
-
     </aside>
 
-    <!-- ── Content ──────────────────────────────────────────────────────── -->
     <div class="content">
-
       <div class="tab-bar">
-        <div class="tab active" onclick="switchTab('log')" id="tab-log">📋 Log</div>
-        <div class="tab" onclick="switchTab('files')" id="tab-files">📁 File Scraped</div>
-        <div class="tab" onclick="switchTab('chat')" id="tab-chat">💬 Inferenza</div>
+        <div class="tab active" onclick="switchTab('log')"   id="tab-log">📋 Log</div>
+        <div class="tab"        onclick="switchTab('files')" id="tab-files">📁 File Scraped</div>
+        <div class="tab"        onclick="switchTab('chat')"  id="tab-chat">💬 Inferenza</div>
       </div>
-
-      
 
       <!-- Log tab -->
       <div class="tab-content active" id="tabcontent-log">
         <div class="log-toolbar">
           <span class="label" id="logLabel">Nessun processo avviato</span>
           <button class="btn btn-sm" onclick="clearLog()">Cancella</button>
-          <label class="toggle" title="Auto-scroll">
-            <input type="checkbox" id="autoScroll" checked>
-            <span class="toggle-track"></span>
-          </label>
+          <label class="toggle" title="Auto-scroll"><input type="checkbox" id="autoScroll" checked><span class="toggle-track"></span></label>
           <span style="font-size:11px;color:var(--text-dim)">Auto-scroll</span>
         </div>
         <div class="log-panel" id="logPanel">
-          <div class="empty-state">
-            <div class="icon">⌨️</div>
-            <div class="msg">Inserisci un URL e avvia lo scraping</div>
-          </div>
+          <div class="empty-state"><div class="icon">⌨️</div><div class="msg">Inserisci un URL e avvia lo scraping</div></div>
         </div>
       </div>
 
@@ -696,10 +302,7 @@
             <span>Seleziona / deseleziona tutto</span>
           </div>
           <div class="files-list" id="filesList">
-            <div class="empty-state">
-              <div class="icon">📂</div>
-              <div class="msg">Avvia lo scraping per vedere i file</div>
-            </div>
+            <div class="empty-state"><div class="icon">📂</div><div class="msg">Avvia lo scraping per vedere i file</div></div>
           </div>
         </div>
       </div>
@@ -714,682 +317,562 @@
             </div>
           </div>
           <div class="chat-input-area">
-            <input type="text" id="chatInput" placeholder="Chiedi qualcosa alla knowledge base..." onkeypress="if(event.key === 'Enter') sendChatMessage()" disabled>
+            <input type="text" id="chatInput" placeholder="Chiedi qualcosa alla knowledge base..." onkeypress="if(event.key==='Enter') sendChatMessage()" disabled>
             <button class="btn btn-primary" id="btnSendChat" onclick="sendChatMessage()" disabled>Invia ➢</button>
           </div>
         </div>
       </div>
-
-    </div><!-- /content -->
-  </div><!-- /main -->
-</div><!-- /app -->
-
-<!-- ── Preview Modal ─────────────────────────────────────────────────────── -->
-<div class="modal-overlay" id="previewModal" onclick="closePreview(event)">
-  <div class="modal">
-    <div class="modal-header">
-      <div class="modal-title" id="previewTitle">—</div>
-      <button class="modal-close" onclick="closePreview()">✕</button>
-    </div>
-    <div class="modal-body">
-      <div class="modal-content-text" id="previewBody"></div>
     </div>
   </div>
 </div>
 
+<!-- Modal preview / edit / pdf -->
+<div class="modal-overlay" id="previewModal" onclick="closeModal(event)">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="previewTitle">—</div>
+      <div class="modal-header-actions" id="previewActions"></div>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body" id="previewBody"></div>
+  </div>
+</div>
+
 <script>
-  // ── State ─────────────────────────────────────────────────────────────────
-  let currentDomain   = '';
-  let allFiles        = [];
-  let selectedSet     = new Set();   // filenames selezionati
-  let activeEventSource = null;
+// ── Config ────────────────────────────────────────────────────────────────────
+// La chat (step 4) espone le API sulla porta 5000 dello stesso host.
+const CHAT_API_BASE = window.location.protocol + '//' + window.location.hostname + ':5000/api';
 
-  // ── Init ──────────────────────────────────────────────────────────────────
-  window.addEventListener('DOMContentLoaded', () => {
-    loadDomains();
-  });
+// ── State ─────────────────────────────────────────────────────────────────────
+let currentDomain     = '';
+let allFiles          = [];
+let selectedSet       = new Set();
+let activeEventSource = null;
+let chatServerRunning = false;
 
-  // ── Helpers ───────────────────────────────────────────────────────────────
-  function getUrl()        { return document.getElementById('urlInput').value.trim(); }
-  function isSinglePage()  { return document.getElementById('singlePage').checked; }
-  function isNoFiles()     { return document.getElementById('noFiles').checked; }
-  function isOverwrite()   { return document.getElementById('overwrite').checked; }
-  function getMaxDepth()   { return parseInt(document.getElementById('maxDepth').value) || 3; }
+// Stato del modal corrente
+let modal = { filename: '', content: '', isDirty: false, mode: 'view' };
 
-  function toggleCheck(id) {
-    const el = document.getElementById(id);
-    el.checked = !el.checked;
-    updateAll();
-  }
+// ── Init ──────────────────────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', () => {
+  loadDomains();
+  checkChatServerStatus();
+  setInterval(checkChatServerStatus, 5000);
+});
 
-  function domainFromUrl(url) {
-    try {
-      const u = new URL(url);
-      return u.hostname;
-    } catch { return ''; }
-  }
+// ── Utils ─────────────────────────────────────────────────────────────────────
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+function formatSize(b) {
+  if (b < 1024) return b + 'B';
+  if (b < 1048576) return (b/1024).toFixed(1) + 'KB';
+  return (b/1048576).toFixed(1) + 'MB';
+}
+function getUrl()       { return document.getElementById('urlInput').value.trim(); }
+function isSinglePage() { return document.getElementById('singlePage').checked; }
+function isNoFiles()    { return document.getElementById('noFiles').checked; }
+function isOverwrite()  { return document.getElementById('overwrite').checked; }
+function getMaxDepth()  { return parseInt(document.getElementById('maxDepth').value) || 3; }
+function toggleCheck(id) { const el = document.getElementById(id); el.checked = !el.checked; updateAll(); }
 
-  // ── Update UI on input ────────────────────────────────────────────────────
-  function updateAll() {
-    const url = getUrl();
-    const domain = domainFromUrl(url);
-    currentDomain = domain;
+// ── Dominio: fonte di verità = backend ────────────────────────────────────────
+function _domainLocal(url) { try { return new URL(url).hostname; } catch { return ''; } }
 
-    // Domain badge
-    const dd = document.getElementById('domainDisplay');
-    if (domain) {
-      dd.textContent = domain;
-      dd.style.display = 'inline-block';
-    } else {
-      dd.style.display = 'none';
-    }
+async function _syncDomain(url) {
+  try {
+    const r = await fetch(`/files/domain-from-url?url=${encodeURIComponent(url)}`);
+    const d = await r.json();
+    if (d.domain) currentDomain = d.domain;
+  } catch (_) {}
+}
 
-    // Command preview
-    buildCmdPreview(url, domain);
+// ── Update UI ─────────────────────────────────────────────────────────────────
+function updateAll() {
+  const url    = getUrl();
+  const domain = _domainLocal(url);
+  currentDomain = domain;
 
-    // Buttons
-    const valid = url.startsWith('http');
-    document.getElementById('btnStep1').disabled = !valid;
-    document.getElementById('btnPipeline').disabled = !valid;
-  }
+  const dd = document.getElementById('domainDisplay');
+  if (domain) { dd.textContent = domain; dd.style.display = 'inline-block'; }
+  else        { dd.style.display = 'none'; }
 
-  function buildCmdPreview(url, domain) {
-    const preview = document.getElementById('cmdPreview');
-    if (!url) { preview.textContent = '— inserisci un URL —'; return; }
-
-    let parts = [];
-    parts.push('<span>python3 main.py</span>');
-    parts.push(`<span class="cmd-arg">"${url}"</span>`);
+  // Command preview
+  const prev = document.getElementById('cmdPreview');
+  if (!url) { prev.textContent = '— inserisci un URL —'; }
+  else {
+    let parts = ['<span>python3 main.py</span>'];
+    parts.push(`<span class="cmd-arg">"${esc(url)}"</span>`);
     parts.push('<span class="cmd-flag">--steps 1</span>');
     if (isSinglePage()) parts.push('<span class="cmd-flag">--single-page</span>');
     if (isNoFiles())    parts.push('<span class="cmd-flag">--no-files</span>');
     if (isOverwrite())  parts.push('<span class="cmd-flag">--overwrite</span>');
     if (getMaxDepth() !== 3) parts.push(`<span class="cmd-flag">--max-depth ${getMaxDepth()}</span>`);
-    preview.innerHTML = parts.join(' ');
+    prev.innerHTML = parts.join(' ');
   }
 
-  // ── Tabs ──────────────────────────────────────────────────────────────────
-  function switchTab(name) {
-    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-    document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
-    document.getElementById('tab-' + name).classList.add('active');
-    document.getElementById('tabcontent-' + name).classList.add('active');
-    if (name === 'files' && currentDomain) loadFiles();
-  }
+  const valid = url.startsWith('http');
+  document.getElementById('btnStep1').disabled    = !valid;
+  document.getElementById('btnPipeline').disabled = !valid;
+  if (!chatServerRunning) document.getElementById('btnToggleChat').disabled = !valid;
+}
 
-  // ── Log ───────────────────────────────────────────────────────────────────
-  function clearLog() {
-    document.getElementById('logPanel').innerHTML = '';
-  }
+// ── Tabs ──────────────────────────────────────────────────────────────────────
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  document.getElementById('tabcontent-' + name).classList.add('active');
+  if (name === 'files' && currentDomain) loadFiles();
+}
 
-  function appendLog(text) {
-    const panel = document.getElementById('logPanel');
+// ── Log ───────────────────────────────────────────────────────────────────────
+function clearLog() { document.getElementById('logPanel').innerHTML = ''; }
 
-    // Rimuovi empty state
-    const empty = panel.querySelector('.empty-state');
-    if (empty) empty.remove();
+function appendLog(text) {
+  const panel = document.getElementById('logPanel');
+  const empty = panel.querySelector('.empty-state');
+  if (empty) empty.remove();
+  const line = document.createElement('span');
+  line.className = 'log-line ' + (
+    text.startsWith('[CMD]')   ? 'cmd'     :
+    text.startsWith('[DONE]')  ? 'done'    :
+    text.startsWith('[ERROR]') ? 'error'   :
+    (text.includes('WARNING') || text.includes('[WARN]')) ? 'warning' : 'info'
+  );
+  line.textContent = text;
+  panel.appendChild(line);
+  panel.appendChild(document.createElement('br'));
+  if (document.getElementById('autoScroll').checked) panel.scrollTop = panel.scrollHeight;
+}
 
-    const line = document.createElement('span');
-    line.className = 'log-line ' + classifyLine(text);
-    line.textContent = text;
-    panel.appendChild(line);
-    panel.appendChild(document.createElement('br'));
+function setStatus(state, label) {
+  document.getElementById('statusDot').className = 'status-dot ' + state;
+  document.getElementById('statusLabel').textContent = label;
+}
 
-    if (document.getElementById('autoScroll').checked) {
-      panel.scrollTop = panel.scrollHeight;
+// ── Step 1 ────────────────────────────────────────────────────────────────────
+function runStep1() {
+  const url = getUrl();
+  if (!url) return;
+  if (activeEventSource) activeEventSource.close();
+
+  clearLog();
+  setStatus('running', 'step 1 in esecuzione...');
+  document.getElementById('logLabel').textContent = 'Step 1 — Scraping';
+  switchTab('log');
+
+  const p = new URLSearchParams({ url, single_page: isSinglePage(), no_files: isNoFiles(), overwrite: isOverwrite(), max_depth: getMaxDepth() });
+  activeEventSource = new EventSource('/pipeline/stream/step1?' + p);
+
+  activeEventSource.onmessage = (e) => {
+    if (e.data === '[EXIT]') {
+      activeEventSource.close(); activeEventSource = null;
+      setStatus('done', 'step 1 completato');
+      document.getElementById('logLabel').textContent = 'Step 1 completato';
+      _syncDomain(url).then(() => { if (currentDomain) loadFilesBackground(); });
+    } else {
+      appendLog(e.data);
     }
+  };
+  activeEventSource.onerror = () => {
+    setStatus('error', 'errore connessione');
+    appendLog('[ERROR] Connessione SSE interrotta');
+    activeEventSource.close(); activeEventSource = null;
+  };
+}
+
+// ── Pipeline 2→3 ──────────────────────────────────────────────────────────────
+async function runPipeline() {
+  const url = getUrl();
+  if (!url) return;
+  if (activeEventSource) activeEventSource.close();
+
+  clearLog();
+  setStatus('running', 'pipeline in esecuzione...');
+  document.getElementById('logLabel').textContent = 'Pipeline (step 2 → 3)';
+  switchTab('log');
+
+  const wasChatRunning = chatServerRunning;
+  if (wasChatRunning) {
+    appendLog('[INFO] ⏳ Sospensione temporanea Server Chat per sbloccare il database...');
+    await fetch('/pipeline/chat-server/stop', { method: 'POST' });
+    chatServerRunning = false;
+    await new Promise(r => setTimeout(r, 1500));
   }
 
-  function classifyLine(text) {
-    if (text.startsWith('[CMD]'))   return 'cmd';
-    if (text.startsWith('[DONE]'))  return 'done';
-    if (text.startsWith('[ERROR]')) return 'error';
-    if (text.includes('WARNING') || text.includes('[WARN]')) return 'warning';
-    return 'info';
-  }
+  const p = new URLSearchParams({ url, steps: '2,3', no_files: isNoFiles(), overwrite: isOverwrite() });
+  activeEventSource = new EventSource('/pipeline/stream/pipeline?' + p);
 
-  function setStatus(state, label) {
-    const dot = document.getElementById('statusDot');
-    dot.className = 'status-dot ' + state;
-    document.getElementById('statusLabel').textContent = label;
-  }
-
-  // ── Step 1 ────────────────────────────────────────────────────────────────
-  function runStep1() {
-    const url = getUrl();
-    if (!url) return;
-
-    if (activeEventSource) { activeEventSource.close(); }
-
-    clearLog();
-    setStatus('running', 'step 1 in esecuzione...');
-    document.getElementById('logLabel').textContent = 'Step 1 — Scraping';
-    switchTab('log');
-
-    const params = new URLSearchParams({
-      url,
-      single_page: isSinglePage(),
-      no_files:    isNoFiles(),
-      overwrite:   isOverwrite(),
-      max_depth:   getMaxDepth(),
-    });
-
-    activeEventSource = new EventSource(`/pipeline/stream/step1?${params}`);
-
-    activeEventSource.onmessage = (e) => {
-      const text = e.data;
-      appendLog(text);
-      if (text === '[EXIT]') {
-        activeEventSource.close();
-        activeEventSource = null;
-        // Auto-load file tab
-        const isDone = text.includes('[DONE]') || document.getElementById('logPanel')
-          .innerText.includes('[DONE]');
-        setStatus('done', 'step 1 completato');
-        document.getElementById('logLabel').textContent = 'Step 1 completato';
-        // Ricarica lista file automaticamente
-        if (currentDomain) loadFilesBackground();
+  activeEventSource.onmessage = async (e) => {
+    if (e.data === '[EXIT]') {
+      activeEventSource.close(); activeEventSource = null;
+      setStatus('done', 'pipeline completata');
+      document.getElementById('logLabel').textContent = 'Pipeline completata';
+      if (wasChatRunning) {
+        appendLog('[INFO] ⏳ Riavvio automatico del Server Chat...');
+        await fetch('/pipeline/chat-server/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url }) });
+        appendLog('[DONE] 🤖 Server Chat di nuovo operativo!');
+        appendBotMessage('🔄 Knowledge base aggiornata. I nuovi documenti sono stati caricati.');
       }
-    };
+      setTimeout(checkChatServerStatus, 1500);
+    } else {
+      appendLog(e.data);
+    }
+  };
+  activeEventSource.onerror = () => {
+    setStatus('error', 'errore connessione');
+    appendLog('[ERROR] Connessione SSE interrotta');
+    activeEventSource.close(); activeEventSource = null;
+  };
+}
 
-    activeEventSource.onerror = () => {
-      setStatus('error', 'errore connessione');
-      appendLog('[ERROR] Connessione SSE interrotta');
-      activeEventSource.close();
-      activeEventSource = null;
-    };
+// ── Files ─────────────────────────────────────────────────────────────────────
+async function loadFilesBackground() { if (currentDomain) await _fetchFiles(currentDomain); }
+
+async function loadFiles() {
+  if (!currentDomain) await _syncDomain(getUrl());
+  if (!currentDomain) {
+    document.getElementById('filesList').innerHTML = '<div class="empty-state"><div class="icon">⚠️</div><div class="msg">Inserisci prima un URL valido</div></div>';
+    return;
+  }
+  await _fetchFiles(currentDomain);
+}
+
+async function _fetchFiles(domain) {
+  const list = document.getElementById('filesList');
+  list.innerHTML = '<div class="empty-state"><div class="icon"><span class="spinner"></span></div><div class="msg">Caricamento...</div></div>';
+  try {
+    const r    = await fetch('/files/list/' + encodeURIComponent(domain));
+    if (!r.ok) throw new Error(r.statusText);
+    const data = await r.json();
+    allFiles    = data.files;
+    selectedSet = new Set(allFiles.filter(f => f.selected).map(f => f.filename));
+    renderFiles(allFiles);
+    updateFilesCount();
+  } catch (e) {
+    list.innerHTML = '<div class="empty-state"><div class="icon">❌</div><div class="msg">Errore: ' + esc(e.message) + '</div></div>';
+  }
+}
+
+function renderFiles(files) {
+  const list  = document.getElementById('filesList');
+  const q     = document.getElementById('filesSearch').value.toLowerCase();
+  const shown = q ? files.filter(f => f.filename.toLowerCase().includes(q)) : files;
+
+  if (!shown.length) {
+    list.innerHTML = '<div class="empty-state"><div class="icon">📭</div><div class="msg">Nessun file trovato</div></div>';
+    return;
   }
 
-  // Detect [EXIT] inside onmessage properly
-  // (override to catch [EXIT] correctly)
-  const _origRunStep1 = runStep1;
+  const md  = shown.filter(f => f.file_type === 'markdown');
+  const doc = shown.filter(f => f.file_type === 'document');
+  let html  = '';
 
-  // ── Pipeline 2-3-4 ────────────────────────────────────────────────────────
-  // ── Pipeline 2-3-4 (Con Hot Reload per Chat) ──────────────────────────────
-  async function runPipeline() {
-    const url = getUrl();
-    if (!url) return;
+  if (md.length)  { html += `<div class="file-group-header">📄 Pagine web (${md.length})</div>` + md.map(fileItemHtml).join(''); }
+  if (doc.length) { html += `<div class="file-group-header">📎 Documenti (${doc.length})</div>` + doc.map(fileItemHtml).join(''); }
 
-    if (activeEventSource) { activeEventSource.close(); }
+  list.innerHTML = html;
+}
 
-    clearLog();
-    setStatus('running', 'pipeline in esecuzione...');
-    document.getElementById('logLabel').textContent = 'Pipeline (step 2 → 3)';
-    switchTab('log');
+function fileItemHtml(f) {
+  const sel  = selectedSet.has(f.filename);
+  const badge = sel ? '<span class="file-badge badge-active">attivo</span>' : '<span class="file-badge badge-ignored">ignorato</span>';
+  const docBadge = f.file_type === 'document' ? '<span class="file-badge badge-pdf">DOC</span>' : '';
 
-    // 1. GESTIONE HOT RELOAD: Memorizziamo se la chat era attiva
-    const wasChatRunning = isChatServerRunning;
-    if (wasChatRunning) {
-      appendLog('[INFO] ⏳ Sospensione temporanea Server Chat per sbloccare il database...');
-      await fetch('/pipeline/chat-server/stop', { method: 'POST' });
-      isChatServerRunning = false;
-      // Diamo tempo al sistema operativo di rilasciare i file
-      await new Promise(r => setTimeout(r, 1500)); 
-    }
-
-    // 2. AVVIO PIPELINE
-    const params = new URLSearchParams({
-      url,
-      steps:     '2,3',
-      no_files:  isNoFiles(),
-      overwrite: isOverwrite(),
-    });
-
-    activeEventSource = new EventSource(`/pipeline/stream/pipeline?${params}`);
-
-    activeEventSource.onmessage = async (e) => {
-      const text = e.data;
-      if (text !== '[EXIT]') appendLog(text);
-      
-      if (text === '[EXIT]') {
-        activeEventSource.close();
-        activeEventSource = null;
-        setStatus('done', 'pipeline completata');
-        document.getElementById('logLabel').textContent = 'Pipeline completata';
-        
-        // 3. HOT RELOAD: Riavviamo la chat se era accesa in precedenza
-        if (wasChatRunning) {
-          appendLog('[INFO] ⏳ Riavvio automatico del Server Chat con i nuovi documenti...');
-          await fetch('/pipeline/chat-server/start', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ url: url })
-          });
-          appendLog('[DONE] 🤖 Server Chat di nuovo operativo!');
-          
-          // Avvisiamo anche nella UI della chat
-          appendBotMessage("🔄 *Knowledge base aggiornata con successo!* I nuovi documenti sono stati caricati.");
-        }
-        
-        setTimeout(checkChatServerStatus, 1500);
-      }
-    };
-
-    activeEventSource.onerror = () => {
-      setStatus('error', 'errore connessione');
-      appendLog('[ERROR] Connessione SSE interrotta');
-      activeEventSource.close();
-      activeEventSource = null;
-    };
+  let actions = '';
+  if (f.file_type === 'markdown') {
+    actions = `<div class="file-actions">
+      <button class="file-action-btn" onclick="openMdPreview('${esc(f.filename)}',event)" title="Visualizza">👁</button>
+      <button class="file-action-btn" onclick="openMdEditor('${esc(f.filename)}',event)"  title="Modifica">✏️</button>
+    </div>`;
+  } else if (f.rel_path.toLowerCase().endsWith('.pdf')) {
+    actions = `<div class="file-actions">
+      <button class="file-action-btn" onclick="openPdf('${esc(f.rel_path)}','${esc(f.filename)}',event)" title="Visualizza PDF">👁</button>
+    </div>`;
   }
 
-  // ── Files ─────────────────────────────────────────────────────────────────
-  async function loadFilesBackground() {
-    if (currentDomain) await _fetchFiles(currentDomain);
-  }
+  return `<div class="file-item ${sel ? '' : 'ignored'}" data-filename="${esc(f.filename)}">
+    <input type="checkbox" class="file-checkbox" ${sel ? 'checked' : ''} onchange="toggleFile('${esc(f.filename)}',this.checked)" onclick="event.stopPropagation()">
+    <span class="file-icon">${f.file_type === 'document' ? '📎' : '📄'}</span>
+    <span class="file-name">${esc(f.filename)}</span>
+    ${docBadge}${badge}
+    <span class="file-size">${formatSize(f.size_bytes)}</span>
+    ${actions}
+  </div>`;
+}
 
-  async function loadFiles() {
-    if (!currentDomain) {
-      // Prova a derivarlo dall'input
-      const url = getUrl();
-      currentDomain = domainFromUrl(url);
-    }
-    if (!currentDomain) {
-      document.getElementById('filesList').innerHTML =
-        '<div class="empty-state"><div class="icon">⚠️</div><div class="msg">Inserisci prima un URL valido</div></div>';
-      return;
-    }
+function toggleFile(filename, checked) {
+  if (checked) selectedSet.add(filename); else selectedSet.delete(filename);
+  const row = document.querySelector('.file-item[data-filename="' + CSS.escape(filename) + '"]');
+  if (row) {
+    row.classList.toggle('ignored', !checked);
+    const b = row.querySelector('.file-badge.badge-active, .file-badge.badge-ignored');
+    if (b) { b.className = checked ? 'file-badge badge-active' : 'file-badge badge-ignored'; b.textContent = checked ? 'attivo' : 'ignorato'; }
+  }
+  updateFilesCount();
+}
+function toggleSelectAll(checked) { allFiles.forEach(f => { if (checked) selectedSet.add(f.filename); else selectedSet.delete(f.filename); }); renderFiles(allFiles); updateFilesCount(); }
+function filterFiles() { renderFiles(allFiles); }
+function updateFilesCount() { document.getElementById('filesCount').textContent = selectedSet.size + ' / ' + allFiles.length + ' file selezionati'; }
+
+async function applySelection() {
+  if (!currentDomain) return;
+  const btn = document.querySelector('[onclick="applySelection()"]');
+  btn.disabled = true; btn.textContent = '⏳ Applicando...';
+  try {
+    const r    = await fetch('/files/apply-selection', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ domain: currentDomain, selected_filenames: Array.from(selectedSet) }) });
+    const data = await r.json();
+    appendLog('[INFO] Selezione applicata: ' + data.moved_in + ' file attivati, ' + data.moved_out + ' file ignorati');
     await _fetchFiles(currentDomain);
-  }
-
-  async function _fetchFiles(domain) {
-    const list = document.getElementById('filesList');
-    list.innerHTML = '<div class="empty-state"><div class="icon"><span class="spinner"></span></div><div class="msg">Caricamento...</div></div>';
-
-    try {
-      const res = await fetch(`/files/list/${encodeURIComponent(domain)}`);
-      if (!res.ok) throw new Error(res.statusText);
-      const data = await res.json();
-      allFiles = data.files;
-
-      // Inizializza selectedSet con i file attualmente attivi
-      selectedSet = new Set(allFiles.filter(f => f.selected).map(f => f.filename));
-
-      renderFiles(allFiles);
-      updateFilesCount();
-    } catch (e) {
-      list.innerHTML = `<div class="empty-state"><div class="icon">❌</div><div class="msg">Errore: ${e.message}</div></div>`;
-    }
-  }
-
-  function renderFiles(files) {
-    const list = document.getElementById('filesList');
-    const query = document.getElementById('filesSearch').value.toLowerCase();
-
-    const filtered = query
-      ? files.filter(f => f.filename.toLowerCase().includes(query))
-      : files;
-
-    if (!filtered.length) {
-      list.innerHTML = '<div class="empty-state"><div class="icon">📭</div><div class="msg">Nessun file trovato</div></div>';
-      return;
-    }
-
-    const mdFiles  = filtered.filter(f => f.file_type === 'markdown');
-    const docFiles = filtered.filter(f => f.file_type === 'document');
-
-    let html = '';
-
-    if (mdFiles.length) {
-      html += `<div class="file-group-header">📄 Pagine web (${mdFiles.length})</div>`;
-      html += mdFiles.map(f => fileItemHtml(f)).join('');
-    }
-    if (docFiles.length) {
-      html += `<div class="file-group-header">📎 Documenti (${docFiles.length})</div>`;
-      html += docFiles.map(f => fileItemHtml(f)).join('');
-    }
-
-    list.innerHTML = html;
-  }
-
-  function fileItemHtml(f) {
-    const isSelected = selectedSet.has(f.filename);
-    const ignoredClass = isSelected ? '' : 'ignored';
-    const badge = isSelected
-      ? '<span class="file-badge badge-active">attivo</span>'
-      : '<span class="file-badge badge-ignored">ignorato</span>';
-    const docBadge = f.file_type === 'document'
-      ? '<span class="file-badge badge-pdf">DOC</span>'
-      : '';
-    const icon = f.file_type === 'document' ? '📎' : '📄';
-    const size = formatSize(f.size_bytes);
-    const canPreview = f.file_type === 'markdown';
-
-    return `
-      <div class="file-item ${ignoredClass}" data-filename="${esc(f.filename)}">
-        <input type="checkbox" class="file-checkbox"
-               ${isSelected ? 'checked' : ''}
-               onchange="toggleFile('${esc(f.filename)}', this.checked)"
-               onclick="event.stopPropagation()">
-        <span class="file-icon">${icon}</span>
-        <span class="file-name" ${canPreview ? `onclick="previewFile('${esc(f.filename)}')" style="cursor:pointer;text-decoration:underline dotted"` : ''}>
-          ${esc(f.filename)}
-        </span>
-        ${docBadge}
-        ${badge}
-        <span class="file-size">${size}</span>
-      </div>`;
-  }
-
-  function toggleFile(filename, checked) {
-    if (checked) {
-      selectedSet.add(filename);
-    } else {
-      selectedSet.delete(filename);
-    }
-    // Aggiorna classe visuale della riga
-    const row = document.querySelector(`.file-item[data-filename="${CSS.escape(filename)}"]`);
-    if (row) {
-      row.classList.toggle('ignored', !checked);
-      const badge = row.querySelector('.file-badge:last-of-type');
-      if (badge) {
-        badge.className = checked ? 'file-badge badge-active' : 'file-badge badge-ignored';
-        badge.textContent = checked ? 'attivo' : 'ignorato';
-      }
-    }
-    updateFilesCount();
-  }
-
-  function toggleSelectAll(checked) {
-    allFiles.forEach(f => {
-      if (checked) selectedSet.add(f.filename);
-      else selectedSet.delete(f.filename);
-    });
-    renderFiles(allFiles);
-    updateFilesCount();
-  }
-
-  function filterFiles() {
-    renderFiles(allFiles);
-  }
-
-  function updateFilesCount() {
-    const total    = allFiles.length;
-    const selected = selectedSet.size;
-    document.getElementById('filesCount').textContent =
-      `${selected} / ${total} file selezionati`;
-  }
-
-  async function applySelection() {
-    if (!currentDomain) return;
-    const btn = document.querySelector('[onclick="applySelection()"]');
-    btn.disabled = true;
-    btn.textContent = '⏳ Applicando...';
-
-    try {
-      const res = await fetch('/files/apply-selection', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          domain: currentDomain,
-          selected_filenames: Array.from(selectedSet),
-        }),
-      });
-      const data = await res.json();
-      appendLog(`[INFO] Selezione applicata: ${data.moved_in} file attivati, ${data.moved_out} file ignorati`);
-      await _fetchFiles(currentDomain);
-      switchTab('files');
-    } catch (e) {
-      appendLog(`[ERROR] Errore nella selezione: ${e.message}`);
-    } finally {
-      btn.disabled = false;
-      btn.textContent = '✓ Applica selezione';
-    }
-  }
-
-  // ── Preview ───────────────────────────────────────────────────────────────
-  async function previewFile(filename) {
-    document.getElementById('previewTitle').textContent = filename;
-    document.getElementById('previewBody').textContent  = 'Caricamento...';
-    document.getElementById('previewModal').classList.add('open');
-
-    try {
-      const res = await fetch(`/files/preview/${encodeURIComponent(currentDomain)}/${encodeURIComponent(filename)}`);
-      const data = await res.json();
-      document.getElementById('previewBody').textContent = data.content;
-    } catch (e) {
-      document.getElementById('previewBody').textContent = `Errore: ${e.message}`;
-    }
-  }
-
-  function closePreview(e) {
-    if (!e || e.target === document.getElementById('previewModal')) {
-      document.getElementById('previewModal').classList.remove('open');
-    }
-  }
-
-  // ── Domains list ──────────────────────────────────────────────────────────
-  async function loadDomains() {
-    try {
-      const res  = await fetch('/files/domains');
-      const data = await res.json();
-      const el   = document.getElementById('domainList');
-      if (!data.domains.length) {
-        el.textContent = 'Nessun sito ancora scansionato';
-        return;
-      }
-      el.innerHTML = data.domains.map(d =>
-        `<div style="padding:4px 0;border-bottom:1px solid var(--border);cursor:pointer"
-              onclick="selectDomain('${esc(d)}')"
-              class="toggle-row">
-           <span style="color:var(--accent)">${esc(d)}</span>
-           <span style="font-size:10px;color:var(--text-muted)">→</span>
-         </div>`
-      ).join('');
-    } catch (e) {
-      document.getElementById('domainList').textContent = 'Errore caricamento';
-    }
-  }
-
-  function selectDomain(domain) {
-    currentDomain = domain;
-    // Popola l'URL field se vuoto
-    const urlInput = document.getElementById('urlInput');
-    if (!urlInput.value) {
-      urlInput.value = 'https://' + domain;
-      updateAll();
-    }
     switchTab('files');
-    loadFiles();
+  } catch (e) {
+    appendLog('[ERROR] Errore nella selezione: ' + e.message);
+  } finally {
+    btn.disabled = false; btn.textContent = '✓ Applica selezione';
   }
+}
 
-  // ── Utils ─────────────────────────────────────────────────────────────────
-  function esc(str) {
-    return String(str)
-      .replace(/&/g,'&amp;').replace(/</g,'&lt;')
-      .replace(/>/g,'&gt;').replace(/"/g,'&quot;')
-      .replace(/'/g,'&#39;');
+// ── Modal ─────────────────────────────────────────────────────────────────────
+function closeModal(e) {
+  if (e && e.target !== document.getElementById('previewModal')) return;
+  if (modal.isDirty && !confirm('Modifiche non salvate. Chiudere senza salvare?')) return;
+  document.getElementById('previewModal').classList.remove('open');
+  modal = { filename: '', content: '', isDirty: false, mode: 'view' };
+}
+
+// Markdown — apri in modalità preview
+async function openMdPreview(filename, evt) {
+  if (evt) evt.stopPropagation();
+  _setModalShell(filename, _mdHeaderActions(false));
+  document.getElementById('previewBody').innerHTML =
+    '<div class="modal-md-rendered"><div class="empty-state" style="height:200px"><span class="spinner"></span></div></div>';
+  document.getElementById('previewModal').classList.add('open');
+
+  try {
+    const r    = await fetch('/files/preview/' + encodeURIComponent(currentDomain) + '/' + encodeURIComponent(filename));
+    if (!r.ok) throw new Error((await r.json()).detail || r.statusText);
+    const data = await r.json();
+    modal = { filename, content: data.content, isDirty: false, mode: 'view' };
+    _renderMdView();
+  } catch (e) {
+    document.getElementById('previewBody').innerHTML = '<div class="modal-md-rendered"><p style="color:var(--red)">Errore: ' + esc(e.message) + '</p></div>';
   }
+}
 
-  function formatSize(bytes) {
-    if (bytes < 1024)       return bytes + 'B';
-    if (bytes < 1024*1024)  return (bytes/1024).toFixed(1) + 'KB';
-    return (bytes/1024/1024).toFixed(1) + 'MB';
+// Markdown — apri direttamente in modalità editor
+async function openMdEditor(filename, evt) {
+  if (evt) evt.stopPropagation();
+  _setModalShell(filename, _mdHeaderActions(true));
+  document.getElementById('previewBody').innerHTML =
+    '<div class="modal-md-rendered"><div class="empty-state" style="height:200px"><span class="spinner"></span></div></div>';
+  document.getElementById('previewModal').classList.add('open');
+
+  try {
+    const r    = await fetch('/files/preview/' + encodeURIComponent(currentDomain) + '/' + encodeURIComponent(filename));
+    if (!r.ok) throw new Error((await r.json()).detail || r.statusText);
+    const data = await r.json();
+    modal = { filename, content: data.content, isDirty: false, mode: 'edit' };
+    _renderMdEditor();
+  } catch (e) {
+    document.getElementById('previewBody').innerHTML = '<div class="modal-md-rendered"><p style="color:var(--red)">Errore: ' + esc(e.message) + '</p></div>';
   }
+}
 
+function _setModalShell(title, actionsHtml) {
+  document.getElementById('previewTitle').textContent = title;
+  document.getElementById('previewActions').innerHTML = actionsHtml;
+}
 
-  // ── Gestione Chat Server e Inferenza ────────────────────────────────────────
+function _mdHeaderActions(editActive) {
+  return `<button class="modal-mode-btn ${editActive ? '' : 'active'}" onclick="switchModalMode('view')">Anteprima</button>
+          <button class="modal-mode-btn ${editActive ? 'active' : ''}" onclick="switchModalMode('edit')">Modifica</button>
+          <button class="modal-mode-btn save" id="btnSaveMd" onclick="saveMd()" style="display:${editActive ? 'inline-flex' : 'none'}">💾 Salva</button>`;
+}
 
-  let isChatServerRunning = false;
-  // Assumiamo che api.py esponga sulla porta 5000 dello stesso host
-  const CHAT_API_BASE_URL = window.location.protocol + '//' + window.location.hostname + ':5000/api';
+function switchModalMode(mode) {
+  if (mode === modal.mode) return;
+  modal.mode = mode;
+  // Update button states
+  const actions = document.getElementById('previewActions');
+  actions.querySelectorAll('.modal-mode-btn:not(.save)').forEach((b, i) => {
+    b.classList.toggle('active', (i === 0) === (mode === 'view'));
+  });
+  const saveBtn = document.getElementById('btnSaveMd');
+  if (saveBtn) saveBtn.style.display = mode === 'edit' ? 'inline-flex' : 'none';
 
-  // Controlla lo stato del server periodicamente
-  setInterval(checkChatServerStatus, 3000);
-  
-  // Al caricamento, fai un check immediato
-  window.addEventListener('DOMContentLoaded', checkChatServerStatus);
+  if (mode === 'view') _renderMdView();
+  else                 _renderMdEditor();
+}
 
-  async function checkChatServerStatus() {
-    try {
-      const res = await fetch('/pipeline/chat-server/status');
-      const data = await res.json();
-      updateChatUI(data.running);
-    } catch (e) {
-      updateChatUI(false);
-    }
+function _renderMdView() {
+  const html = DOMPurify.sanitize(marked.parse(modal.content || ''));
+  document.getElementById('previewBody').innerHTML = '<div class="modal-md-rendered">' + html + '</div>';
+}
+
+function _renderMdEditor() {
+  document.getElementById('previewBody').innerHTML = `
+    <div class="modal-md-editor">
+      <textarea id="mdTa" spellcheck="false">${esc(modal.content)}</textarea>
+      <div class="editor-status" id="editorStatus">Pronto — ${modal.filename}</div>
+    </div>`;
+  document.getElementById('mdTa').addEventListener('input', function() {
+    modal.content  = this.value;
+    modal.isDirty  = true;
+    document.getElementById('editorStatus').textContent = '● Modifiche non salvate';
+  });
+}
+
+async function saveMd() {
+  const btn = document.getElementById('btnSaveMd');
+  const st  = document.getElementById('editorStatus');
+  if (btn) { btn.textContent = '⏳'; btn.disabled = true; }
+
+  try {
+    const r = await fetch(
+      '/files/save/' + encodeURIComponent(currentDomain) + '/' + encodeURIComponent(modal.filename),
+      { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: modal.content }) }
+    );
+    if (!r.ok) throw new Error((await r.json()).detail || r.statusText);
+    modal.isDirty = false;
+    if (st) st.textContent = '✓ Salvato';
+    if (btn) { btn.textContent = '💾 Salva'; btn.disabled = false; }
+    appendLog('[INFO] File salvato: ' + modal.filename);
+  } catch (e) {
+    if (st)  st.textContent  = '❌ Errore: ' + e.message;
+    if (btn) { btn.textContent = '💾 Salva'; btn.disabled = false; }
+    appendLog('[ERROR] Salvataggio fallito: ' + e.message);
   }
+}
 
-  function updateChatUI(running) {
-    isChatServerRunning = running;
-    
-    const badge = document.getElementById('chatServerBadge');
-    const btnToggle = document.getElementById('btnToggleChat');
-    const chatInput = document.getElementById('chatInput');
-    const btnSend = document.getElementById('btnSendChat');
-    const url = getUrl();
+// PDF viewer
+function openPdf(relPath, filename, evt) {
+  if (evt) evt.stopPropagation();
+  const url = '/files/raw/' + encodeURIComponent(currentDomain) + '/' + relPath;
+  _setModalShell(filename,
+    `<a href="${esc(url)}" download="${esc(filename)}" class="modal-mode-btn" style="text-decoration:none">⬇ Download</a>`
+  );
+  document.getElementById('previewBody').innerHTML = '<div class="modal-pdf-viewer"><iframe src="' + esc(url) + '"></iframe></div>';
+  document.getElementById('previewModal').classList.add('open');
+  modal = { filename, content: '', isDirty: false, mode: 'pdf' };
+}
 
-    if (running) {
-      badge.textContent = '● Attivo';
-      badge.style.color = 'var(--green)';
-      badge.style.borderColor = 'var(--green)';
-      badge.style.background = 'var(--green-dim)';
-      
-      btnToggle.innerHTML = '◼ Ferma Server Chat';
-      btnToggle.className = 'btn';
-      btnToggle.style.color = 'var(--red)';
-      btnToggle.style.borderColor = 'var(--red)';
-      btnToggle.disabled = false;
+// ── Domains ───────────────────────────────────────────────────────────────────
+async function loadDomains() {
+  try {
+    const r    = await fetch('/files/domains');
+    const data = await r.json();
+    const el   = document.getElementById('domainList');
+    if (!data.domains.length) { el.textContent = 'Nessun sito ancora scansionato'; return; }
+    el.innerHTML = data.domains.map(d =>
+      `<div style="padding:4px 0;border-bottom:1px solid var(--border);cursor:pointer" onclick="selectDomain('${esc(d)}')" class="toggle-row">
+         <span style="color:var(--accent)">${esc(d)}</span>
+         <span style="font-size:10px;color:var(--text-muted)">→</span>
+       </div>`
+    ).join('');
+  } catch (_) { document.getElementById('domainList').textContent = 'Errore caricamento'; }
+}
 
-      chatInput.disabled = false;
-      btnSend.disabled = false;
-    } else {
-      badge.textContent = '○ Inattivo';
-      badge.style.color = 'var(--text-dim)';
-      badge.style.borderColor = 'var(--border)';
-      badge.style.background = 'var(--bg-card)';
-      
-      btnToggle.innerHTML = '▶ Avvia Server Chat';
-      btnToggle.className = 'btn btn-primary';
-      btnToggle.removeAttribute('style');
-      btnToggle.disabled = !url.startsWith('http');
+function selectDomain(domain) {
+  currentDomain = domain;
+  const ui = document.getElementById('urlInput');
+  if (!ui.value) { ui.value = 'https://' + domain; updateAll(); }
+  switchTab('files');
+  loadFiles();
+}
 
-      chatInput.disabled = true;
-      btnSend.disabled = true;
-    }
+// ── Chat server ───────────────────────────────────────────────────────────────
+async function checkChatServerStatus() {
+  try {
+    const r    = await fetch('/pipeline/chat-server/status');
+    const data = await r.json();
+    updateChatUI(data.running);
+  } catch (_) { updateChatUI(false); }
+}
+
+function updateChatUI(running) {
+  chatServerRunning = running;
+  const badge     = document.getElementById('chatServerBadge');
+  const btnToggle = document.getElementById('btnToggleChat');
+  const chatInput = document.getElementById('chatInput');
+  const btnSend   = document.getElementById('btnSendChat');
+
+  if (running) {
+    badge.textContent = '● Attivo'; badge.style.color = 'var(--green)'; badge.style.borderColor = 'var(--green)'; badge.style.background = 'var(--green-dim)';
+    btnToggle.textContent = '◼ Ferma Server Chat'; btnToggle.className = 'btn'; btnToggle.style.color = 'var(--red)'; btnToggle.style.borderColor = 'var(--red)'; btnToggle.disabled = false;
+    chatInput.disabled = false; btnSend.disabled = false;
+  } else {
+    badge.textContent = '○ Inattivo'; badge.style.color = 'var(--text-dim)'; badge.style.borderColor = 'var(--border)'; badge.style.background = 'var(--bg-card)';
+    btnToggle.textContent = '▶ Avvia Server Chat'; btnToggle.className = 'btn btn-primary'; btnToggle.removeAttribute('style'); btnToggle.disabled = !getUrl().startsWith('http');
+    chatInput.disabled = true; btnSend.disabled = true;
   }
+}
 
-  // Chiamato quando si digita un URL nel box "Sito target" per sbloccare i tasti
-  const originalUpdateAll = updateAll;
-  updateAll = function() {
-    originalUpdateAll();
-    const url = getUrl();
-    const valid = url.startsWith('http');
-    if (!isChatServerRunning) {
-      document.getElementById('btnToggleChat').disabled = !valid;
-    }
+async function toggleChatServer() {
+  const url = getUrl();
+  const btn = document.getElementById('btnToggleChat');
+  btn.disabled = true;
+  if (chatServerRunning) {
+    btn.textContent = 'Arresto...';
+    await fetch('/pipeline/chat-server/stop', { method: 'POST' });
+  } else {
+    if (!url) { btn.disabled = false; return; }
+    btn.textContent = 'Avvio...';
+    await fetch('/pipeline/chat-server/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url }) });
+    setTimeout(() => appendBotMessage('🤖 Server chat avviato. Come posso aiutarti?'), 2500);
   }
+  setTimeout(checkChatServerStatus, 1000);
+}
 
-  async function toggleChatServer() {
-    const url = getUrl();
-    const btnToggle = document.getElementById('btnToggleChat');
-    btnToggle.disabled = true;
+// ── Chat ──────────────────────────────────────────────────────────────────────
+async function sendChatMessage() {
+  const input = document.getElementById('chatInput');
+  const text  = input.value.trim();
+  if (!text || !chatServerRunning) return;
+  input.value = '';
+  const empty = document.getElementById('chatEmptyState');
+  if (empty) empty.style.display = 'none';
 
-    if (isChatServerRunning) {
-      btnToggle.textContent = 'Arresto...';
-      await fetch('/pipeline/chat-server/stop', { method: 'POST' });
-    } else {
-      if (!url) return;
-      btnToggle.textContent = 'Avvio...';
-      await fetch('/pipeline/chat-server/start', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url: url })
-      });
-      // Il server FastAPI impiega ~2/3 secondi a salire sulla porta 5000
-      setTimeout(() => appendBotMessage("🤖 Server chat avviato. Come posso aiutarti?"), 2500);
-    }
-    
-    setTimeout(checkChatServerStatus, 1000);
+  appendUserMessage(text);
+  const loaderId = appendTypingIndicator();
+  try {
+    const r = await fetch(CHAT_API_BASE + '/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: text }) });
+    if (!r.ok) throw new Error('Errore API Server');
+    const data = await r.json();
+    removeElement(loaderId);
+    appendBotMessage(data.answer, data.sources);
+  } catch (e) {
+    removeElement(loaderId);
+    appendBotMessage('❌ Errore di comunicazione col server. Controlla che il processo sia ancora attivo o prova a riavviarlo.');
   }
+}
 
-  async function sendChatMessage() {
-    const input = document.getElementById('chatInput');
-    const text = input.value.trim();
-    if (!text || !isChatServerRunning) return;
+function appendUserMessage(text) {
+  _insertChat(`<div class="chat-msg-wrapper user"><div class="chat-bubble">${esc(text)}</div></div>`);
+}
 
-    input.value = '';
-    
-    // Rimuovi empty state
-    const empty = document.getElementById('chatEmptyState');
-    if (empty) empty.style.display = 'none';
-
-    // Aggiungi messaggio utente
-    appendUserMessage(text);
-    
-    // Aggiungi loader
-    const loaderId = appendTypingIndicator();
-
-    try {
-      const res = await fetch(`${CHAT_API_BASE_URL}/chat`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: text })
-      });
-
-      if (!res.ok) throw new Error("Errore API Server");
-
-      const data = await res.json();
-      removeElement(loaderId);
-      appendBotMessage(data.answer, data.sources);
-
-    } catch (e) {
-      removeElement(loaderId);
-      appendBotMessage("❌ Errore di comunicazione col server. Controlla che il processo sia ancora attivo o prova a riavviarlo.");
-    }
+function appendBotMessage(text, sources) {
+  let src = '';
+  if (sources && sources.length) {
+    const u = [...new Set(sources.map(s => s.url || s.source))];
+    src = '<div class="chat-sources">Sorgenti:<br>' + u.map(s => `<span class="chat-source-item">${esc(s)}</span>`).join('') + '</div>';
   }
+  _insertChat(`<div class="chat-msg-wrapper bot"><div class="chat-bubble">${text.replace(/\n/g,'<br>')}${src}</div></div>`);
+}
 
-  function appendUserMessage(text) {
-    const html = `
-      <div class="chat-msg-wrapper user">
-        <div class="chat-bubble">${esc(text)}</div>
-      </div>`;
-    insertHTMLAndScroll(html);
-  }
+function appendTypingIndicator() {
+  const id = 'loader-' + Date.now();
+  _insertChat(`<div class="chat-msg-wrapper bot" id="${id}"><div class="chat-bubble" style="padding:10px 16px"><div class="typing-indicator"><span></span><span></span><span></span></div></div></div>`);
+  return id;
+}
 
-  function appendBotMessage(text, sources = null) {
-    let sourcesHtml = '';
-    if (sources && sources.length > 0) {
-      // Usa un set per deduplicare i link sorgente
-      const uniqueSources = [...new Set(sources.map(s => s.url || s.source))];
-      sourcesHtml = `<div class="chat-sources">
-        Sorgenti: <br>
-        ${uniqueSources.map(s => `<span class="chat-source-item">${esc(s)}</span>`).join('')}
-      </div>`;
-    }
+function _insertChat(html) {
+  const p = document.getElementById('chatMessages');
+  p.insertAdjacentHTML('beforeend', html);
+  p.scrollTop = p.scrollHeight;
+}
 
-    const html = `
-      <div class="chat-msg-wrapper bot">
-        <div class="chat-bubble">
-          ${text.replace(/\n/g, '<br>')}
-          ${sourcesHtml}
-        </div>
-      </div>`;
-    insertHTMLAndScroll(html);
-  }
-
-  function appendTypingIndicator() {
-    const id = 'loader-' + Date.now();
-    const html = `
-      <div class="chat-msg-wrapper bot" id="${id}">
-        <div class="chat-bubble" style="padding: 10px 16px;">
-          <div class="typing-indicator"><span></span><span></span><span></span></div>
-        </div>
-      </div>`;
-    insertHTMLAndScroll(html);
-    return id;
-  }
-
-  function insertHTMLAndScroll(html) {
-    const panel = document.getElementById('chatMessages');
-    panel.insertAdjacentHTML('beforeend', html);
-    panel.scrollTop = panel.scrollHeight;
-  }
-
-  function removeElement(id) {
-    const el = document.getElementById(id);
-    if (el) el.remove();
-  }
+function removeElement(id) { const el = document.getElementById(id); if (el) el.remove(); }
 </script>
 </body>
 </html>

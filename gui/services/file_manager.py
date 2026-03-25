@@ -3,9 +3,9 @@ services/file_manager.py
 
 Gestisce la lettura e lo spostamento dei file scraped nella cartella raw.
 Struttura attesa:
-  rag_pipeline/data/raw/<domain>/          ← file .md attivi
+  rag_pipeline/data/raw/<domain>/           ← file .md attivi
   rag_pipeline/data/raw/<domain>/downloads/ ← pdf/doc attivi
-  rag_pipeline/data/raw/<domain>/ignored/  ← file md esclusi
+  rag_pipeline/data/raw/<domain>/ignored/   ← file md esclusi
   rag_pipeline/data/raw/<domain>/ignored/downloads/ ← pdf/doc esclusi
 """
 
@@ -14,14 +14,13 @@ import shutil
 from pathlib import Path
 from urllib.parse import urlparse
 from dataclasses import dataclass, field
-from typing import List
+from typing import List, Optional
 
 
 def get_site_name(url: str) -> str:
     """Replica la logica di utils/get_site_name della pipeline."""
     parsed = urlparse(url)
     netloc = parsed.netloc or parsed.path
-    # Rimuove la porta se presente
     netloc = netloc.split(":")[0]
     return netloc
 
@@ -29,12 +28,13 @@ def get_site_name(url: str) -> str:
 @dataclass
 class ScrapedFile:
     filename: str       # nome file con estensione
-    rel_path: str       # path relativo alla raw dir (es. "faq.md" o "downloads/doc.pdf")
+    rel_path: str       # path relativo alla raw dir
     abs_path: str       # path assoluto
     file_type: str      # "markdown" | "document"
     selected: bool      # True = nella cartella attiva, False = in ignored/
     size_bytes: int
-    preview: str = ""   # prime righe del file (solo per md)
+    # RIMOSSO: preview non viene più caricata durante il listing
+    # (era inefficiente: apriva tutti i file anche se non mostrati)
 
 
 def get_raw_dir(rag_pipeline_path: str, domain: str) -> str:
@@ -42,9 +42,7 @@ def get_raw_dir(rag_pipeline_path: str, domain: str) -> str:
 
 
 def list_files(rag_pipeline_path: str, domain: str) -> List[ScrapedFile]:
-    """
-    Ritorna tutti i file (attivi + ignorati) per il dominio dato.
-    """
+    """Ritorna tutti i file (attivi + ignorati) per il dominio dato."""
     raw_dir = get_raw_dir(rag_pipeline_path, domain)
     if not os.path.isdir(raw_dir):
         return []
@@ -52,20 +50,20 @@ def list_files(rag_pipeline_path: str, domain: str) -> List[ScrapedFile]:
     ignored_dir = os.path.join(raw_dir, "ignored")
     results: List[ScrapedFile] = []
 
-    # --- File .md nella root (attivi) ---
+    # File .md nella root (attivi)
     for fname in sorted(os.listdir(raw_dir)):
         fpath = os.path.join(raw_dir, fname)
         if os.path.isfile(fpath) and fname.endswith(".md"):
             results.append(_make_entry(fpath, fname, selected=True, file_type="markdown"))
 
-    # --- File .md in ignored/ ---
+    # File .md in ignored/
     if os.path.isdir(ignored_dir):
         for fname in sorted(os.listdir(ignored_dir)):
             fpath = os.path.join(ignored_dir, fname)
             if os.path.isfile(fpath) and fname.endswith(".md"):
                 results.append(_make_entry(fpath, fname, selected=False, file_type="markdown"))
 
-    # --- Documenti in downloads/ (attivi) ---
+    # Documenti in downloads/ (attivi)
     downloads_dir = os.path.join(raw_dir, "downloads")
     if os.path.isdir(downloads_dir):
         for fname in sorted(os.listdir(downloads_dir)):
@@ -73,7 +71,7 @@ def list_files(rag_pipeline_path: str, domain: str) -> List[ScrapedFile]:
             if os.path.isfile(fpath) and _is_document(fname):
                 results.append(_make_entry(fpath, f"downloads/{fname}", selected=True, file_type="document"))
 
-    # --- Documenti in ignored/downloads/ ---
+    # Documenti in ignored/downloads/
     ignored_dl_dir = os.path.join(ignored_dir, "downloads")
     if os.path.isdir(ignored_dl_dir):
         for fname in sorted(os.listdir(ignored_dl_dir)):
@@ -87,7 +85,7 @@ def list_files(rag_pipeline_path: str, domain: str) -> List[ScrapedFile]:
 def apply_selection(rag_pipeline_path: str, domain: str, selected_filenames: List[str]) -> dict:
     """
     Sposta i file in base alla selezione:
-    - selected_filenames: lista di filename (solo nome, senza path) da mantenere attivi
+    - selected_filenames: lista di filename (solo nome base) da mantenere attivi
     - tutti gli altri vanno in ignored/
     Ritorna un dict con contatori moved_in / moved_out.
     """
@@ -99,8 +97,8 @@ def apply_selection(rag_pipeline_path: str, domain: str, selected_filenames: Lis
     os.makedirs(ignored_dir, exist_ok=True)
 
     selected_set = set(selected_filenames)
-    moved_out = 0  # attivo → ignored
-    moved_in = 0   # ignored → attivo
+    moved_out = 0
+    moved_in = 0
 
     all_files = list_files(rag_pipeline_path, domain)
 
@@ -109,7 +107,6 @@ def apply_selection(rag_pipeline_path: str, domain: str, selected_filenames: Lis
         should_be_selected = base_name in selected_set
 
         if f.selected and not should_be_selected:
-            # Sposta da attivo → ignored
             if f.file_type == "document":
                 os.makedirs(ignored_dl_dir, exist_ok=True)
                 dest = os.path.join(ignored_dl_dir, base_name)
@@ -119,7 +116,6 @@ def apply_selection(rag_pipeline_path: str, domain: str, selected_filenames: Lis
             moved_out += 1
 
         elif not f.selected and should_be_selected:
-            # Sposta da ignored → attivo
             if f.file_type == "document":
                 os.makedirs(downloads_dir, exist_ok=True)
                 dest = os.path.join(downloads_dir, base_name)
@@ -132,15 +128,69 @@ def apply_selection(rag_pipeline_path: str, domain: str, selected_filenames: Lis
 
 
 def get_file_content(rag_pipeline_path: str, domain: str, filename: str) -> str:
-    """Ritorna il contenuto testuale di un file (solo md)."""
+    """
+    Ritorna il contenuto testuale di un file .md.
+    Cerca in: root attiva, ignored/, downloads/ (non usato per md ma per robustezza).
+    """
     raw_dir = get_raw_dir(rag_pipeline_path, domain)
-    # Cerca sia in root che in ignored/
-    for base in [raw_dir, os.path.join(raw_dir, "ignored")]:
+    search_dirs = [
+        raw_dir,
+        os.path.join(raw_dir, "ignored"),
+    ]
+    for base in search_dirs:
         fpath = os.path.join(base, filename)
         if os.path.isfile(fpath):
             with open(fpath, "r", encoding="utf-8", errors="replace") as fh:
                 return fh.read()
     return ""
+
+
+def save_file_content(rag_pipeline_path: str, domain: str, filename: str, content: str) -> bool:
+    """
+    Sovrascrive il contenuto di un file .md in modo atomico
+    (scrivi su .tmp, poi os.replace per evitare file corrotti in caso di crash).
+    Ritorna True se il file è stato trovato e salvato, False altrimenti.
+    """
+    raw_dir = get_raw_dir(rag_pipeline_path, domain)
+    search_dirs = [
+        raw_dir,
+        os.path.join(raw_dir, "ignored"),
+    ]
+    for base in search_dirs:
+        fpath = os.path.join(base, filename)
+        if os.path.isfile(fpath):
+            tmp_path = fpath + ".tmp"
+            try:
+                with open(tmp_path, "w", encoding="utf-8") as fh:
+                    fh.write(content)
+                os.replace(tmp_path, fpath)
+            except Exception:
+                # Pulisci il .tmp se qualcosa è andato storto
+                try:
+                    os.unlink(tmp_path)
+                except Exception:
+                    pass
+                raise
+            return True
+    return False
+
+
+def get_raw_file_path(rag_pipeline_path: str, domain: str, subpath: str) -> Optional[str]:
+    """
+    Ritorna il path assoluto di un file dato il suo subpath relativo alla raw dir
+    (es. "downloads/documento.pdf" o "ignored/downloads/altro.pdf").
+    Restituisce None se il file non esiste o tenta un path traversal.
+    """
+    raw_dir = Path(get_raw_dir(rag_pipeline_path, domain)).resolve()
+    # Risolvi il path assoluto e verifica che sia dentro raw_dir (no traversal)
+    try:
+        target = (raw_dir / subpath).resolve()
+        target.relative_to(raw_dir)  # lancia ValueError se fuori da raw_dir
+    except (ValueError, Exception):
+        return None
+    if target.is_file():
+        return str(target)
+    return None
 
 
 def list_domains(rag_pipeline_path: str) -> List[str]:
@@ -154,7 +204,7 @@ def list_domains(rag_pipeline_path: str) -> List[str]:
     ])
 
 
-# ── helpers ──────────────────────────────────────────────────────────────────
+# ── helpers ───────────────────────────────────────────────────────────────────
 
 def _is_document(fname: str) -> bool:
     return fname.lower().endswith((".pdf", ".doc", ".docx", ".xls", ".xlsx", ".csv"))
@@ -163,13 +213,6 @@ def _is_document(fname: str) -> bool:
 def _make_entry(abs_path: str, rel_path: str, selected: bool, file_type: str) -> ScrapedFile:
     fname = os.path.basename(abs_path)
     size = os.path.getsize(abs_path)
-    preview = ""
-    if file_type == "markdown":
-        try:
-            with open(abs_path, "r", encoding="utf-8", errors="replace") as fh:
-                preview = fh.read(400)
-        except Exception:
-            pass
     return ScrapedFile(
         filename=fname,
         rel_path=rel_path,
@@ -177,5 +220,4 @@ def _make_entry(abs_path: str, rel_path: str, selected: bool, file_type: str) ->
         file_type=file_type,
         selected=selected,
         size_bytes=size,
-        preview=preview,
     )

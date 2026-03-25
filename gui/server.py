@@ -8,10 +8,9 @@ Oppure tramite run.sh nella stessa cartella.
 """
 
 import sys
-import os
 from pathlib import Path
 
-# Assicura che i moduli locali (routers/, services/) siano importabili
+# Assicura che i moduli locali (routers/, services/, config.py) siano importabili
 sys.path.insert(0, str(Path(__file__).parent))
 
 from fastapi import FastAPI, Request
@@ -25,15 +24,13 @@ from routers.files import router as files_router
 app = FastAPI(
     title="RAG Pipeline GUI",
     description="Interfaccia web per la gestione della pipeline RAG",
-    version="1.0.0",
+    version="1.1.0",
 )
 
-# Static files & templates
 _BASE = Path(__file__).parent
 app.mount("/static", StaticFiles(directory=str(_BASE / "static")), name="static")
 templates = Jinja2Templates(directory=str(_BASE / "templates"))
 
-# Routers
 app.include_router(pipeline_router)
 app.include_router(files_router)
 

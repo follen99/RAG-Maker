@@ -3,31 +3,32 @@ routers/files.py
 
 Endpoint per la gestione dei file scraped:
 - lista file per dominio
-- preview contenuto
+- preview/edit contenuto markdown
+- serve file binari (pdf, doc, …) per visualizzazione
 - applica selezione (sposta in/da ignored/)
 """
 
+import mimetypes
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from typing import List
-from pathlib import Path
 
+from config import RAG_PIPELINE_PATH
 from services.file_manager import (
     list_files,
     apply_selection,
     get_file_content,
+    save_file_content,
+    get_raw_file_path,
     list_domains,
     get_site_name,
-    ScrapedFile,
 )
 
 router = APIRouter(prefix="/files", tags=["files"])
 
-# Path di rag_pipeline relativo a questo file
-_GUI_DIR = Path(__file__).parent.parent
-_PROJECT_ROOT = _GUI_DIR.parent
-RAG_PIPELINE_PATH = str(_PROJECT_ROOT / "rag_pipeline")
 
+# ── Pydantic models ───────────────────────────────────────────────────────────
 
 class FileEntry(BaseModel):
     filename: str
@@ -35,7 +36,6 @@ class FileEntry(BaseModel):
     file_type: str
     selected: bool
     size_bytes: int
-    preview: str
 
 
 class SelectionRequest(BaseModel):
@@ -43,10 +43,22 @@ class SelectionRequest(BaseModel):
     selected_filenames: List[str]
 
 
+class SaveRequest(BaseModel):
+    content: str
+
+
+# ── Endpoints ─────────────────────────────────────────────────────────────────
+
 @router.get("/domains")
 async def get_domains():
     """Ritorna la lista dei domini disponibili in data/raw/."""
     return {"domains": list_domains(RAG_PIPELINE_PATH)}
+
+
+@router.get("/domain-from-url")
+async def domain_from_url(url: str):
+    """Ritorna il nome del dominio (cartella) dato un URL."""
+    return {"domain": get_site_name(url)}
 
 
 @router.get("/list/{domain}")
@@ -62,7 +74,6 @@ async def get_files(domain: str):
                 file_type=f.file_type,
                 selected=f.selected,
                 size_bytes=f.size_bytes,
-                preview=f.preview,
             )
             for f in files
         ],
@@ -71,19 +82,47 @@ async def get_files(domain: str):
     }
 
 
-@router.get("/domain-from-url")
-async def domain_from_url(url: str):
-    """Ritorna il nome del dominio (cartella) dato un URL."""
-    return {"domain": get_site_name(url)}
-
-
 @router.get("/preview/{domain}/{filename}")
 async def preview_file(domain: str, filename: str):
     """Ritorna il contenuto completo di un file .md."""
     content = get_file_content(RAG_PIPELINE_PATH, domain, filename)
-    if not content:
+    if content == "" and not filename.endswith(".md"):
+        raise HTTPException(status_code=400, detail="Solo file .md supportati per preview testuale")
+    if content == "":
         raise HTTPException(status_code=404, detail="File non trovato")
     return {"filename": filename, "content": content}
+
+
+@router.put("/save/{domain}/{filename}")
+async def save_file(domain: str, filename: str, req: SaveRequest):
+    """
+    Sovrascrive il contenuto di un file .md.
+    Scrittura atomica: .tmp → os.replace().
+    """
+    if not filename.endswith(".md"):
+        raise HTTPException(status_code=400, detail="Solo file .md sono modificabili")
+    try:
+        found = save_file_content(RAG_PIPELINE_PATH, domain, filename, req.content)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Errore nel salvataggio: {e}")
+    if not found:
+        raise HTTPException(status_code=404, detail="File non trovato")
+    return {"status": "ok", "filename": filename}
+
+
+@router.get("/raw/{domain}/{subpath:path}")
+async def serve_raw_file(domain: str, subpath: str):
+    """
+    Serve un file binario (pdf, doc, …) dalla raw dir del dominio.
+    Il subpath è relativo alla raw dir, es. "downloads/documento.pdf".
+    Usato dalla UI per visualizzare PDF e scaricare documenti.
+    """
+    abs_path = get_raw_file_path(RAG_PIPELINE_PATH, domain, subpath)
+    if abs_path is None:
+        raise HTTPException(status_code=404, detail="File non trovato")
+    media_type, _ = mimetypes.guess_type(abs_path)
+    media_type = media_type or "application/octet-stream"
+    return FileResponse(abs_path, media_type=media_type)
 
 
 @router.post("/apply-selection")
