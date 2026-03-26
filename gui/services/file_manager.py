@@ -192,6 +192,69 @@ def get_raw_file_path(rag_pipeline_path: str, domain: str, subpath: str) -> Opti
     return None
 
 
+def delete_files(rag_pipeline_path: str, domain: str, rel_paths: List[str]) -> dict:
+    """Cancella i file specificati da raw/<domain>/ (anche ignored/downloads)."""
+    raw_dir = Path(get_raw_dir(rag_pipeline_path, domain)).resolve()
+    report = {
+        'requested_count': len(rel_paths),
+        'deleted_count': 0,
+        'missing_count': 0,
+        'failed_count': 0,
+        'deleted_rel_paths': [],
+        'missing_rel_paths': [],
+        'failed_items': [],
+    }
+
+    for rel_path in rel_paths:
+        # Normalizziamo slash e rimuoviamo leading/trailing
+        sanitized_rel = str(rel_path).strip().replace('\\', '/')
+        if not sanitized_rel:
+            report['missing_count'] += 1
+            report['missing_rel_paths'].append(rel_path)
+            continue
+
+        try:
+            abs_path = get_raw_file_path(rag_pipeline_path, domain, sanitized_rel)
+            if abs_path is None:
+                # file non esistente o path traversal
+                report['missing_count'] += 1
+                report['missing_rel_paths'].append(rel_path)
+                continue
+
+            p = Path(abs_path)
+            if not p.is_file():
+                report['missing_count'] += 1
+                report['missing_rel_paths'].append(rel_path)
+                continue
+
+            p.unlink()
+            report['deleted_count'] += 1
+            report['deleted_rel_paths'].append(rel_path)
+
+        except Exception as e:
+            report['failed_count'] += 1
+            report['failed_items'].append({'rel_path': rel_path, 'error': str(e)})
+
+    # Pulizia best-effort cartelle vuote
+    try:
+        ignored_downloads = raw_dir / 'ignored' / 'downloads'
+        ignored = raw_dir / 'ignored'
+        downloads = raw_dir / 'downloads'
+
+        if ignored_downloads.exists() and ignored_downloads.is_dir() and not any(ignored_downloads.iterdir()):
+            ignored_downloads.rmdir()
+        if ignored.exists() and ignored.is_dir() and not any(ignored.iterdir()):
+            ignored.rmdir()
+        if downloads.exists() and downloads.is_dir() and not any(downloads.iterdir()):
+            downloads.rmdir()
+    except Exception:
+        # Non fatal
+        pass
+
+    report['failed_count'] = len(report['failed_items'])
+    return report
+
+
 def list_domains(rag_pipeline_path: str) -> List[str]:
     """Ritorna tutti i domini presenti in data/raw/."""
     raw_root = os.path.join(rag_pipeline_path, "data", "raw")

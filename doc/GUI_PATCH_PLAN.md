@@ -1,174 +1,218 @@
-# GUI Patch Plan — Blocco avvio chat senza embedding
+# GUI PATCH PLAN - Eliminazione File Reale (batch con conferma)
 
-## Obiettivo patch
-Quando l'utente prova ad avviare la chat su un sito senza dati embedded (step 3 non eseguito o incompleto), la GUI deve mostrare un errore esplicito e non deve avviare una chat che poi fallisce alla prima domanda.
+## 1) Obiettivo
+Introdurre nella tab File una funzionalita di eliminazione reale dal filesystem con queste UX:
+- Accanto al bottone Modifica (sui file markdown) comparira un controllo Elimina a icona.
+- Il controllo Elimina sara un checkbox/toggle visuale che, quando selezionato, usa stile danger (rosso/accento distruttivo).
+- Si potranno selezionare piu file per eliminazione.
+- Quando esiste almeno 1 file marcato per delete, comparira un bottone generale Elimina selezionati nella toolbar.
+- Al click, apertura confirm dialog con riepilogo.
+- Alla conferma, eliminazione effettiva dei file dal filesystem.
+- Refresh della lista e reset dello stato delete dopo operazione.
 
-## Problema attuale (root cause)
-1. La readiness della chat in GUI e basata su HTTP 200 di /api/status del backend step 4.
-2. /api/status restituisce 200 anche quando il retriever non trova vectorstore/collection: l'errore finisce dentro info.error.
-3. Il runner GUI interpreta comunque il backend come "ready", quindi la UI abilita la chat.
-4. Il fallimento emerge solo su /api/chat, generando una UX confusa (chat apparentemente avviata ma inutilizzabile).
+## 2) Scope funzionale
+In scope:
+- File markdown e documenti elencati in tab File (attivi e ignorati), identificati da rel_path.
+- Cancellazione fisica del file target (non spostamento).
+- UI di selezione delete indipendente dalla selezione knowledge-base (selectedSet).
 
-## Scope della patch
-- Preventivo lato backend GUI (preflight prima dello start chat).
-- Contratto API piu chiaro per readiness e motivi di errore.
-- UX lato frontend con messaggi espliciti e azione suggerita (eseguire step 2->3).
-- Hardening di alcune incoerenze logiche emerse durante l'analisi.
+Fuori scope (per questa patch):
+- Undo/cestino.
+- Eliminazione massiva per dominio.
+- Rimozione cartelle vuote con pulizia profonda ricorsiva (si puo fare best-effort solo sulle cartelle note).
 
----
+## 3) Assunzioni operative
+- La source of truth file resta la API backend /files/list/{domain}.
+- rel_path e l'identificatore univoco usato lato UI/backend.
+- L'operazione delete deve supportare sia path in root che in ignored/ e downloads/.
+- I file non trovati al momento della delete non devono rompere tutta la batch: ritorno per-file status.
 
-## Piano di implementazione (feature richiesta)
+## 4) Design tecnico ad alto livello
+Frontend:
+- Nuovo stato JS: deleteSet = new Set().
+- Nuovo controllo per riga file: delete checkbox/icon button in danger state se checked.
+- Nuovo bottone toolbar Elimina selezionati, visibile solo se deleteSet.size > 0.
+- Handler per toggle delete riga, clear stato a fine delete e su reload file.
+- Confirm dialog prima della chiamata backend.
+- Chiamata API batch delete con domain + lista rel_path.
 
-### Fase 1 — Validazione KB prima dell'avvio chat
-File coinvolti:
-- gui/services/runner.py
-- gui/routers/pipeline.py
+Backend:
+- Nuovo endpoint POST /files/delete.
+- Nuovo model Pydantic DeleteRequest con domain + rel_paths.
+- Service function delete_files(...) in file_manager.py:
+  - validazione path traversal
+  - cancellazione file uno ad uno
+  - report dettagliato: deleted_count, missing_count, failed_count, details
+  - eventuale cleanup cartelle vuote note (downloads, ignored/downloads, ignored) best-effort.
 
-Azioni:
-1. Aggiungere un helper di preflight in gui/services/runner.py che, dato un URL:
-	- risolve il site_name con la stessa logica della pipeline (vedi anche Fase 4, punto dominio);
-	- verifica presenza del vector DB del sito in rag_pipeline/data/vectorstore/<site_name>;
-	- verifica esistenza collection attesa (nome normalizzato con . e - -> _), usando QdrantClient(path=...).collection_exists(...).
-2. Definire risposta strutturata del preflight, ad esempio:
-	- ok: true/false
-	- code: "missing_vectorstore" | "missing_collection" | "invalid_url" | "ok"
-	- message: testo user-friendly
-	- details: path/collection per debug
-3. Integrare il preflight in start_chat_server(...):
-	- se preflight fallisce, non avviare subprocess;
-	- restituire stato esplicito, ad esempio status: "preflight_failed", con last_error descrittivo e code.
-4. Esporre opzionalmente endpoint dedicato GET /pipeline/chat-server/preflight?url=... per consentire controllo anticipato dalla UI (utile per feedback prima del click).
+## 5) Sottosteps implementativi dettagliati
 
-Output atteso:
-- Chat non parte mai senza embedding validi per il dominio selezionato.
+### STEP A - Preparazione stato frontend e wiring base
+1. In [gui/templates/index.html](gui/templates/index.html) aggiungere stato globale JS:
+	- let deleteSet = new Set();
+2. Aggiungere helper UI:
+	- updateDeleteToolbarVisibility()
+	- clearDeleteSelection()
+	- toggleDeleteFile(rel_path, checked)
+	- getDeleteSelectionCount()
+3. Integrare reset stato delete in punti chiave:
+	- Dopo _fetchFiles(domain) completato con successo, riallineare deleteSet con i file correnti (rimuovere entry orfane).
+	- Dopo delete batch completata, svuotare deleteSet.
 
-### Fase 2 — Readiness robusta (non solo HTTP 200)
-File coinvolti:
-- gui/services/runner.py
-- (opzionale ma consigliato) rag_pipeline/steps/step4_retrieve/api.py
+Output atteso STEP A:
+- Stato delete gestibile separatamente da selectedSet, nessuna regressione su applySelection.
 
-Azioni:
-1. Modificare il probe readiness GUI:
-	- oltre allo status code 200, parsare JSON di /api/status;
-	- considerare ready=true solo se non ci sono errori in info e la collection e utilizzabile.
-2. (Consigliato) Rendere esplicito il contratto backend step 4:
-	- /api/status ritorna status="error" o HTTP 503 se retriever non pronto.
-	- mantenere payload diagnostico coerente per la GUI.
-3. Aggiornare is_chat_server_ready() per propagare messaggi significativi (es. "Vector store non trovato: ...").
+### STEP B - UI toolbar e CTA distruttiva
+1. Nella toolbar Files ([gui/templates/index.html](gui/templates/index.html)) aggiungere bottone:
+	- id="btnDeleteSelected"
+	- label iniziale tipo "Elimina selezionati (0)" oppure solo "Elimina selezionati"
+	- class/style danger coerente col tema esistente (var --red / --red-dim)
+	- hidden/disabled quando deleteSet e vuoto.
+2. Aggiornare CSS:
+	- nuova variante bottone danger (es. .btn-danger-soft o simile)
+	- hover/focus accessibili e chiaramente distruttivi.
+3. In updateDeleteToolbarVisibility:
+	- mostra/nasconde bottone
+	- aggiorna label col count corrente.
 
-Output atteso:
-- Nessun falso positivo di "server pronto" quando la KB manca.
+Output atteso STEP B:
+- CTA delete compare solo quando serve, evidenza chiara operazione distruttiva.
 
-### Fase 3 — UX errore chiara in interfaccia
-File coinvolti:
-- gui/templates/index.html
+### STEP C - Azione delete per singola riga file
+1. In fileItemHtml(f) estendere file-actions:
+	- mantenere Visualizza/Modifica esistenti.
+	- aggiungere controllo delete a icona vicino a Modifica (per markdown) e vicino a Visualizza (per document).
+2. Requisito UX specifico utente:
+	- controllo deve essere checkbox reale oppure input checkbox stilizzato come icona/pulsante.
+	- in stato checked deve illuminarsi in danger accent.
+3. Event handling:
+	- onclick/onchange non deve triggerare altri handler di riga.
+	- chiamare toggleDeleteFile(rel_path, checked).
+4. Accessibilita minima:
+	- title/aria-label chiaro ("Marca per eliminazione").
 
-Azioni:
-1. In toggleChatServer(): gestire lo stato "preflight_failed" con messaggio specifico in log e badge.
-2. Mostrare nel contesto chat un testo esplicito, esempio:
-	- "Nessun embedding trovato per <dominio>. Esegui prima Refresh data (step 2 -> 3)."
-3. Non abilitare input chat in questo scenario.
-4. Aggiungere CTA testuale nel log (o piccolo hint vicino al bottone) per guidare l'utente ad avviare step 2->3.
+Output atteso STEP C:
+- Ogni riga file puo essere marcata per delete visualmente in rosso.
 
-Output atteso:
-- Errore comprensibile e azionabile, senza chat vuota.
+### STEP D - Flusso confirm + chiamata API delete batch
+1. Aggiungere funzione JS deleteSelectedFiles().
+2. Pre-check lato UI:
+	- se !currentDomain o deleteSet vuoto -> return.
+3. Confirm dialog:
+	- messaggio con count file e warning irreversibile.
+	- opzionale (raccomandato): mostra primi N filename in elenco sintetico.
+4. Se confermato:
+	- disabilitare bottone delete durante la request.
+	- POST a /files/delete con body:
+	  {
+		 domain: currentDomain,
+		 rel_paths: Array.from(deleteSet)
+	  }
+5. Gestione risposta:
+	- log con deleted_count / missing_count / failed_count.
+	- se failed_count > 0 log warning/error con dettagli essenziali.
+6. Post-operazione:
+	- await _fetchFiles(currentDomain)
+	- clearDeleteSelection()
+	- update toolbar delete.
 
-### Fase 4 — Allineamento logica dominio (fix correlato critico)
-File coinvolti:
-- gui/services/file_manager.py
-- gui/templates/index.html
+Output atteso STEP D:
+- Eliminazione batch con conferma e feedback robusto in log.
 
-Problema emerso:
-- La GUI usa una normalizzazione dominio diversa dalla pipeline (www e porta), con possibili mismatch tra raw/vectorstore/chat.
+### STEP E - Backend API: nuovo endpoint delete
+1. In [gui/routers/files.py](gui/routers/files.py):
+	- importare nuova service function delete_files.
+	- creare Pydantic model:
+	  class DeleteRequest(BaseModel):
+		 domain: str
+		 rel_paths: List[str]
+	- aggiungere endpoint POST /files/delete.
+2. Comportamento endpoint:
+	- validare payload non vuoto (rel_paths almeno 1).
+	- chiamare delete_files(...).
+	- ritornare struttura JSON con conteggi e dettagli.
+	- HTTP 200 anche con errori parziali (per batch report), HTTP 4xx/5xx solo su errori globali.
 
-Azioni:
-1. Uniformare get_site_name in GUI alla logica di rag_pipeline/utils/__init__.py:
-	- rimuovere prefisso www.
-	- convertire porta in underscore (localhost:8001 -> localhost_8001).
-2. Ridurre uso di _domainLocal lato frontend come fonte primaria per il dominio "bound" della chat.
-3. Usare il dominio risolto dal backend (/files/domain-from-url) come source of truth quando possibile.
+Output atteso STEP E:
+- API disponibile e utilizzabile dalla UI per delete multipla.
 
-Output atteso:
-- Nessun disallineamento tra dominio visualizzato, cartelle raw e vectorstore.
+### STEP F - Service layer: delete reale e sicura
+1. In [gui/services/file_manager.py](gui/services/file_manager.py) implementare:
+	- def delete_files(rag_pipeline_path: str, domain: str, rel_paths: List[str]) -> dict
+2. Sicurezza path:
+	- usare Path.resolve + relative_to(raw_dir) come gia fatto in get_raw_file_path.
+	- rifiutare traversal e path fuori dominio.
+3. Cancellazione:
+	- per ogni rel_path valido:
+	  - se file esiste e file: unlink
+	  - se non esiste: missing
+	  - se eccezione: failed con reason
+4. Cleanup best-effort cartelle note (solo se vuote):
+	- raw/ignored/downloads
+	- raw/ignored
+	- raw/downloads (solo se vuota)
+5. Ritorno dettagliato:
+	- requested_count
+	- deleted_count
+	- missing_count
+	- failed_count
+	- deleted_rel_paths, missing_rel_paths, failed_items[{rel_path, error}]
 
----
+Output atteso STEP F:
+- Delete robusta, sicura e osservabile.
 
-## Altri problemi architetturali/logici trovati
+### STEP G - Aggancio UI con risultato backend
+1. In deleteSelectedFiles(), usare il payload di ritorno per:
+	- appendLog informativo in caso successo totale
+	- appendLog warning/error in caso parziale/fallimento
+2. Mantenere coerenza con naming log gia in uso:
+	- [INFO], [DONE], [WARNING], [ERROR]
+3. Evitare regressioni su:
+	- toggleFile / selectedSet
+	- applySelection()
+	- preview/edit/save markdown
 
-### P1 — Identificatore file ambiguo nella selezione
-File coinvolti:
-- gui/templates/index.html
-- gui/services/file_manager.py
-- gui/routers/files.py
+Output atteso STEP G:
+- UX consistente con il resto della dashboard.
 
-Problema:
-- La selezione file usa solo filename (basename). Se due file hanno lo stesso nome in path diversi (caso documenti), la selezione puo applicarsi in modo errato.
+### STEP H - Test plan manuale (obbligatorio)
+1. Caso base markdown:
+	- seleziona 2 md per delete -> bottone compare -> conferma -> file spariti da lista e filesystem.
+2. Caso documenti:
+	- seleziona pdf/doc da downloads e ignored/downloads -> delete ok.
+3. Caso misto attivi+ignorati:
+	- batch con file da root e ignored.
+4. Caso file gia rimosso (race):
+	- missing_count incrementa, operazione non crasha.
+5. Caso errore permessi:
+	- failed_count incrementa, dettagli visibili in log.
+6. Caso annulla confirm:
+	- nessuna chiamata backend, stato invariato.
+7. Regressione selezione KB:
+	- selectedSet e applySelection continuano a funzionare invariati.
 
-Piano:
-1. Passare rel_path come identificatore univoco frontend/backend.
-2. Aggiornare apply_selection per confrontare rel_path e non basename.
+Output atteso STEP H:
+- Feature validata end-to-end senza regressioni principali.
 
-### P2 — Readiness/log polling rumorosi
-File coinvolti:
-- gui/templates/index.html
+## 6) Criteri di accettazione (Definition of Done)
+- Presenza controllo elimina per riga file, visivamente danger quando attivo.
+- Possibilita di selezionare piu file per delete.
+- Bottone generale Elimina selezionati visibile solo con almeno 1 item marcato.
+- Confirm dialog obbligatorio prima della cancellazione.
+- Eliminazione reale filesystem eseguita su backend.
+- Report operazione in UI (successi/parziali/errori).
+- Nessuna regressione su preview/edit/save/apply-selection.
 
-Problema:
-- check/poll ogni 5s puo generare log ripetitivi in scenari di errore persistente.
+## 7) Note implementative importanti per l'agente esecutore
+- Non riusare selectedSet per la delete: tenere deleteSet separato per evitare collisioni concettuali.
+- Non usare il nome file come chiave: usare sempre rel_path.
+- Non fare delete lato frontend simulata: la source of truth e backend filesystem.
+- Gestire sempre path traversal lato backend, anche se il frontend invia dati "puliti".
+- Se si usa confirm() nativo browser va bene per questa patch; modale custom opzionale e non richiesta.
 
-Piano:
-1. Debounce dei warning ripetuti (stesso errore entro finestra temporale).
-2. Distinguere warning transitorio da errore bloccante (preflight).
-
-### P3 — Contratto stato start chat poco tipizzato
-File coinvolti:
-- gui/services/runner.py
-- gui/routers/pipeline.py
-- gui/templates/index.html
-
-Problema:
-- Gli stati sono stringhe ad-hoc; difficile manutenzione lato UI.
-
-Piano:
-1. Definire enum di stati server chat condivisi (costanti backend + mapping frontend).
-2. Garantire campi sempre presenti: status, running, ready, code, last_error.
-
----
-
-## Criteri di accettazione
-1. Avvio chat su dominio senza embedding:
-	- nessun processo chat avviato;
-	- API start ritorna preflight_failed (o equivalente);
-	- UI mostra errore esplicito e input chat resta disabilitato.
-2. Avvio chat su dominio con embedding validi:
-	- server parte normalmente;
-	- readiness passa a true;
-	- invio messaggi funziona.
-3. Dominio con porta (es. localhost:8001):
-	- mapping coerente su raw/vectorstore/chat.
-4. Nessun falso "ready" quando collection manca o corrotta.
-
-## Test plan (manuale)
-1. Caso negativo senza step 3:
-	- eseguire solo step 1 (o 1+2), poi click "Avvia Server Chat".
-	- verificare messaggio guidato verso step 2->3.
-2. Caso positivo completo:
-	- eseguire step 2->3, avviare chat, inviare domanda.
-3. Caso localhost con porta:
-	- usare URL con porta e verificare dominio risolto corretto.
-4. Regressione runPipeline con chat gia attiva:
-	- stop automatico, refresh, restart; nessun stato incoerente.
-
-## Ordine consigliato di implementazione
-1. Fase 4 (allineamento dominio) — evita bug cascata.
-2. Fase 1 (preflight bloccante).
-3. Fase 2 (readiness robusta).
-4. Fase 3 (UX).
-5. Fix P1 (identificatore file) se possibile nella stessa patch, altrimenti patch successiva.
-
-## Rischi e mitigazioni
-1. Dipendenza da struttura interna Qdrant locale:
-	- mitigazione: usare API ufficiale collection_exists, non introspezione file system interna.
-2. Cambi contratto /api/status:
-	- mitigazione: backward compatibility temporanea (status + info.error), poi cleanup.
-3. Incremento complessita stato UI:
-	- mitigazione: funzione unica di mapping stato->UI e set di costanti condivise.
+## 8) Sequenza consigliata di commit (facoltativa)
+1. Frontend scaffolding stato/cs/buttons (senza chiamate backend).
+2. Backend endpoint + service delete_files.
+3. Integrazione FE-BE delete batch + logs.
+4. Hardening edge case + rifinitura UI danger.
+5. Test manuale e fix regressioni.

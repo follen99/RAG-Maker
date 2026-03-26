@@ -23,6 +23,7 @@ from services.file_manager import (
     get_raw_file_path,
     list_domains,
     get_site_name,
+    delete_files,
 )
 
 router = APIRouter(prefix="/files", tags=["files"])
@@ -123,6 +124,25 @@ async def serve_raw_file(domain: str, subpath: str):
     media_type, _ = mimetypes.guess_type(abs_path)
     media_type = media_type or "application/octet-stream"
     return FileResponse(abs_path, media_type=media_type)
+
+
+class DeleteRequest(BaseModel):
+    domain: str
+    rel_paths: List[str]
+
+
+@router.post("/delete")
+async def delete_file_batch(req: DeleteRequest):
+    """Cancella file dal filesystem. Restituisce report dettagliato parziale."""
+    if not req.domain or not isinstance(req.rel_paths, list) or len(req.rel_paths) == 0:
+        raise HTTPException(status_code=400, detail="domain e rel_paths richiesti (almeno 1)")
+
+    result = delete_files(RAG_PIPELINE_PATH, req.domain, req.rel_paths)
+    return {
+        "status": "ok",
+        "domain": req.domain,
+        **result,
+    }
 
 
 @router.post("/apply-selection")

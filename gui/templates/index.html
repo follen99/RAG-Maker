@@ -82,6 +82,8 @@
     .btn-primary:hover { background: #1e40af; color: #fff; }
     .btn-green { background: var(--green-dim); border-color: var(--green); color: #86efac; }
     .btn-green:hover { background: #166534; color: #fff; }
+    .btn-danger { background: var(--red-dim); border-color: var(--red); color: #fecaca; }
+    .btn-danger:hover { background: #761b18; color: #fff; }
     .btn-sm { padding: 5px 10px; font-size: 11px; margin-bottom: 0; width: auto; }
 
     /* Content / tabs */
@@ -115,6 +117,7 @@
     .file-item { display: flex; align-items: center; gap: 12px; padding: 9px 20px; border-bottom: 1px solid var(--border); transition: background 0.12s; }
     .file-item:hover { background: var(--bg-hover); }
     .file-item.ignored { opacity: 0.5; }
+    .file-item.delete-marked { background: rgba(239, 68, 68, 0.16); border-color: rgba(239, 68, 68, 0.35); }
     .file-item.ignored .file-name { text-decoration: line-through; color: var(--text-dim); }
     .file-checkbox { width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; flex-shrink: 0; }
     .file-icon { font-size: 14px; flex-shrink: 0; line-height: 1; }
@@ -124,10 +127,50 @@
     .badge-ignored { background: var(--red-dim);   color: var(--red); }
     .badge-active  { background: var(--green-dim); color: var(--green); }
     .badge-pdf     { background: var(--amber-dim); color: var(--amber); }
-    .file-actions { display: flex; gap: 4px; flex-shrink: 0; }
-    .file-action-btn { background: none; border: 1px solid var(--border); border-radius: 3px; color: var(--text-dim); font-size: 10px; padding: 2px 6px; cursor: pointer; font-family: var(--mono); transition: all 0.15s; }
-    .file-action-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .file-actions { display: inline-flex; gap: 6px; flex-shrink: 0; align-items: center; }
+    .file-action-btn,
+    .file-delete-toggle {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      background: var(--bg-card);
+      color: var(--text-dim);
+      cursor: pointer;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1;
+      padding: 0;
+      transition: all 0.15s;
+      flex-shrink: 0;
+      margin-bottom: 0;
+    }
+    .file-action-icon,
+    .file-delete-toggle .delete-icon {
+      display: inline-flex;
+      width: 100%;
+      height: 100%;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+      transform: translateY(1px);
+      pointer-events: none;
+    }
+    .file-action-btn:hover,
+    .file-delete-toggle:hover { border-color: var(--accent); color: var(--accent); }
+    .file-delete-toggle input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+    .file-delete-toggle .delete-icon { font-size: 12px; color: inherit; transition: color 0.2s, transform 0.2s; }
+    .file-delete-toggle.checked { border-color: var(--red); background: rgba(239, 68, 68, 0.2); }
+    .file-delete-toggle.checked .delete-icon { color: var(--red); transform: scale(1.1); }
     .select-all-row { display: flex; align-items: center; gap: 8px; padding: 8px 20px; border-bottom: 1px solid var(--border); font-size: 11px; color: var(--text-dim); background: var(--bg-panel); }
+
+    /* Running State */
+    .btn.running { opacity: 0.6; cursor: not-allowed; }
+    .btn.running:hover { background: var(--bg-card); border-color: var(--border); }
 
     /* Modal */
     .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 100; align-items: center; justify-content: center; }
@@ -252,7 +295,10 @@
       <div class="section">
         <div class="section-title">Comando step 1</div>
         <div class="cmd-preview" id="cmdPreview">— inserisci un URL —</div>
-        <button class="btn btn-primary" id="btnStep1" onclick="runStep1()" disabled>▶ Avvia Scraping (Step 1)</button>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-primary" id="btnStep1" onclick="runStep1()" disabled style="flex:1">▶ Avvia Scraping (Step 1)</button>
+          <button class="btn btn-danger" id="btnStopStep1" onclick="stopStep1()" disabled style="flex:0;display:none;background:var(--red);border-color:var(--red);color:#fff" title="Ferma la scansione">⏹ Stop</button>
+        </div>
       </div>
 
       <div class="section">
@@ -305,6 +351,7 @@
             <input type="text" class="files-search" id="filesSearch" placeholder="Cerca file..." oninput="filterFiles()">
             <button class="btn btn-sm" onclick="loadFiles()">↻ Ricarica</button>
             <button class="btn btn-sm btn-primary" onclick="applySelection()">✓ Applica selezione</button>
+            <button class="btn btn-sm btn-danger" id="btnDeleteSelected" onclick="deleteSelectedFiles()" disabled>🗑 Elimina selezionati</button>
           </div>
           <div class="select-all-row">
             <input type="checkbox" id="selectAll" class="file-checkbox" onchange="toggleSelectAll(this.checked)">
@@ -357,6 +404,7 @@ const CHAT_API_BASE = window.location.protocol + '//' + window.location.hostname
 let currentDomain           = '';
 let allFiles                = [];
 let selectedSet             = new Set();
+let deleteSet               = new Set();
 let activeEventSource       = null;
 let chatServerRunning       = false;
 let chatServerReady         = false;
@@ -394,6 +442,33 @@ function isNoFiles()    { return document.getElementById('noFiles').checked; }
 function isOverwrite()  { return document.getElementById('overwrite').checked; }
 function getMaxDepth()  { return parseInt(document.getElementById('maxDepth').value) || 3; }
 function toggleCheck(id) { const el = document.getElementById(id); el.checked = !el.checked; updateAll(); }
+
+function getDeleteSelectionCount() {
+  return deleteSet.size;
+}
+
+function clearDeleteSelection() {
+  deleteSet.clear();
+  updateDeleteToolbarVisibility();
+  renderFiles(allFiles);
+}
+
+function updateDeleteToolbarVisibility() {
+  const btn = document.getElementById('btnDeleteSelected');
+  if (!btn) return;
+  const count = getDeleteSelectionCount();
+  btn.textContent = count > 0 ? `🗑 Elimina selezionati (${count})` : '🗑 Elimina selezionati';
+  btn.disabled = count === 0;
+}
+
+function toggleDeleteFile(rel_path, checked) {
+  if (checked) deleteSet.add(rel_path); else deleteSet.delete(rel_path);
+  const row = document.querySelector('.file-item[data-rel-path="' + CSS.escape(rel_path) + '"]');
+  if (row) {
+    row.classList.toggle('delete-marked', checked);
+  }
+  updateDeleteToolbarVisibility();
+}
 
 // ── Dominio: fonte di verità = backend ────────────────────────────────────────
 function _domainLocal(url) { try { return new URL(url).hostname; } catch { return ''; } }
@@ -519,6 +594,14 @@ function runStep1() {
   document.getElementById('logLabel').textContent = 'Step 1 — Scraping';
   switchTab('log');
 
+  // Disabilita il bottone di start e mostra il bottone di stop
+  const btnStart = document.getElementById('btnStep1');
+  const btnStop = document.getElementById('btnStopStep1');
+  btnStart.disabled = true;
+  btnStart.classList.add('running');
+  btnStop.disabled = false;
+  btnStop.style.display = 'block';
+
   const p = new URLSearchParams({ url, single_page: isSinglePage(), no_files: isNoFiles(), overwrite: isOverwrite(), max_depth: getMaxDepth() });
   activeEventSource = new EventSource('/pipeline/stream/step1?' + p);
 
@@ -527,6 +610,7 @@ function runStep1() {
       activeEventSource.close(); activeEventSource = null;
       setStatus('done', 'step 1 completato');
       document.getElementById('logLabel').textContent = 'Step 1 completato';
+      _resetStep1Buttons();
       _syncDomain(url).then(() => { if (currentDomain) loadFilesBackground(); });
     } else {
       appendLog(e.data);
@@ -536,7 +620,31 @@ function runStep1() {
     setStatus('error', 'errore connessione');
     appendLog('[ERROR] Connessione SSE interrotta');
     activeEventSource.close(); activeEventSource = null;
+    _resetStep1Buttons();
   };
+}
+
+function stopStep1() {
+  if (activeEventSource) {
+    activeEventSource.close();
+    activeEventSource = null;
+  }
+  appendLog('[INFO] Scansione fermata dall\'utente');
+  setStatus('idle', 'inattivo');
+  document.getElementById('logLabel').textContent = 'Scansione interrotta';
+  _resetStep1Buttons();
+}
+
+function _resetStep1Buttons() {
+  const btnStart = document.getElementById('btnStep1');
+  const btnStop = document.getElementById('btnStopStep1');
+  const url = getUrl();
+  const isValid = url.startsWith('http');
+  
+  btnStart.disabled = !isValid;
+  btnStart.classList.remove('running');
+  btnStop.disabled = true;
+  btnStop.style.display = 'none';
 }
 
 // ── Pipeline 2→3 ──────────────────────────────────────────────────────────────
@@ -614,6 +722,10 @@ async function _fetchFiles(domain) {
     const data = await r.json();
     allFiles    = data.files;
     selectedSet = new Set(allFiles.filter(f => f.selected).map(f => f.rel_path));
+    // Mantieni solo file ancora presenti in deleteSet dopo ricarica
+    const currentRelPaths = new Set(allFiles.map(f => f.rel_path));
+    deleteSet = new Set(Array.from(deleteSet).filter(p => currentRelPaths.has(p)));
+    updateDeleteToolbarVisibility();
     renderFiles(allFiles);
     updateFilesCount();
   } catch (e) {
@@ -646,25 +758,29 @@ function fileItemHtml(f) {
   const badge = sel ? '<span class="file-badge badge-active">attivo</span>' : '<span class="file-badge badge-ignored">ignorato</span>';
   const docBadge = f.file_type === 'document' ? '<span class="file-badge badge-pdf">DOC</span>' : '';
 
-  let actions = '';
+  let actionButtons = '';
   if (f.file_type === 'markdown') {
-    actions = `<div class="file-actions">
-      <button class="file-action-btn" onclick="openMdPreview('${esc(f.rel_path)}',event)" title="Visualizza">👁</button>
-      <button class="file-action-btn" onclick="openMdEditor('${esc(f.rel_path)}',event)"  title="Modifica">✏️</button>
-    </div>`;
+    actionButtons = `<button class="file-action-btn" onclick="openMdPreview('${esc(f.rel_path)}',event)" title="Visualizza" aria-label="Visualizza"><span class="file-action-icon">👁</span></button>
+      <button class="file-action-btn" onclick="openMdEditor('${esc(f.rel_path)}',event)" title="Modifica" aria-label="Modifica"><span class="file-action-icon">✏️</span></button>`;
   } else if (f.rel_path.toLowerCase().endsWith('.pdf')) {
-    actions = `<div class="file-actions">
-      <button class="file-action-btn" onclick="openPdf('${esc(f.rel_path)}','${esc(f.filename)}',event)" title="Visualizza PDF">👁</button>
-    </div>`;
+    actionButtons = `<button class="file-action-btn" onclick="openPdf('${esc(f.rel_path)}','${esc(f.filename)}',event)" title="Visualizza PDF" aria-label="Visualizza PDF"><span class="file-action-icon">👁</span></button>`;
   }
 
-  return `<div class="file-item ${sel ? '' : 'ignored'}" data-rel-path="${esc(f.rel_path)}">
+  const deleteChecked = deleteSet.has(f.rel_path);
+
+  return `<div class="file-item ${sel ? '' : 'ignored'} ${deleteChecked ? 'delete-marked' : ''}" data-rel-path="${esc(f.rel_path)}">
     <input type="checkbox" class="file-checkbox" ${sel ? 'checked' : ''} onchange="toggleFile('${esc(f.rel_path)}',this.checked)" onclick="event.stopPropagation()">
     <span class="file-icon">${f.file_type === 'document' ? '📎' : '📄'}</span>
     <span class="file-name">${esc(f.filename)}</span>
     ${docBadge}${badge}
     <span class="file-size">${formatSize(f.size_bytes)}</span>
-    ${actions}
+    <div class="file-actions">
+      ${actionButtons}
+      <label class="file-delete-toggle ${deleteChecked ? 'checked' : ''}" title="Marca per eliminazione" aria-label="Marca per eliminazione" onclick="event.stopPropagation()">
+        <input type="checkbox" ${deleteChecked ? 'checked' : ''} onchange="toggleDeleteFile('${esc(f.rel_path)}', this.checked)" onclick="event.stopPropagation()">
+        <span class="delete-icon">🗑</span>
+      </label>
+    </div>
   </div>`;
 }
 
@@ -696,6 +812,42 @@ async function applySelection() {
     appendLog('[ERROR] Errore nella selezione: ' + e.message);
   } finally {
     btn.disabled = false; btn.textContent = '✓ Applica selezione';
+  }
+}
+
+async function deleteSelectedFiles() {
+  if (!currentDomain || deleteSet.size === 0) return;
+  const filesToDelete = Array.from(deleteSet);
+  const showList = filesToDelete.slice(0, 10).join('\n');
+  const confirmMsg = `Eliminare permanentemente ${filesToDelete.length} file dal dominio ${currentDomain}?\n\n${showList}${filesToDelete.length > 10 ? '\n… e altri ' + (filesToDelete.length - 10) + ' file' : ''}`;
+  if (!confirm(confirmMsg)) {
+    appendLog('[INFO] Cancellazione annullata dall\'utente');
+    return;
+  }
+
+  const btn = document.getElementById('btnDeleteSelected');
+  btn.disabled = true;
+
+  try {
+    const resp = await fetch('/files/delete', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({domain: currentDomain, rel_paths: filesToDelete}),
+    });
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.detail || resp.statusText);
+
+    appendLog(`[DONE] Eliminati ${data.deleted_count} file, missing ${data.missing_count}, failed ${data.failed_count}`);
+    if (data.missing_count > 0) appendLog(`[WARNING] File non trovati: ${data.missing_rel_paths.join(', ')}`);
+    if (data.failed_count > 0) appendLog(`[ERROR] Falliti: ${data.failed_items.map(i => `${i.rel_path} (${i.error})`).join('; ')}`);
+
+    clearDeleteSelection();
+    await _fetchFiles(currentDomain);
+  } catch (e) {
+    appendLog('[ERROR] Errore durante delete: ' + e.message);
+  } finally {
+    updateDeleteToolbarVisibility();
+    if (btn) btn.disabled = deleteSet.size === 0;
   }
 }
 
