@@ -39,6 +39,32 @@ if ! "$VENV_PYTHON" -c "import fastapi" 2>/dev/null; then
   "$VENV_PIP" install -r "$SCRIPT_DIR/requirements.txt" --quiet
 fi
 
+# Verifica che Playwright sia installato e i browser siano disponibili
+echo "🔍 Verifica configurazione Playwright..."
+if ! "$VENV_PYTHON" -c "import playwright" 2>/dev/null; then
+  echo "❌ ERRORE: Playwright non è installato"
+  echo "   Esegui: $VENV_PIP install playwright"
+  exit 1
+fi
+
+# Verifica che i browser di Playwright siano installati
+if ! "$VENV_PYTHON" -c "from playwright.sync_api import sync_playwright; p = sync_playwright(); p.start()" 2>/dev/null; then
+  echo "⚠️  I browser di Playwright potrebbero non essere installati"
+  echo "   Esegui: $VENV_PYTHON -m playwright install"
+  echo ""
+  read -p "Vuoi installare i browser ora? (s/n) " -n 1 -r
+  echo
+  if [[ $REPLY =~ ^[Ss]$ ]]; then
+    "$VENV_PYTHON" -m playwright install
+  else
+    echo "❌ I browser di Playwright sono necessari per la pipeline di crawling"
+    exit 1
+  fi
+fi
+
+echo "✅ Configurazione Playwright verificata"
+echo ""
+
 cd "$SCRIPT_DIR"
 exec "$VENV_PYTHON" -m uvicorn server:app \
   --host "$HOST_VAL" \
