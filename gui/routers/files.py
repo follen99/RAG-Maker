@@ -82,32 +82,32 @@ async def get_files(domain: str):
     }
 
 
-@router.get("/preview/{domain}/{filename}")
-async def preview_file(domain: str, filename: str):
+@router.get("/preview/{domain}/{rel_path:path}")
+async def preview_file(domain: str, rel_path: str):
     """Ritorna il contenuto completo di un file .md."""
-    content = get_file_content(RAG_PIPELINE_PATH, domain, filename)
-    if content == "" and not filename.endswith(".md"):
+    content = get_file_content(RAG_PIPELINE_PATH, domain, rel_path)
+    if content == "" and not rel_path.endswith(".md"):
         raise HTTPException(status_code=400, detail="Solo file .md supportati per preview testuale")
     if content == "":
         raise HTTPException(status_code=404, detail="File non trovato")
-    return {"filename": filename, "content": content}
+    return {"filename": rel_path, "content": content}
 
 
-@router.put("/save/{domain}/{filename}")
-async def save_file(domain: str, filename: str, req: SaveRequest):
+@router.put("/save/{domain}/{rel_path:path}")
+async def save_file(domain: str, rel_path: str, req: SaveRequest):
     """
     Sovrascrive il contenuto di un file .md.
     Scrittura atomica: .tmp → os.replace().
     """
-    if not filename.endswith(".md"):
+    if not rel_path.endswith(".md"):
         raise HTTPException(status_code=400, detail="Solo file .md sono modificabili")
     try:
-        found = save_file_content(RAG_PIPELINE_PATH, domain, filename, req.content)
+        found = save_file_content(RAG_PIPELINE_PATH, domain, rel_path, req.content)
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Errore nel salvataggio: {e}")
     if not found:
         raise HTTPException(status_code=404, detail="File non trovato")
-    return {"status": "ok", "filename": filename}
+    return {"status": "ok", "filename": rel_path}
 
 
 @router.get("/raw/{domain}/{subpath:path}")

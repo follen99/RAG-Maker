@@ -613,7 +613,7 @@ async function _fetchFiles(domain) {
     if (!r.ok) throw new Error(r.statusText);
     const data = await r.json();
     allFiles    = data.files;
-    selectedSet = new Set(allFiles.filter(f => f.selected).map(f => f.filename));
+    selectedSet = new Set(allFiles.filter(f => f.selected).map(f => f.rel_path));
     renderFiles(allFiles);
     updateFilesCount();
   } catch (e) {
@@ -642,15 +642,15 @@ function renderFiles(files) {
 }
 
 function fileItemHtml(f) {
-  const sel  = selectedSet.has(f.filename);
+  const sel  = selectedSet.has(f.rel_path);
   const badge = sel ? '<span class="file-badge badge-active">attivo</span>' : '<span class="file-badge badge-ignored">ignorato</span>';
   const docBadge = f.file_type === 'document' ? '<span class="file-badge badge-pdf">DOC</span>' : '';
 
   let actions = '';
   if (f.file_type === 'markdown') {
     actions = `<div class="file-actions">
-      <button class="file-action-btn" onclick="openMdPreview('${esc(f.filename)}',event)" title="Visualizza">👁</button>
-      <button class="file-action-btn" onclick="openMdEditor('${esc(f.filename)}',event)"  title="Modifica">✏️</button>
+      <button class="file-action-btn" onclick="openMdPreview('${esc(f.rel_path)}',event)" title="Visualizza">👁</button>
+      <button class="file-action-btn" onclick="openMdEditor('${esc(f.rel_path)}',event)"  title="Modifica">✏️</button>
     </div>`;
   } else if (f.rel_path.toLowerCase().endsWith('.pdf')) {
     actions = `<div class="file-actions">
@@ -658,8 +658,8 @@ function fileItemHtml(f) {
     </div>`;
   }
 
-  return `<div class="file-item ${sel ? '' : 'ignored'}" data-filename="${esc(f.filename)}">
-    <input type="checkbox" class="file-checkbox" ${sel ? 'checked' : ''} onchange="toggleFile('${esc(f.filename)}',this.checked)" onclick="event.stopPropagation()">
+  return `<div class="file-item ${sel ? '' : 'ignored'}" data-rel-path="${esc(f.rel_path)}">
+    <input type="checkbox" class="file-checkbox" ${sel ? 'checked' : ''} onchange="toggleFile('${esc(f.rel_path)}',this.checked)" onclick="event.stopPropagation()">
     <span class="file-icon">${f.file_type === 'document' ? '📎' : '📄'}</span>
     <span class="file-name">${esc(f.filename)}</span>
     ${docBadge}${badge}
@@ -668,9 +668,9 @@ function fileItemHtml(f) {
   </div>`;
 }
 
-function toggleFile(filename, checked) {
-  if (checked) selectedSet.add(filename); else selectedSet.delete(filename);
-  const row = document.querySelector('.file-item[data-filename="' + CSS.escape(filename) + '"]');
+function toggleFile(rel_path, checked) {
+  if (checked) selectedSet.add(rel_path); else selectedSet.delete(rel_path);
+  const row = document.querySelector('.file-item[data-rel-path="' + CSS.escape(rel_path) + '"]');
   if (row) {
     row.classList.toggle('ignored', !checked);
     const b = row.querySelector('.file-badge.badge-active, .file-badge.badge-ignored');
@@ -678,9 +678,9 @@ function toggleFile(filename, checked) {
   }
   updateFilesCount();
 }
-function toggleSelectAll(checked) { allFiles.forEach(f => { if (checked) selectedSet.add(f.filename); else selectedSet.delete(f.filename); }); renderFiles(allFiles); updateFilesCount(); }
+function toggleSelectAll(checked) { allFiles.forEach(f => { if (checked) selectedSet.add(f.rel_path); else selectedSet.delete(f.rel_path); }); renderFiles(allFiles); updateFilesCount(); }
 function filterFiles() { renderFiles(allFiles); }
-function updateFilesCount() { document.getElementById('filesCount').textContent = selectedSet.size + ' / ' + allFiles.length + ' file selezionati'; }
+function updateFilesCount() { document.getElementById('filesCount').textContent = selectedSet.size + ' / ' + allFiles.length + ' file selezionati per costruire la base di conoscenza.'; }
 
 async function applySelection() {
   if (!currentDomain) return;
@@ -996,6 +996,11 @@ async function toggleChatServer() {
         appendLog('[INFO] Server chat già in esecuzione, in attesa readiness...');
       } else if (data.status === 'startup_timeout') {
         appendLog('[ERROR] Impossibile avviare server chat: ' + (data.last_error || 'timeout'));
+      } else if (data.status === 'preflight_failed') {
+        // Errore preflight: KB mancante o invalida
+        const errorMsg = data.last_error || 'Errore sconosciuto';
+        appendLog('[ERROR] ❌ Chat non disponibile: ' + errorMsg);
+        appendBotMessage('⚠️ ' + errorMsg + '\n\nProva:\n1. Esegui Step 2 (Estrai dati)\n2. Poi Step 3 (Crea embedding)');
       } else {
         appendLog('[INFO] Stato avvio: ' + data.status);
       }

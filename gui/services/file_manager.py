@@ -18,11 +18,9 @@ from typing import List, Optional
 
 
 def get_site_name(url: str) -> str:
-    """Replica la logica di utils/get_site_name della pipeline."""
-    parsed = urlparse(url)
-    netloc = parsed.netloc or parsed.path
-    netloc = netloc.split(":")[0]
-    return netloc
+    """Replica esattamente la logica di rag_pipeline/utils/__init__.py:get_site_name."""
+    netloc = urlparse(url).netloc.replace("www.", "")
+    return netloc.replace(":", "_")  # Gestisce le porte come localhost:8000 → localhost_8000
 
 
 @dataclass
@@ -82,10 +80,10 @@ def list_files(rag_pipeline_path: str, domain: str) -> List[ScrapedFile]:
     return results
 
 
-def apply_selection(rag_pipeline_path: str, domain: str, selected_filenames: List[str]) -> dict:
+def apply_selection(rag_pipeline_path: str, domain: str, selected_rel_paths: List[str]) -> dict:
     """
-    Sposta i file in base alla selezione:
-    - selected_filenames: lista di filename (solo nome base) da mantenere attivi
+    Sposta i file in base alla selezione usando rel_path come identificatore univoco:
+    - selected_rel_paths: lista di rel_path (es. ["file.md", "downloads/doc.pdf", "ignored/test.md"]) da mantenere attivi
     - tutti gli altri vanno in ignored/
     Ritorna un dict con contatori moved_in / moved_out.
     """
@@ -96,31 +94,32 @@ def apply_selection(rag_pipeline_path: str, domain: str, selected_filenames: Lis
 
     os.makedirs(ignored_dir, exist_ok=True)
 
-    selected_set = set(selected_filenames)
+    selected_set = set(selected_rel_paths)
     moved_out = 0
     moved_in = 0
 
     all_files = list_files(rag_pipeline_path, domain)
 
     for f in all_files:
-        base_name = os.path.basename(f.abs_path)
-        should_be_selected = base_name in selected_set
+        should_be_selected = f.rel_path in selected_set
 
         if f.selected and not should_be_selected:
+            # File attualmente attivo deve essere ignorato
             if f.file_type == "document":
                 os.makedirs(ignored_dl_dir, exist_ok=True)
-                dest = os.path.join(ignored_dl_dir, base_name)
+                dest = os.path.join(ignored_dl_dir, os.path.basename(f.abs_path))
             else:
-                dest = os.path.join(ignored_dir, base_name)
+                dest = os.path.join(ignored_dir, os.path.basename(f.abs_path))
             shutil.move(f.abs_path, dest)
             moved_out += 1
 
         elif not f.selected and should_be_selected:
+            # File attualmente ignorato deve essere attivato
             if f.file_type == "document":
                 os.makedirs(downloads_dir, exist_ok=True)
-                dest = os.path.join(downloads_dir, base_name)
+                dest = os.path.join(downloads_dir, os.path.basename(f.abs_path))
             else:
-                dest = os.path.join(raw_dir, base_name)
+                dest = os.path.join(raw_dir, os.path.basename(f.abs_path))
             shutil.move(f.abs_path, dest)
             moved_in += 1
 

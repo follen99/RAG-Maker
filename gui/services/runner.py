@@ -8,12 +8,21 @@ Gestisce anche l'avvio/stop in background dello step 4 (Chat).
 
 import asyncio
 import http.client
+import json
 import os
 import signal
 import sys
+from pathlib import Path
 from typing import AsyncIterator, Optional
 
 from config import VENV_PYTHON, MAIN_PY, RAG_PIPELINE_DIR
+from services.file_manager import get_site_name
+
+try:
+    from qdrant_client import QdrantClient
+    QDRANT_AVAILABLE = True
+except ImportError:
+    QDRANT_AVAILABLE = False
 
 # Variabile globale per il processo chat.
 # NOTA: con uvicorn --reload il modulo viene re-importato ad ogni reload,
@@ -108,6 +117,84 @@ CHAT_BACKEND_PORT = 5000
 CHAT_BACKEND_STATUS_PATH = "/api/status"
 
 
+# ── Preflight check: Validazione KB prima del chat ───────────────────────────────
+
+def check_kb_preflight(url: str) -> dict:
+    """
+    Valida se il knowledge base è disponibile per il dominio.
+    Restituisce dict con campi:
+    - ok: bool
+    - code: "ok" | "missing_vectorstore" | "missing_collection" | "invalid_url" | "error"
+    - message: testo user-friendly
+    - details: dict con diagnostica
+    """
+    try:
+        site_name = get_site_name(url)
+        if not site_name:
+            return {
+                "ok": False,
+                "code": "invalid_url",
+                "message": f"URL non valido: {url}",
+                "details": {"url": url},
+            }
+
+        # Percorso vectorstore
+        vectorstore_dir = RAG_PIPELINE_DIR / "data" / "vectorstore" / site_name
+        if not vectorstore_dir.exists():
+            return {
+                "ok": False,
+                "code": "missing_vectorstore",
+                "message": f"Knowledge base non trovato per il dominio '{site_name}'. Esegui Step 2 → Step 3.",
+                "details": {"site_name": site_name, "expected_path": str(vectorstore_dir)},
+            }
+
+        # Controlla raccolta Qdrant
+        if not QDRANT_AVAILABLE:
+            return {
+                "ok": True,  # fallback ottimista se Qdrant non è importabile
+                "code": "ok",
+                "message": "Knowledge base trovato (validazione Qdrant saltata)",
+                "details": {"site_name": site_name},
+            }
+
+        try:
+            collection_name = site_name.replace(".", "_").replace("-", "_")
+            client = QdrantClient(path=str(vectorstore_dir))
+            if not client.collection_exists(collection_name):
+                return {
+                    "ok": False,
+                    "code": "missing_collection",
+                    "message": f"Raccolta Qdrant '{collection_name}' non trovata. Esegui Step 3 completo.",
+                    "details": {
+                        "site_name": site_name,
+                        "collection_name": collection_name,
+                        "path": str(vectorstore_dir),
+                    },
+                }
+        except Exception as e:
+            return {
+                "ok": False,
+                "code": "error",
+                "message": f"Errore validazione raccolta: {str(e)}",
+                "details": {"site_name": site_name, "error": str(e)},
+            }
+
+        return {
+            "ok": True,
+            "code": "ok",
+            "message": f"Knowledge base pronto per '{site_name}'",
+            "details": {"site_name": site_name, "collection_name": collection_name},
+        }
+
+    except Exception as e:
+        return {
+            "ok": False,
+            "code": "error",
+            "message": f"Errore preflight: {str(e)}",
+            "details": {"error": str(e)},
+        }
+
+
 def _write_pid(pid: int) -> None:
     _PID_FILE.write_text(str(pid))
 
@@ -163,15 +250,38 @@ def get_chat_server_pid() -> Optional[int]:
 
 
 def _probe_chat_api_sync(timeout: float = 1.0) -> tuple[bool, Optional[str]]:
+    """
+    Probe avanzato che valida non solo HTTP 200 ma anche il contenuto.
+    Restituisce (ready, error_message).
+    """
     try:
         conn = http.client.HTTPConnection(CHAT_BACKEND_HOST, CHAT_BACKEND_PORT, timeout=timeout)
         conn.request("GET", CHAT_BACKEND_STATUS_PATH)
         resp = conn.getresponse()
-        _ = resp.read()
+        body = resp.read().decode('utf-8', errors='replace')
         conn.close()
-        if resp.status == 200:
+        
+        if resp.status != 200:
+            return False, f"HTTP {resp.status}"
+        
+        # Valida il JSON
+        try:
+            data = json.loads(body)
+            # Controlla se ci sono errori significativi nel payload
+            # (es. info.error da rag_pipeline/steps/step4_retrieve/api.py)
+            if isinstance(data, dict):
+                # Se c'è un campo 'error' di primo livello, server non è ready
+                if data.get("error"):
+                    return False, f"Server error: {data.get('error')}"
+                # Se c'è info con errore, not ready
+                if "info" in data and isinstance(data["info"], dict):
+                    if data["info"].get("error"):
+                        return False, f"KB error: {data['info'].get('error')}"
             return True, None
-        return False, f"HTTP {resp.status}"
+        except json.JSONDecodeError:
+            # Se il JSON è malformato, il server è in startup
+            return False, "Invalid JSON response"
+            
     except Exception as exc:
         return False, str(exc)
 
@@ -220,6 +330,18 @@ async def get_chat_server_logs(cursor: int = 0) -> tuple[list[str], int]:
 
 async def start_chat_server(url: str, ready_timeout: float = 20.0) -> dict:
     global _chat_process
+
+    # Preflight: Valida KB
+    preflight_result = check_kb_preflight(url)
+    if not preflight_result["ok"]:
+        return {
+            "status": "preflight_failed",
+            "running": False,
+            "ready": False,
+            "pid": None,
+            "last_error": preflight_result["message"],
+            "code": preflight_result["code"],
+        }
 
     if is_chat_server_running():
         pid = get_chat_server_pid()

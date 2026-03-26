@@ -19,6 +19,7 @@ from services.runner import (
     is_chat_server_ready,
     get_chat_server_pid,
     get_chat_server_logs,
+    check_kb_preflight,
 )
 
 router = APIRouter(prefix="/pipeline", tags=["pipeline"])
@@ -96,6 +97,16 @@ async def api_readiness_chat():
     running = is_chat_server_running()
     ready, last_error = await is_chat_server_ready() if running else (False, None)
     return {"running": running, "ready": ready, "pid": get_chat_server_pid(), "last_error": last_error}
+
+
+@router.get("/chat-server/preflight")
+async def api_preflight_chat(url: str):
+    """
+    Preflight check: valida se il knowledge base è disponibile per il dominio.
+    Utile per mostrare errori prima di avviare effettivamente la chat.
+    """
+    result = check_kb_preflight(url)
+    return result
 
 
 @router.get("/chat-server/logs")

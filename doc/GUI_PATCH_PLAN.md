@@ -1,257 +1,174 @@
-# Piano di azione patch GUI (chat + log + markdown)
+# GUI Patch Plan — Blocco avvio chat senza embedding
 
-## Obiettivo
-Implementare in modo robusto 4 miglioramenti richiesti:
-1. Switch sito con reload della chat sui dati corretti.
-2. Chat abilitata solo quando il server e' davvero pronto.
-3. Visualizzazione log chat nella GUI.
-4. Rendering markdown sicuro nelle risposte chat.
+## Obiettivo patch
+Quando l'utente prova ad avviare la chat su un sito senza dati embedded (step 3 non eseguito o incompleto), la GUI deve mostrare un errore esplicito e non deve avviare una chat che poi fallisce alla prima domanda.
 
-## Stato attuale (analisi rapida)
-- La GUI gestisce lo stato chat principalmente in `chatServerRunning` lato frontend (`gui/templates/index.html`).
-- Lo stato `running` deriva da `GET /pipeline/chat-server/status`, che verifica solo il processo vivo (`gui/routers/pipeline.py` + `gui/services/runner.py`).
-- `start_chat_server()` restituisce successo appena il processo parte, ma non attende la disponibilita' API della chat.
-- I log del server chat sono scartati (`stdout/stderr -> DEVNULL`) in `gui/services/runner.py`.
-- Le risposte bot in chat sono inserite con `text.replace(/\n/g,'<br>')` senza markdown parsing, e senza sanitizzazione HTML.
-- Cambio dominio: non esiste un flusso esplicito di stop+restart della chat quando l'utente cambia sito mentre la chat e' attiva.
+## Problema attuale (root cause)
+1. La readiness della chat in GUI e basata su HTTP 200 di /api/status del backend step 4.
+2. /api/status restituisce 200 anche quando il retriever non trova vectorstore/collection: l'errore finisce dentro info.error.
+3. Il runner GUI interpreta comunque il backend come "ready", quindi la UI abilita la chat.
+4. Il fallimento emerge solo su /api/chat, generando una UX confusa (chat apparentemente avviata ma inutilizzabile).
 
-## Strategia generale
-Procedere in 4 milestone incrementali, mantenendo backward compatibility degli endpoint esistenti e introducendo nuovi endpoint/stati senza rompere la UI attuale.
+## Scope della patch
+- Preventivo lato backend GUI (preflight prima dello start chat).
+- Contratto API piu chiaro per readiness e motivi di errore.
+- UX lato frontend con messaggi espliciti e azione suggerita (eseguire step 2->3).
+- Hardening di alcune incoerenze logiche emerse durante l'analisi.
 
 ---
 
-## Milestone 1 - Stato chat affidabile (processo vs prontezza API)
+## Piano di implementazione (feature richiesta)
 
-### Task 1.1 - Introdurre stato "ready" nel backend GUI
-File:
-- `gui/services/runner.py`
-- `gui/routers/pipeline.py`
-
-Azioni:
-- Aggiungere una funzione asincrona che verifichi la reale disponibilita' API chat (es. probe HTTP verso `http://127.0.0.1:5000/api/health` o endpoint equivalente).
-- Separare concetti:
-  - `running`: processo esistente.
-  - `ready`: API chat rispondente.
-- Esporre un endpoint nuovo (es. `GET /pipeline/chat-server/readiness`) che ritorna almeno:
-  - `running` (bool)
-  - `ready` (bool)
-  - `pid` opzionale
-  - `last_error` opzionale (se startup fallisce).
-
-Output atteso:
-- Lo stato non e' piu' un singolo booleano ambiguo.
-
-### Task 1.2 - Avvio chat con attesa readiness
-File:
-- `gui/services/runner.py`
+### Fase 1 — Validazione KB prima dell'avvio chat
+File coinvolti:
+- gui/services/runner.py
+- gui/routers/pipeline.py
 
 Azioni:
-- In `start_chat_server(url)`, dopo spawn processo, attendere readiness per un timeout breve (es. 10-20s), con polling.
-- Se readiness non arriva:
-  - segnalare errore semantico all'API (non solo `already_running`).
-  - opzionalmente terminare il processo appena avviato per evitare zombie non pronti.
+1. Aggiungere un helper di preflight in gui/services/runner.py che, dato un URL:
+	- risolve il site_name con la stessa logica della pipeline (vedi anche Fase 4, punto dominio);
+	- verifica presenza del vector DB del sito in rag_pipeline/data/vectorstore/<site_name>;
+	- verifica esistenza collection attesa (nome normalizzato con . e - -> _), usando QdrantClient(path=...).collection_exists(...).
+2. Definire risposta strutturata del preflight, ad esempio:
+	- ok: true/false
+	- code: "missing_vectorstore" | "missing_collection" | "invalid_url" | "ok"
+	- message: testo user-friendly
+	- details: path/collection per debug
+3. Integrare il preflight in start_chat_server(...):
+	- se preflight fallisce, non avviare subprocess;
+	- restituire stato esplicito, ad esempio status: "preflight_failed", con last_error descrittivo e code.
+4. Esporre opzionalmente endpoint dedicato GET /pipeline/chat-server/preflight?url=... per consentire controllo anticipato dalla UI (utile per feedback prima del click).
 
 Output atteso:
-- `POST /pipeline/chat-server/start` distingue almeno:
-  - `started_ready`
-  - `already_running_ready`
-  - `startup_timeout` / `startup_error`.
+- Chat non parte mai senza embedding validi per il dominio selezionato.
 
-### Task 1.3 - UI: abilita input chat solo su `ready`
-File:
-- `gui/templates/index.html`
+### Fase 2 — Readiness robusta (non solo HTTP 200)
+File coinvolti:
+- gui/services/runner.py
+- (opzionale ma consigliato) rag_pipeline/steps/step4_retrieve/api.py
 
 Azioni:
-- Modificare polling `checkChatServerStatus()` per usare endpoint readiness.
-- `updateChatUI()` deve ricevere due stati: `running`, `ready`.
-- Pulsante invio + input chat abilitati solo quando `ready == true`.
-- Badge server con 3 stati visuali:
-  - inattivo
-  - avvio in corso (`running && !ready`)
-  - attivo (`ready`).
+1. Modificare il probe readiness GUI:
+	- oltre allo status code 200, parsare JSON di /api/status;
+	- considerare ready=true solo se non ci sono errori in info e la collection e utilizzabile.
+2. (Consigliato) Rendere esplicito il contratto backend step 4:
+	- /api/status ritorna status="error" o HTTP 503 se retriever non pronto.
+	- mantenere payload diagnostico coerente per la GUI.
+3. Aggiornare is_chat_server_ready() per propagare messaggi significativi (es. "Vector store non trovato: ...").
 
 Output atteso:
-- Eliminato il caso "UI dice attiva ma invio fallisce subito".
+- Nessun falso positivo di "server pronto" quando la KB manca.
 
-Acceptance test:
-- Avvio server chat: per qualche secondo badge "avvio", input disabilitato.
-- Quando endpoint chat risponde, input si abilita.
-- Se readiness fallisce, UI mostra errore e resta disabilitata.
+### Fase 3 — UX errore chiara in interfaccia
+File coinvolti:
+- gui/templates/index.html
+
+Azioni:
+1. In toggleChatServer(): gestire lo stato "preflight_failed" con messaggio specifico in log e badge.
+2. Mostrare nel contesto chat un testo esplicito, esempio:
+	- "Nessun embedding trovato per <dominio>. Esegui prima Refresh data (step 2 -> 3)."
+3. Non abilitare input chat in questo scenario.
+4. Aggiungere CTA testuale nel log (o piccolo hint vicino al bottone) per guidare l'utente ad avviare step 2->3.
+
+Output atteso:
+- Errore comprensibile e azionabile, senza chat vuota.
+
+### Fase 4 — Allineamento logica dominio (fix correlato critico)
+File coinvolti:
+- gui/services/file_manager.py
+- gui/templates/index.html
+
+Problema emerso:
+- La GUI usa una normalizzazione dominio diversa dalla pipeline (www e porta), con possibili mismatch tra raw/vectorstore/chat.
+
+Azioni:
+1. Uniformare get_site_name in GUI alla logica di rag_pipeline/utils/__init__.py:
+	- rimuovere prefisso www.
+	- convertire porta in underscore (localhost:8001 -> localhost_8001).
+2. Ridurre uso di _domainLocal lato frontend come fonte primaria per il dominio "bound" della chat.
+3. Usare il dominio risolto dal backend (/files/domain-from-url) come source of truth quando possibile.
+
+Output atteso:
+- Nessun disallineamento tra dominio visualizzato, cartelle raw e vectorstore.
 
 ---
 
-## Milestone 2 - Cambio sito con restart automatico chat
+## Altri problemi architetturali/logici trovati
 
-### Task 2.1 - Tracciare il contesto chat attivo
-File:
-- `gui/templates/index.html`
+### P1 — Identificatore file ambiguo nella selezione
+File coinvolti:
+- gui/templates/index.html
+- gui/services/file_manager.py
+- gui/routers/files.py
 
-Azioni:
-- Aggiungere stato frontend esplicito, ad esempio:
-  - `chatBoundDomain`
-  - `chatBoundUrl`
-- Quando chat parte con successo, salvare il dominio/url effettivo usato.
+Problema:
+- La selezione file usa solo filename (basename). Se due file hanno lo stesso nome in path diversi (caso documenti), la selezione puo applicarsi in modo errato.
 
-Output atteso:
-- La GUI sa se la chat corrente e' legata al sito attuale o a uno precedente.
+Piano:
+1. Passare rel_path come identificatore univoco frontend/backend.
+2. Aggiornare apply_selection per confrontare rel_path e non basename.
 
-### Task 2.2 - Detect domain change e orchestrazione stop/start
-File:
-- `gui/templates/index.html`
-- opzionale `gui/routers/pipeline.py` (nuovo endpoint restart atomico)
+### P2 — Readiness/log polling rumorosi
+File coinvolti:
+- gui/templates/index.html
 
-Azioni:
-- Su cambio URL/dominio (`updateAll`, `selectDomain`, completamento step1), se chat pronta e dominio diverso:
-  - disabilitare temporaneamente input chat
-  - append log informativo
-  - fermare server chat
-  - riavviarlo con nuovo URL
-  - riabilitare input solo dopo readiness.
-- Se possibile, introdurre endpoint unico `POST /pipeline/chat-server/restart` per rendere il flusso atomico e ridurre race condition.
+Problema:
+- check/poll ogni 5s puo generare log ripetitivi in scenari di errore persistente.
 
-Output atteso:
-- Nessun mismatch tra sito selezionato e knowledge base interrogata in chat.
+Piano:
+1. Debounce dei warning ripetuti (stesso errore entro finestra temporale).
+2. Distinguere warning transitorio da errore bloccante (preflight).
 
-Acceptance test:
-- Chat attiva su dominio A.
-- L'utente passa a dominio B.
-- UI mostra restart in corso.
-- I messaggi successivi interrogano B (non A).
+### P3 — Contratto stato start chat poco tipizzato
+File coinvolti:
+- gui/services/runner.py
+- gui/routers/pipeline.py
+- gui/templates/index.html
 
----
+Problema:
+- Gli stati sono stringhe ad-hoc; difficile manutenzione lato UI.
 
-## Milestone 3 - Log chat nella tab Log
-
-### Task 3.1 - Cattura stdout/stderr del server chat
-File:
-- `gui/services/runner.py`
-
-Azioni:
-- Avviare chat server con `stdout=PIPE` e `stderr=STDOUT` (non DEVNULL).
-- Creare task async background che legge righe e le inserisce in buffer circolare in memoria (es. ultimi 500-2000 eventi).
-- Aggiungere timestamp e sorgente (`chat`).
-
-Output atteso:
-- I log chat non vengono persi.
-
-### Task 3.2 - Endpoint log chat
-File:
-- `gui/routers/pipeline.py`
-- `gui/services/runner.py`
-
-Azioni:
-- Aggiungere endpoint di lettura log, es. `GET /pipeline/chat-server/logs?cursor=...`.
-- Formato risposta consigliato:
-  - `lines`: array log
-  - `next_cursor`
-  - `running` / `ready`.
-
-Output atteso:
-- Frontend puo' fare polling incrementale senza rileggere tutto.
-
-### Task 3.3 - UI log unificata
-File:
-- `gui/templates/index.html`
-
-Azioni:
-- Integrare polling log chat nella tab Log (solo quando server chat running/ready o tab visibile, per ridurre rumore).
-- Prefissare righe chat (es. `[CHAT] ...`) e mantenere colorazione coerente con `appendLog`.
-
-Output atteso:
-- L'utente vede anche errori/startup/log runtime della chat oltre ai log step 1-3.
-
-Acceptance test:
-- Avvio chat mostra righe nel pannello log.
-- Errore runtime chat appare nel pannello log.
-- Stop chat produce evento log coerente.
+Piano:
+1. Definire enum di stati server chat condivisi (costanti backend + mapping frontend).
+2. Garantire campi sempre presenti: status, running, ready, code, last_error.
 
 ---
 
-## Milestone 4 - Rendering markdown in chat (sicuro)
+## Criteri di accettazione
+1. Avvio chat su dominio senza embedding:
+	- nessun processo chat avviato;
+	- API start ritorna preflight_failed (o equivalente);
+	- UI mostra errore esplicito e input chat resta disabilitato.
+2. Avvio chat su dominio con embedding validi:
+	- server parte normalmente;
+	- readiness passa a true;
+	- invio messaggi funziona.
+3. Dominio con porta (es. localhost:8001):
+	- mapping coerente su raw/vectorstore/chat.
+4. Nessun falso "ready" quando collection manca o corrotta.
 
-### Task 4.1 - Parser markdown + sanitizzazione nella bubble bot
-File:
-- `gui/templates/index.html`
+## Test plan (manuale)
+1. Caso negativo senza step 3:
+	- eseguire solo step 1 (o 1+2), poi click "Avvia Server Chat".
+	- verificare messaggio guidato verso step 2->3.
+2. Caso positivo completo:
+	- eseguire step 2->3, avviare chat, inviare domanda.
+3. Caso localhost con porta:
+	- usare URL con porta e verificare dominio risolto corretto.
+4. Regressione runPipeline con chat gia attiva:
+	- stop automatico, refresh, restart; nessun stato incoerente.
 
-Azioni:
-- In `appendBotMessage`, sostituire `text.replace(/\n/g,'<br>')` con pipeline:
-  - `marked.parse(answer)`
-  - `DOMPurify.sanitize(html)`
-- Evitare HTML non sanitizzato iniettato nel DOM.
+## Ordine consigliato di implementazione
+1. Fase 4 (allineamento dominio) — evita bug cascata.
+2. Fase 1 (preflight bloccante).
+3. Fase 2 (readiness robusta).
+4. Fase 3 (UX).
+5. Fix P1 (identificatore file) se possibile nella stessa patch, altrimenti patch successiva.
 
-Output atteso:
-- Risposte con liste, titoli, code block renderizzate correttamente.
-
-### Task 4.2 - Styling markdown per chat bubble
-File:
-- `gui/templates/index.html`
-
-Azioni:
-- Aggiungere CSS scoped su `.chat-bubble` per `p`, `ul`, `ol`, `pre`, `code`, `blockquote`, `table`.
-- Gestire overflow orizzontale per code block/tabelle.
-
-Output atteso:
-- Markdown leggibile senza rompere layout chat.
-
-Acceptance test:
-- Risposta con elenco puntato e blocco codice visualizzata correttamente.
-- Nessun warning XSS; script HTML non eseguito.
-
----
-
-## Task trasversali (hardening)
-
-### Task T.1 - Ridurre race condition frontend
-File:
-- `gui/templates/index.html`
-
-Azioni:
-- Introdurre lock stato per operazioni chat (`chatTransitionInProgress`) per evitare doppi click su start/stop/restart.
-- Centralizzare transizioni in una funzione unica (`setChatState(...)` o simile).
-
-### Task T.2 - Contratto API chiaro
-File:
-- `gui/routers/pipeline.py`
-- `doc/CHANGES.md` (se si mantiene changelog operativo)
-
-Azioni:
-- Uniformare payload JSON di start/stop/status/readiness/logs.
-- Documentare in breve gli stati e i codici semantici.
-
-### Task T.3 - Logging minimo backend GUI
-File:
-- `gui/services/runner.py`
-
-Azioni:
-- Aggiungere logging minimale lato Python per eventi chiave:
-  - start richiesto
-  - ready raggiunto/non raggiunto
-  - stop richiesto
-  - cleanup PID stale.
-
----
-
-## Ordine di implementazione consigliato
-1. Milestone 1 (readiness reale).
-2. Milestone 2 (switch dominio con restart).
-3. Milestone 3 (log chat).
-4. Milestone 4 (markdown chat).
-5. Task trasversali T.1/T.2/T.3 come rifinitura.
-
-Motivo:
-- I problemi 1 e 2 dipendono da uno stato chat affidabile.
-- I log aiutano anche il debug delle milestone precedenti.
-- Il markdown e' indipendente e puo' chiudere il ciclo UX in coda.
-
-## Checklist finale di validazione manuale
-- URL A -> start chat -> invio messaggio OK.
-- Cambio a URL B con chat attiva -> restart automatico -> invio messaggio OK su B.
-- Durante startup chat, input resta disabilitato.
-- In caso errore startup, utente vede stato esplicito e log.
-- Pannello log mostra sia step pipeline sia log chat.
-- Risposte markdown renderizzate e sanitizzate.
-
-## Rischi noti
-- Polling readiness/log troppo frequente puo' caricare GUI e backend.
-- Se endpoint health della chat non esiste, va introdotto lato servizio step4 oppure definita una probe alternativa affidabile.
-- Riavvio chat durante richieste in corso puo' troncare risposta: gestire UX con messaggio "riavvio in corso".
+## Rischi e mitigazioni
+1. Dipendenza da struttura interna Qdrant locale:
+	- mitigazione: usare API ufficiale collection_exists, non introspezione file system interna.
+2. Cambi contratto /api/status:
+	- mitigazione: backward compatibility temporanea (status + info.error), poi cleanup.
+3. Incremento complessita stato UI:
+	- mitigazione: funzione unica di mapping stato->UI e set di costanti condivise.
