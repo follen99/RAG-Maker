@@ -10,6 +10,16 @@ logger = logging.getLogger(__name__)
 # Regex per intercettare i titoli Markdown (da H1 a H6)
 _HEADING_RE = re.compile(r"^(#{1,6}\s+.+)$", re.MULTILINE)
 
+# Evita chunk troppo piccoli e consente un leggero sforamento controllato
+# Tuning rapido:
+# - _MIN_CHUNK_RATIO: aumenta per forzare chunk medi/piu lunghi; diminuisci per chunk piu corti.
+# - _MIN_CHUNK_ABS: soglia minima assoluta in token; utile su testi brevi/spezzati.
+# - _SOFT_OVERFLOW_RATIO: aumenta per accettare piu sforamento (meno split, chunk piu ricchi),
+#   diminuisci verso 1.0 per split piu rigidi (piu chunk, meno contesto per chunk).
+_MIN_CHUNK_RATIO = 0.25
+_MIN_CHUNK_ABS = 80
+_SOFT_OVERFLOW_RATIO = 1.2
+
 def chunk_document(text: str) -> List[str]:
     """
     Divide il documento in chunk semantici.
@@ -38,8 +48,46 @@ def chunk_document(text: str) -> List[str]:
         else:
             # Se la sezione è troppo grande, scende al livello dei paragrafi
             final_chunks.extend(_split_by_paragraphs(section, STEP2_CHUNK_SIZE_TOKENS))
-            
-    return final_chunks
+
+    # Merge finale per ridurre frammentazione e chunk troppo corti
+    return _merge_short_chunks(final_chunks, STEP2_CHUNK_SIZE_TOKENS)
+
+
+def _min_chunk_tokens(max_tokens: int) -> int:
+    return max(_MIN_CHUNK_ABS, int(max_tokens * _MIN_CHUNK_RATIO))
+
+
+def _merge_short_chunks(chunks: List[str], max_tokens: int) -> List[str]:
+    """Unisce chunk adiacenti troppo corti, mantenendo un limite soft."""
+    if not chunks:
+        return chunks
+
+    min_tokens = _min_chunk_tokens(max_tokens)
+    soft_limit = int(max_tokens * _SOFT_OVERFLOW_RATIO)
+
+    merged: List[str] = []
+    for chunk in chunks:
+        chunk = chunk.strip()
+        if not chunk:
+            continue
+
+        if not merged:
+            merged.append(chunk)
+            continue
+
+        prev = merged[-1]
+        prev_tokens = count_tokens(prev)
+        cur_tokens = count_tokens(chunk)
+        candidate = f"{prev}\n\n{chunk}"
+        candidate_tokens = count_tokens(candidate)
+
+        # Se uno dei due chunk è troppo corto, prova a unirli.
+        if (prev_tokens < min_tokens or cur_tokens < min_tokens) and candidate_tokens <= soft_limit:
+            merged[-1] = candidate
+        else:
+            merged.append(chunk)
+
+    return merged
 
 
 def _split_by_paragraphs(text: str, max_tokens: int) -> List[str]:
@@ -49,6 +97,9 @@ def _split_by_paragraphs(text: str, max_tokens: int) -> List[str]:
     current_chunk = []
     current_tokens = 0
     
+    min_tokens = _min_chunk_tokens(max_tokens)
+    soft_limit = int(max_tokens * _SOFT_OVERFLOW_RATIO)
+
     # Flag per forzare l'unione del paragrafo successivo (Logica Q&A)
     is_question_pending = False
 
@@ -70,20 +121,16 @@ def _split_by_paragraphs(text: str, max_tokens: int) -> List[str]:
             chunks.extend(_split_by_sentences(p, max_tokens))
             continue
 
-        # Se aggiungendo questo paragrafo superiamo il limite 
+        # Se aggiungendo questo paragrafo superiamo il limite
         # E NON stiamo aspettando la risposta a una domanda
         if not is_question_pending and (current_tokens + p_tokens > max_tokens) and current_chunk:
-            chunks.append("\n\n".join(current_chunk))
-            
-            # Gestione Overlap Naturale: porta l'ultimo paragrafo nel nuovo chunk 
-            # (solo se non occupa troppo spazio, max 30% del nuovo chunk)
-            overlap_p = current_chunk[-1]
-            overlap_tokens = count_tokens(overlap_p)
-            
-            if overlap_tokens < (max_tokens * 0.3):
-                current_chunk = [overlap_p, p]
-                current_tokens = overlap_tokens + p_tokens
+            # Se il chunk corrente è ancora troppo corto, consenti un piccolo sforamento
+            # per evitare frammentazione e perdita di contesto.
+            if current_tokens < min_tokens and (current_tokens + p_tokens) <= soft_limit:
+                current_chunk.append(p)
+                current_tokens += p_tokens
             else:
+                chunks.append("\n\n".join(current_chunk))
                 current_chunk = [p]
                 current_tokens = p_tokens
         else:
@@ -103,7 +150,7 @@ def _split_by_paragraphs(text: str, max_tokens: int) -> List[str]:
 
 def _split_by_sentences(paragraph: str, max_tokens: int) -> List[str]:
     """Divide per frasi (punto seguito da spazio)."""
-    sentences = re.split(r'(?<=\.)\s+', paragraph)
+    sentences = re.split(r'(?<=[\.!?])\s+', paragraph)
     chunks = []
     current_chunk = []
     current_tokens = 0
