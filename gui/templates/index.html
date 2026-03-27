@@ -397,8 +397,8 @@
 
 <script>
 // ── Config ────────────────────────────────────────────────────────────────────
-// La chat (step 4) espone le API sulla porta 5000 dello stesso host.
-const CHAT_API_BASE = window.location.protocol + '//' + window.location.hostname + ':5000/api';
+// Usa il proxy GUI verso il backend RAG (evita CORS e porta 5000 non esposta al browser).
+const CHAT_API_BASE = window.location.protocol + '//' + window.location.host + '/api';
 
 // ── State ─────────────────────────────────────────────────────────────────────
 let currentDomain           = '';
