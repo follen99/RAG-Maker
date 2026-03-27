@@ -11,6 +11,7 @@ logger = logging.getLogger(__name__)
 _HEADING_RE = re.compile(r"^(#{1,6}\s+.+)$", re.MULTILINE)
 
 # Evita chunk troppo piccoli e consente un leggero sforamento controllato
+# TODO: questi parametri possono essere modificati dalla GUI.
 # Tuning rapido:
 # - _MIN_CHUNK_RATIO: aumenta per forzare chunk medi/piu lunghi; diminuisci per chunk piu corti.
 # - _MIN_CHUNK_ABS: soglia minima assoluta in token; utile su testi brevi/spezzati.

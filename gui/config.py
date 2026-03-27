@@ -1,5 +1,5 @@
 """
-config.py — Configurazione centralizzata dei path per la GUI RAG Pipeline.
+gui/config.py — Configurazione centralizzata dei path per la GUI RAG Pipeline.
 
 Tutti i moduli devono importare da qui invece di ricalcolare i path
 con Path(__file__).parent.parent.
