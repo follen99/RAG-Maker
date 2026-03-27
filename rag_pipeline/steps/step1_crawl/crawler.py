@@ -28,6 +28,8 @@ import aiohttp
 from typing import Optional, List
 from urllib.parse import urlparse
 
+from playwright.async_api import async_playwright
+
 from crawl4ai import (
     AsyncWebCrawler,
     BrowserConfig,
@@ -53,6 +55,20 @@ _SITEMAP_MIN_URLS  = 50
 # Se il BFS statico trova <= questo numero di URL, si attiva il BFS dinamico.
 # Soglia 1 perché il BFS statico restituisce almeno l'URL di partenza stesso.
 _BFS_STATIC_MIN_URLS = 1
+
+# Content-Type che identificano file scaricabili (oltre alle estensioni)
+_DOWNLOADABLE_MIME_TYPES = {
+    "application/pdf",
+    "application/zip",
+    "application/x-zip-compressed",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    "application/msword",
+    "application/vnd.ms-excel",
+    "application/vnd.ms-powerpoint",
+    "application/octet-stream",  # fallback generico, filtrato per estensione
+}
 
 _HTTP_HEADERS = {
     "User-Agent": (
@@ -97,7 +113,7 @@ class CrawlerStep:
     def _run_config(self) -> CrawlerRunConfig:
         return CrawlerRunConfig(
             word_count_threshold=0,
-            excluded_tags=[],
+            excluded_tags=["nav", "header", "footer", "aside"],  # ← aggiungi questo
             remove_overlay_elements=False,
             page_timeout=30000,
             wait_for_timeout=5000,
@@ -206,6 +222,10 @@ class CrawlerStep:
             elif text and len(text) >= _MIN_CONTENT_CHARS:
                 self.storage.save_markdown(url, text)
                 logger.info(f"[CRAWL] ✓ trafilatura  {url}")
+                if self.download_files:
+                    dl_urls = await self._intercept_downloads_playwright(url)
+                    for dl_url in dl_urls:
+                        self.downloader.enqueue(dl_url)
             else:
                 logger.warning(f"[CRAWL] trafilatura insufficiente, escalation → {url}")
                 dynamic_urls.append(url)
@@ -316,6 +336,12 @@ class CrawlerStep:
                     saved = self._save_best(url, md, trafilatura_text, result=result)
                     logger.info(f"[CRAWL] ✓ crawl4ai ({saved})  {url}")
 
+                    # ── Intercettazione download Playwright ───────────────────
+                    if self.download_files:
+                        dl_urls = await self._intercept_downloads_playwright(url)
+                        for dl_url in dl_urls:
+                            self.downloader.enqueue(dl_url)
+
                     if os.environ.get("DEBUG_CRAWL") == "1":
                         self._dump_debug(result, md)
 
@@ -359,3 +385,99 @@ class CrawlerStep:
         for ext, content in (("html", result.html or ""), ("md", markdown)):
             with open(os.path.join(debug_dir, f"{slug}.{ext}"), "w", encoding="utf-8") as f:
                 f.write(content)
+
+    async def _intercept_downloads_playwright(self, url: str) -> list[str]:
+        """
+        Apre la pagina con Playwright puro, esegue il JS di espansione,
+        intercetta tutte le response HTTP e ritorna gli URL dei file scaricabili
+        trovati (stesso dominio base o estensione scaricabile).
+        """
+        found: list[str] = []
+        base_netloc = urlparse(self.base_url).netloc
+
+        try:
+            async with async_playwright() as pw:
+                browser = await pw.chromium.launch(headless=True)
+                context = await browser.new_context(
+                    ignore_https_errors=True,
+                    user_agent=_HTTP_HEADERS["User-Agent"],
+                )
+                page = await context.new_page()
+
+                def on_response(response):
+                    try:
+                        resp_url = response.url
+                        parsed = urlparse(resp_url)
+
+                        # Stesso dominio base
+                        same_domain = parsed.netloc == base_netloc
+
+                        # Controlla estensione
+                        has_ext = resp_url.lower().split("?")[0].endswith(
+                            tuple(DOWNLOADABLE_EXTENSIONS)
+                        )
+
+                        # Controlla Content-Type
+                        ct = response.headers.get("content-type", "").split(";")[0].strip()
+                        has_mime = ct in _DOWNLOADABLE_MIME_TYPES
+
+                        # Esclude octet-stream senza estensione scaricabile (troppo generico)
+                        if ct == "application/octet-stream" and not has_ext:
+                            return
+
+                        if (same_domain or has_ext) and (has_ext or has_mime):
+                            # Esclude la pagina stessa
+                            if canonicalize_url(resp_url) != canonicalize_url(url):
+                                found.append(resp_url)
+                                logger.info(f"[INTERCEPT] file rilevato: {resp_url}")
+                    except Exception:
+                        pass
+
+                page.on("response", on_response)
+
+                # Naviga e attendi il caricamento completo
+                await page.goto(url, wait_until="networkidle", timeout=30000)
+
+                # Inietta il JS di espansione (stesso usato da crawl4ai)
+                from .js_scripts import CRAWLER_JS_CODE
+                # CRAWLER_JS_CODE è una IIFE async — lo wrappa in una chiamata diretta
+                try:
+                    await page.add_script_tag(content=CRAWLER_JS_CODE.strip())
+                    await page.wait_for_timeout(1000)
+                except Exception as e:
+                    logger.debug(f"[INTERCEPT] JS injection warning: {e}")
+
+                # Attendi che eventuali richieste tardive si completino
+                await page.wait_for_timeout(2000)
+
+                # Clicca tutti i link/button che puntano a file scaricabili
+                # (intercetta anche quelli che non generano navigazione ma solo download)
+                elements = await page.query_selector_all("a, button")
+                for el in elements:
+                    try:
+                        href = await el.get_attribute("href") or ""
+                        text = (await el.inner_text()).strip()
+
+                        # Clicca se: href con estensione scaricabile, o nessun href
+                        # ma il button potrebbe triggerare un download JS
+                        should_click = href.lower().split("?")[0].endswith(
+                            tuple(DOWNLOADABLE_EXTENSIONS)
+                        ) or (not href and len(text) > 0)
+
+                        if should_click:
+                            try:
+                                async with context.expect_event(
+                                    "response", timeout=3000
+                                ):
+                                    await el.click(timeout=2000)
+                            except Exception:
+                                pass  # timeout o navigazione: già intercettato da on_response
+                    except Exception:
+                        pass
+
+                await browser.close()
+
+        except Exception as e:
+            logger.warning(f"[INTERCEPT] Playwright error per {url}: {e}")
+
+        return list(dict.fromkeys(found))  # deduplica mantenendo ordine

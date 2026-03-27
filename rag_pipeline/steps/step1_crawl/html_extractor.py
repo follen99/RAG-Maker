@@ -309,6 +309,29 @@ def extract_or_escalate(html: str, url: str = "") -> ExtractionResult:
         logger.info(f"[HtmlExtractor] needs_dynamic=True — {reason} — {url}")
         return ExtractionResult(text=text, needs_dynamic=True, reason=reason)
 
+    # ── Caso 5: link scaricabili presenti ────────────────────────────────────
+    # Se la pagina contiene almeno un <a href> che punta a un file scaricabile,
+    # forza crawl4ai per permettere al JS di iniettare i link inline nel DOM
+    # prima della cattura markdown.
+    if _HAS_BS4:
+        try:
+            _DOWNLOADABLE_EXTS = (
+                '.pdf', '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx',
+                '.zip', '.rar', '.gz', '.tar', '.7z', '.odt', '.ods',
+                '.odp', '.csv',
+            )
+            _soup_dl = _BS(html, "html.parser")
+            has_download_link = any(
+                (a.get("href") or "").split("?")[0].lower().endswith(_DOWNLOADABLE_EXTS)
+                for a in _soup_dl.find_all("a", href=True)
+            )
+            if has_download_link:
+                reason = "link scaricabili rilevati — escalation per JS injection"
+                logger.info(f"[HtmlExtractor] needs_dynamic=True — {reason} — {url}")
+                return ExtractionResult(text=text, needs_dynamic=True, reason=reason)
+        except Exception:
+            pass
+
     # ── Tutto ok ──────────────────────────────────────────────────────────────
     logger.info(f"[HtmlExtractor] trafilatura OK ({word_count} words) — {url}")
     return ExtractionResult(text=text, needs_dynamic=False, reason=None)

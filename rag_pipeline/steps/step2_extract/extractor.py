@@ -23,6 +23,7 @@ class ExtractionStep:
         self.input_dir = os.path.join(RAW_DIR, self.site_name)
         self.downloads_dir = os.path.join(self.input_dir, "downloads")
         self.output_dir = os.path.join(PROCESSED_DIR, self.site_name, "chunks")
+        self.overwrite = kwargs.get("overwrite", False)
         
         os.makedirs(self.output_dir, exist_ok=True)
         self.link_filter = LinkFilter()
@@ -38,6 +39,13 @@ class ExtractionStep:
     async def run(self):
         # Aggiunto "async" per compatibilità con il main.py
         logger.info(f"=== STEP 2: EXTRACTION [{self.site_name}] ===")
+
+        if self.overwrite:
+            import shutil
+            if os.path.exists(self.output_dir):
+                logger.info(f"[Extraction] Modalità overwrite — svuoto la cartella chunk: {self.output_dir}")
+                shutil.rmtree(self.output_dir)
+            os.makedirs(self.output_dir, exist_ok=True)
         
         md_files = [f for f in os.listdir(self.input_dir) if f.endswith(".md")]
         

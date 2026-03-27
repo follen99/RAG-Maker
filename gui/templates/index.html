@@ -1,0 +1,1223 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RAG Pipeline</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet">
+  <!-- marked.js per rendering markdown, DOMPurify per sanitizzazione XSS -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/9.1.6/marked.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.6/purify.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:         #0a0c0f;
+      --bg-panel:   #111318;
+      --bg-card:    #161a22;
+      --bg-hover:   #1d2230;
+      --border:     #232a38;
+      --border-lit: #2e3a52;
+      --text:       #c8d0e0;
+      --text-dim:   #5a6478;
+      --text-muted: #3a4255;
+      --accent:     #3b82f6;
+      --accent-dim: #1e3a5f;
+      --green:      #22c55e;
+      --green-dim:  #14532d;
+      --amber:      #f59e0b;
+      --amber-dim:  #451a03;
+      --red:        #ef4444;
+      --red-dim:    #450a0a;
+      --mono:       'JetBrains Mono', monospace;
+      --sans:       'Syne', sans-serif;
+    }
+
+    html, body { height: 100%; background: var(--bg); color: var(--text); font-family: var(--mono); font-size: 13px; line-height: 1.6; }
+
+    .app { display: grid; grid-template-rows: 52px 1fr; height: 100vh; overflow: hidden; }
+
+    /* Header */
+    header { display: flex; align-items: center; gap: 16px; padding: 0 24px; background: var(--bg-panel); border-bottom: 1px solid var(--border); z-index: 10; }
+    header .logo { font-family: var(--sans); font-size: 15px; font-weight: 800; letter-spacing: -0.02em; color: #fff; }
+    header .logo span { color: var(--accent); }
+    header .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-muted); transition: background 0.3s; }
+    header .status-dot.running { background: var(--amber); box-shadow: 0 0 6px var(--amber); animation: pulse 1s infinite; }
+    header .status-dot.done    { background: var(--green); box-shadow: 0 0 6px var(--green); }
+    header .status-dot.error   { background: var(--red);   box-shadow: 0 0 6px var(--red); }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+    header .status-label { font-size: 11px; color: var(--text-dim); }
+
+    .main { display: grid; grid-template-columns: 340px 1fr; overflow: hidden; }
+
+    /* Sidebar */
+    .sidebar { display: flex; flex-direction: column; background: var(--bg-panel); border-right: 1px solid var(--border); overflow-y: auto; overflow-x: hidden; }
+    .section { border-bottom: 1px solid var(--border); padding: 18px 20px; }
+    .section-title { font-family: var(--sans); font-size: 10px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-dim); margin-bottom: 14px; }
+
+    /* Form */
+    label { display: block; font-size: 11px; color: var(--text-dim); margin-bottom: 5px; }
+    input[type="text"], input[type="number"], select { width: 100%; background: var(--bg-card); border: 1px solid var(--border); border-radius: 4px; color: var(--text); font-family: var(--mono); font-size: 12px; padding: 8px 10px; outline: none; transition: border-color 0.2s; margin-bottom: 12px; }
+    input[type="text"]:focus, input[type="number"]:focus { border-color: var(--accent); }
+    .toggle-row { display: flex; align-items: center; justify-content: space-between; padding: 6px 0; color: var(--text); font-size: 12px; cursor: pointer; }
+    .toggle-row:hover { color: #fff; }
+    .toggle { position: relative; width: 36px; height: 20px; flex-shrink: 0; }
+    .toggle input { opacity: 0; width: 0; height: 0; }
+    .toggle-track { position: absolute; inset: 0; background: var(--bg-card); border: 1px solid var(--border); border-radius: 20px; transition: all 0.2s; cursor: pointer; }
+    .toggle-track::after { content: ''; position: absolute; left: 3px; top: 50%; transform: translateY(-50%); width: 12px; height: 12px; border-radius: 50%; background: var(--text-muted); transition: all 0.2s; }
+    .toggle input:checked + .toggle-track { background: var(--accent-dim); border-color: var(--accent); }
+    .toggle input:checked + .toggle-track::after { left: calc(100% - 15px); background: var(--accent); }
+
+    /* Command preview */
+    .cmd-preview { background: var(--bg); border: 1px solid var(--border); border-radius: 4px; padding: 10px 12px; font-size: 11px; color: var(--accent); word-break: break-all; margin-bottom: 14px; min-height: 40px; line-height: 1.8; }
+    .cmd-preview .cmd-arg  { color: var(--amber); }
+    .cmd-preview .cmd-flag { color: var(--green); }
+
+    /* Buttons */
+    .btn { display: flex; align-items: center; justify-content: center; gap: 7px; width: 100%; padding: 9px 16px; border: 1px solid var(--border); border-radius: 4px; font-family: var(--mono); font-size: 12px; font-weight: 500; cursor: pointer; transition: all 0.15s; text-align: center; background: var(--bg-card); color: var(--text); margin-bottom: 8px; }
+    .btn:hover { border-color: var(--border-lit); background: var(--bg-hover); color: #fff; }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-primary { background: var(--accent-dim); border-color: var(--accent); color: #93c5fd; }
+    .btn-primary:hover { background: #1e40af; color: #fff; }
+    .btn-green { background: var(--green-dim); border-color: var(--green); color: #86efac; }
+    .btn-green:hover { background: #166534; color: #fff; }
+    .btn-danger { background: var(--red-dim); border-color: var(--red); color: #fecaca; }
+    .btn-danger:hover { background: #761b18; color: #fff; }
+    .btn-sm { padding: 5px 10px; font-size: 11px; margin-bottom: 0; width: auto; }
+
+    /* Content / tabs */
+    .content { display: flex; flex-direction: column; overflow: hidden; }
+    .tab-bar { display: flex; border-bottom: 1px solid var(--border); background: var(--bg-panel); padding: 0 20px; gap: 2px; flex-shrink: 0; }
+    .tab { padding: 12px 16px; font-size: 11px; color: var(--text-dim); cursor: pointer; border-bottom: 2px solid transparent; transition: all 0.2s; white-space: nowrap; }
+    .tab:hover { color: var(--text); }
+    .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+    .tab-content { flex: 1; overflow: hidden; display: none; }
+    .tab-content.active { display: flex; flex-direction: column; }
+
+    /* Log */
+    .log-panel { flex: 1; overflow-y: auto; padding: 16px 20px; background: var(--bg); }
+    .log-line { display: block; padding: 1px 0; font-size: 12px; line-height: 1.7; white-space: pre-wrap; word-break: break-all; }
+    .log-line.info    { color: var(--text); }
+    .log-line.cmd     { color: var(--accent); font-weight: 700; margin-bottom: 8px; }
+    .log-line.done    { color: var(--green);  font-weight: 700; margin-top: 8px; }
+    .log-line.error   { color: var(--red);    font-weight: 700; }
+    .log-line.warning { color: var(--amber); }
+    .log-toolbar { display: flex; align-items: center; gap: 10px; padding: 8px 20px; border-bottom: 1px solid var(--border); background: var(--bg-panel); flex-shrink: 0; }
+    .log-toolbar .label { font-size: 11px; color: var(--text-dim); flex: 1; }
+
+    /* Files */
+    .files-panel { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+    .files-toolbar { display: flex; align-items: center; gap: 10px; padding: 10px 20px; border-bottom: 1px solid var(--border); background: var(--bg-panel); flex-shrink: 0; flex-wrap: wrap; }
+    .files-toolbar .count { font-size: 11px; color: var(--text-dim); flex: 1; }
+    .files-search { flex: 1; min-width: 180px; background: var(--bg-card); border: 1px solid var(--border); border-radius: 4px; color: var(--text); font-family: var(--mono); font-size: 11px; padding: 5px 10px; outline: none; }
+    .files-search:focus { border-color: var(--accent); }
+    .files-list { flex: 1; overflow-y: auto; }
+    .file-group-header { padding: 8px 20px; font-size: 10px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-muted); background: var(--bg-panel); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 1; }
+    .file-item { display: flex; align-items: center; gap: 12px; padding: 9px 20px; border-bottom: 1px solid var(--border); transition: background 0.12s; }
+    .file-item:hover { background: var(--bg-hover); }
+    .file-item.ignored { opacity: 0.5; }
+    .file-item.delete-marked { background: rgba(239, 68, 68, 0.16); border-color: rgba(239, 68, 68, 0.35); }
+    .file-item.ignored .file-name { text-decoration: line-through; color: var(--text-dim); }
+    .file-checkbox { width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; flex-shrink: 0; }
+    .file-icon { font-size: 14px; flex-shrink: 0; line-height: 1; }
+    .file-name { flex: 1; font-size: 12px; word-break: break-all; }
+    .file-size { font-size: 10px; color: var(--text-muted); flex-shrink: 0; }
+    .file-badge { font-size: 9px; padding: 2px 6px; border-radius: 3px; flex-shrink: 0; }
+    .badge-ignored { background: var(--red-dim);   color: var(--red); }
+    .badge-active  { background: var(--green-dim); color: var(--green); }
+    .badge-pdf     { background: var(--amber-dim); color: var(--amber); }
+    .file-actions { display: inline-flex; gap: 6px; flex-shrink: 0; align-items: center; }
+    .file-action-btn,
+    .file-delete-toggle {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      background: var(--bg-card);
+      color: var(--text-dim);
+      cursor: pointer;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1;
+      padding: 0;
+      transition: all 0.15s;
+      flex-shrink: 0;
+      margin-bottom: 0;
+    }
+    .file-action-icon,
+    .file-delete-toggle .delete-icon {
+      display: inline-flex;
+      width: 100%;
+      height: 100%;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+      transform: translateY(1px);
+      pointer-events: none;
+    }
+    .file-action-btn:hover,
+    .file-delete-toggle:hover { border-color: var(--accent); color: var(--accent); }
+    .file-delete-toggle input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+    .file-delete-toggle .delete-icon { font-size: 12px; color: inherit; transition: color 0.2s, transform 0.2s; }
+    .file-delete-toggle.checked { border-color: var(--red); background: rgba(239, 68, 68, 0.2); }
+    .file-delete-toggle.checked .delete-icon { color: var(--red); transform: scale(1.1); }
+    .select-all-row { display: flex; align-items: center; gap: 8px; padding: 8px 20px; border-bottom: 1px solid var(--border); font-size: 11px; color: var(--text-dim); background: var(--bg-panel); }
+
+    /* Running State */
+    .btn.running { opacity: 0.6; cursor: not-allowed; }
+    .btn.running:hover { background: var(--bg-card); border-color: var(--border); }
+
+    /* Modal */
+    .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 100; align-items: center; justify-content: center; }
+    .modal-overlay.open { display: flex; }
+    .modal { background: var(--bg-panel); border: 1px solid var(--border-lit); border-radius: 6px; width: 900px; max-width: 96vw; height: 85vh; display: flex; flex-direction: column; overflow: hidden; }
+    .modal-header { display: flex; align-items: center; gap: 10px; padding: 14px 20px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+    .modal-title { font-family: var(--sans); font-size: 14px; font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .modal-header-actions { display: flex; gap: 6px; flex-shrink: 0; align-items: center; }
+    .modal-close { background: none; border: none; color: var(--text-dim); cursor: pointer; font-size: 18px; flex-shrink: 0; }
+    .modal-close:hover { color: var(--text); }
+    .modal-body { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
+
+    /* Markdown rendered */
+    .modal-md-rendered { overflow-y: auto; padding: 20px 28px; flex: 1; }
+    .modal-md-rendered h1 { font-family: var(--sans); color: #fff; font-size: 20px; margin: 1.2em 0 0.5em; }
+    .modal-md-rendered h2 { font-family: var(--sans); color: #e2e8f0; font-size: 16px; border-bottom: 1px solid var(--border); padding-bottom: 6px; margin: 1.1em 0 0.5em; }
+    .modal-md-rendered h3 { font-family: var(--sans); color: var(--accent); font-size: 13px; margin: 1em 0 0.4em; }
+    .modal-md-rendered p  { margin-bottom: 0.8em; font-size: 13px; line-height: 1.8; }
+    .modal-md-rendered a  { color: var(--accent); }
+    .modal-md-rendered code { background: var(--bg-card); border: 1px solid var(--border); border-radius: 3px; padding: 1px 5px; font-family: var(--mono); font-size: 11px; }
+    .modal-md-rendered pre  { background: var(--bg); border: 1px solid var(--border); border-radius: 4px; padding: 12px; overflow-x: auto; margin-bottom: 0.8em; }
+    .modal-md-rendered pre code { background: none; border: none; padding: 0; }
+    .modal-md-rendered ul, .modal-md-rendered ol { margin: 0.5em 0 0.8em 1.4em; }
+    .modal-md-rendered li { margin-bottom: 0.3em; font-size: 13px; line-height: 1.7; }
+    .modal-md-rendered blockquote { border-left: 3px solid var(--accent); margin: 0.8em 0; padding: 6px 14px; color: var(--text-dim); }
+    .modal-md-rendered table { border-collapse: collapse; width: 100%; margin-bottom: 0.8em; font-size: 12px; }
+    .modal-md-rendered th, .modal-md-rendered td { border: 1px solid var(--border); padding: 6px 10px; }
+    .modal-md-rendered th { background: var(--bg-card); }
+    .modal-md-rendered hr { border: none; border-top: 1px solid var(--border); margin: 1em 0; }
+
+    /* Markdown editor */
+    .modal-md-editor { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+    .modal-md-editor textarea { flex: 1; background: var(--bg); border: none; border-top: 1px solid var(--border); color: var(--text); font-family: var(--mono); font-size: 12px; line-height: 1.7; padding: 16px 20px; resize: none; outline: none; }
+    .editor-status { font-size: 10px; color: var(--text-dim); padding: 4px 20px; background: var(--bg-panel); border-top: 1px solid var(--border); height: 24px; flex-shrink: 0; }
+
+    /* PDF viewer */
+    .modal-pdf-viewer { flex: 1; background: #222; overflow: hidden; }
+    .modal-pdf-viewer iframe { width: 100%; height: 100%; border: none; }
+
+    /* Modal mode toggle buttons */
+    .modal-mode-btn { background: var(--bg-card); border: 1px solid var(--border); border-radius: 3px; color: var(--text-dim); font-size: 10px; padding: 3px 9px; cursor: pointer; font-family: var(--mono); transition: all 0.15s; text-decoration: none; display: inline-flex; align-items: center; }
+    .modal-mode-btn:hover { border-color: var(--border-lit); color: var(--text); }
+    .modal-mode-btn.active { background: var(--accent-dim); border-color: var(--accent); color: #93c5fd; }
+    .modal-mode-btn.save { border-color: var(--green); color: var(--green); }
+    .modal-mode-btn.save:hover { background: var(--green-dim); }
+
+    /* Chat */
+    .chat-container { display: flex; flex-direction: column; height: 100%; overflow: hidden; background: var(--bg); }
+    .chat-messages { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 16px; scroll-behavior: smooth; }
+    .chat-msg-wrapper { display: flex; width: 100%; }
+    .chat-msg-wrapper.user { justify-content: flex-end; }
+    .chat-msg-wrapper.bot  { justify-content: flex-start; }
+    .chat-bubble { max-width: 75%; padding: 12px 16px; border-radius: 8px; font-size: 13px; line-height: 1.6; word-wrap: break-word; font-family: var(--sans); }
+    .chat-msg-wrapper.user .chat-bubble { background: var(--accent-dim); border: 1px solid var(--accent); color: #fff; border-bottom-right-radius: 2px; }
+    .chat-msg-wrapper.bot  .chat-bubble { background: var(--bg-card); border: 1px solid var(--border); color: var(--text); border-bottom-left-radius: 2px; }
+    .chat-bubble p { margin: 0 0 0.6em; }
+    .chat-bubble ul, .chat-bubble ol { margin: 0.5em 0 0.8em 1.1em; }
+    .chat-bubble li { margin-bottom: 0.3em; }
+    .chat-bubble pre { background: var(--bg); border: 1px solid var(--border); border-radius: 4px; padding: 10px; overflow-x: auto; margin: 0.5em 0; }
+    .chat-bubble code { background: var(--bg-panel); border: 1px solid var(--border); border-radius: 3px; padding: 1px 4px; font-family: var(--mono); font-size: 12px; }
+    .chat-bubble blockquote { border-left: 3px solid var(--accent); margin: 0.8em 0; padding: 6px 14px; color: var(--text-dim); }
+    .chat-bubble table { border-collapse: collapse; width: 100%; margin: 0.5em 0; }
+    .chat-bubble th, .chat-bubble td { border: 1px solid var(--border); padding: 6px 8px; }
+    .chat-bubble img { max-width: 100%; height: auto; }
+    .chat-sources { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border-lit); font-size: 10px; font-family: var(--mono); color: var(--text-dim); }
+    .chat-source-item { display: inline-block; background: var(--bg-panel); border: 1px solid var(--border); padding: 2px 6px; border-radius: 4px; margin: 2px 4px 2px 0; }
+    .chat-input-area { display: flex; gap: 10px; padding: 16px 20px; background: var(--bg-panel); border-top: 1px solid var(--border); }
+    .chat-input-area input { margin-bottom: 0; flex: 1; border-radius: 20px; padding: 10px 16px; }
+    .chat-input-area button { margin-bottom: 0; width: auto; border-radius: 20px; padding: 0 20px; }
+    .typing-indicator { display: flex; gap: 4px; padding: 4px 0; }
+    .typing-indicator span { width: 6px; height: 6px; background: var(--text-dim); border-radius: 50%; animation: bounce 1.4s infinite ease-in-out both; }
+    .typing-indicator span:nth-child(1) { animation-delay: -0.32s; }
+    .typing-indicator span:nth-child(2) { animation-delay: -0.16s; }
+    @keyframes bounce { 0%,80%,100%{transform:scale(0)} 40%{transform:scale(1)} }
+
+    /* Misc */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border-lit); border-radius: 3px; }
+    .empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: var(--text-muted); gap: 10px; }
+    .empty-state .icon { font-size: 32px; }
+    .empty-state .msg  { font-size: 12px; }
+    .domain-display { font-size: 11px; color: var(--accent); background: var(--accent-dim); padding: 3px 8px; border-radius: 3px; display: inline-block; margin-bottom: 12px; word-break: break-all; }
+    .spinner { display: inline-block; width: 12px; height: 12px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.6s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <div class="logo">RAG<span>Pipeline</span></div>
+    <div class="status-dot" id="statusDot"></div>
+    <div class="status-label" id="statusLabel">inattivo</div>
+  </header>
+
+  <div class="main">
+    <aside class="sidebar">
+      <div class="section">
+        <div class="section-title">Sito target</div>
+        <label>URL del sito</label>
+        <input type="text" id="urlInput" placeholder="https://example.com/pagina" oninput="updateAll()">
+        <div id="domainDisplay" class="domain-display" style="display:none"></div>
+        <div class="toggle-row" onclick="toggleCheck('singlePage')">
+          <span>Singola pagina <code style="font-size:10px;color:var(--text-dim)">--single-page</code></span>
+          <label class="toggle" onclick="event.stopPropagation()"><input type="checkbox" id="singlePage" onchange="updateAll()"><span class="toggle-track"></span></label>
+        </div>
+        <div class="toggle-row" onclick="toggleCheck('noFiles')">
+          <span>No downloads <code style="font-size:10px;color:var(--text-dim)">--no-files</code></span>
+          <label class="toggle" onclick="event.stopPropagation()"><input type="checkbox" id="noFiles" onchange="updateAll()"><span class="toggle-track"></span></label>
+        </div>
+        <div class="toggle-row" onclick="toggleCheck('overwrite')">
+          <span>Sovrascrivi esistenti <code style="font-size:10px;color:var(--text-dim)">--overwrite</code></span>
+          <label class="toggle" onclick="event.stopPropagation()"><input type="checkbox" id="overwrite" onchange="updateAll()"><span class="toggle-track"></span></label>
+        </div>
+        <div style="margin-top:4px">
+          <label>Profondità BFS <code style="font-size:10px;color:var(--text-dim)">--max-depth</code></label>
+          <input type="number" id="maxDepth" value="3" min="1" max="10" oninput="updateAll()" style="margin-bottom:0">
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Comando step 1</div>
+        <div class="cmd-preview" id="cmdPreview">— inserisci un URL —</div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-primary" id="btnStep1" onclick="runStep1()" disabled style="flex:1">▶ Avvia Scraping (Step 1)</button>
+          <button class="btn btn-danger" id="btnStopStep1" onclick="stopStep1()" disabled style="flex:0;display:none;background:var(--red);border-color:var(--red);color:#fff" title="Ferma la scansione">⏹ Stop</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Pipeline knowledge base</div>
+        <p style="font-size:11px;color:var(--text-dim);margin-bottom:12px;line-height:1.7">Esegue step 2 (estrazione), 3 (embedding). Prima applica la selezione dei file.</p>
+        <button class="btn btn-green" id="btnPipeline" onclick="runPipeline()" disabled>⚡ Refresh data (2 → 3)</button>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Inferenza RAG</div>
+        <p style="font-size:11px;color:var(--text-dim);margin-bottom:12px;line-height:1.7">Avvia le API per abilitare il chatbot (Step 4).</p>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <span style="font-size:11px;color:var(--text-dim)">Stato del Server:</span>
+          <span id="chatServerBadge" style="font-size:10px;padding:3px 6px;border-radius:3px;background:var(--bg-card);border:1px solid var(--border);color:var(--text-dim)">Controllo...</span>
+        </div>
+        <button class="btn btn-primary" id="btnToggleChat" onclick="toggleChatServer()" disabled>▶ Avvia Server Chat</button>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Domini esistenti</div>
+        <div id="domainList" style="font-size:11px;color:var(--text-dim)">caricamento...</div>
+      </div>
+    </aside>
+
+    <div class="content">
+      <div class="tab-bar">
+        <div class="tab active" onclick="switchTab('log')"   id="tab-log">📋 Log</div>
+        <div class="tab"        onclick="switchTab('files')" id="tab-files">📁 File Scraped</div>
+        <div class="tab"        onclick="switchTab('chat')"  id="tab-chat">💬 Inferenza</div>
+      </div>
+
+      <!-- Log tab -->
+      <div class="tab-content active" id="tabcontent-log">
+        <div class="log-toolbar">
+          <span class="label" id="logLabel">Nessun processo avviato</span>
+          <button class="btn btn-sm" onclick="clearLog()">Cancella</button>
+          <label class="toggle" title="Auto-scroll"><input type="checkbox" id="autoScroll" checked><span class="toggle-track"></span></label>
+          <span style="font-size:11px;color:var(--text-dim)">Auto-scroll</span>
+        </div>
+        <div class="log-panel" id="logPanel">
+          <div class="empty-state"><div class="icon">⌨️</div><div class="msg">Inserisci un URL e avvia lo scraping</div></div>
+        </div>
+      </div>
+
+      <!-- Files tab -->
+      <div class="tab-content" id="tabcontent-files">
+        <div class="files-panel">
+          <div class="files-toolbar">
+            <span class="count" id="filesCount">—</span>
+            <input type="text" class="files-search" id="filesSearch" placeholder="Cerca file..." oninput="filterFiles()">
+            <button class="btn btn-sm" onclick="loadFiles()">↻ Ricarica</button>
+            <button class="btn btn-sm btn-primary" onclick="applySelection()">✓ Applica selezione</button>
+            <button class="btn btn-sm btn-danger" id="btnDeleteSelected" onclick="deleteSelectedFiles()" disabled>🗑 Elimina selezionati</button>
+          </div>
+          <div class="select-all-row">
+            <input type="checkbox" id="selectAll" class="file-checkbox" onchange="toggleSelectAll(this.checked)">
+            <span>Seleziona / deseleziona tutto</span>
+          </div>
+          <div class="files-list" id="filesList">
+            <div class="empty-state"><div class="icon">📂</div><div class="msg">Avvia lo scraping per vedere i file</div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Chat tab -->
+      <div class="tab-content" id="tabcontent-chat">
+        <div class="chat-container">
+          <div class="chat-messages" id="chatMessages">
+            <div class="empty-state" id="chatEmptyState">
+              <div class="icon">💬</div>
+              <div class="msg">Avvia il server e scrivi un messaggio per testare il RAG.</div>
+            </div>
+          </div>
+          <div id="chatContext" style="font-size:11px;color:var(--text-dim);padding:8px 20px;">Chat non avviata</div>
+          <div class="chat-input-area">
+            <input type="text" id="chatInput" placeholder="Chiedi qualcosa alla knowledge base..." onkeypress="if(event.key==='Enter') sendChatMessage()" disabled>
+            <button class="btn btn-primary" id="btnSendChat" onclick="sendChatMessage()" disabled>Invia ➢</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal preview / edit / pdf -->
+<div class="modal-overlay" id="previewModal" onclick="closeModal(event)">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="previewTitle">—</div>
+      <div class="modal-header-actions" id="previewActions"></div>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body" id="previewBody"></div>
+  </div>
+</div>
+
+<script>
+// ── Config ────────────────────────────────────────────────────────────────────
+// La chat (step 4) espone le API sulla porta 5000 dello stesso host.
+const CHAT_API_BASE = window.location.protocol + '//' + window.location.hostname + ':5000/api';
+
+// ── State ─────────────────────────────────────────────────────────────────────
+let currentDomain           = '';
+let allFiles                = [];
+let selectedSet             = new Set();
+let deleteSet               = new Set();
+let activeEventSource       = null;
+let chatServerRunning       = false;
+let chatServerReady         = false;
+let chatBoundUrl            = '';
+let chatBoundDomain         = '';
+let chatTransitionInProgress = false;
+let chatLogCursor           = 0;
+
+// Stato del modal corrente
+let modal = { filename: '', content: '', isDirty: false, mode: 'view' };
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', () => {
+  loadDomains();
+  checkChatServerStatus();
+  pollChatServerLogs();
+  setInterval(() => {
+    checkChatServerStatus();
+    pollChatServerLogs();
+  }, 5000);
+});
+
+// ── Utils ─────────────────────────────────────────────────────────────────────
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+function formatSize(b) {
+  if (b < 1024) return b + 'B';
+  if (b < 1048576) return (b/1024).toFixed(1) + 'KB';
+  return (b/1048576).toFixed(1) + 'MB';
+}
+function getUrl()       { return document.getElementById('urlInput').value.trim(); }
+function isSinglePage() { return document.getElementById('singlePage').checked; }
+function isNoFiles()    { return document.getElementById('noFiles').checked; }
+function isOverwrite()  { return document.getElementById('overwrite').checked; }
+function getMaxDepth()  { return parseInt(document.getElementById('maxDepth').value) || 3; }
+function toggleCheck(id) { const el = document.getElementById(id); el.checked = !el.checked; updateAll(); }
+
+function getDeleteSelectionCount() {
+  return deleteSet.size;
+}
+
+function clearDeleteSelection() {
+  deleteSet.clear();
+  updateDeleteToolbarVisibility();
+  renderFiles(allFiles);
+}
+
+function updateDeleteToolbarVisibility() {
+  const btn = document.getElementById('btnDeleteSelected');
+  if (!btn) return;
+  const count = getDeleteSelectionCount();
+  btn.textContent = count > 0 ? `🗑 Elimina selezionati (${count})` : '🗑 Elimina selezionati';
+  btn.disabled = count === 0;
+}
+
+function toggleDeleteFile(rel_path, checked) {
+  if (checked) deleteSet.add(rel_path); else deleteSet.delete(rel_path);
+  const row = document.querySelector('.file-item[data-rel-path="' + CSS.escape(rel_path) + '"]');
+  if (row) {
+    row.classList.toggle('delete-marked', checked);
+  }
+  updateDeleteToolbarVisibility();
+}
+
+// ── Dominio: fonte di verità = backend ────────────────────────────────────────
+function _domainLocal(url) { try { return new URL(url).hostname; } catch { return ''; } }
+
+async function _syncDomain(url) {
+  try {
+    const r = await fetch(`/files/domain-from-url?url=${encodeURIComponent(url)}`);
+    const d = await r.json();
+    if (d.domain) currentDomain = d.domain;
+  } catch (_) {}
+}
+
+async function _ensureChatDomainConsistency(url, domain) {
+  if (!chatServerReady || !chatBoundDomain || !domain || domain === chatBoundDomain || chatTransitionInProgress) return;
+
+  chatTransitionInProgress = true;
+  appendLog(`[INFO] Dominio cambiato da ${chatBoundDomain} a ${domain}, riavvio chat in corso...`);
+
+  try {
+    await fetch('/pipeline/chat-server/stop', { method: 'POST' });
+    chatServerRunning = false;
+    chatServerReady = false;
+    chatBoundDomain = '';
+    chatBoundUrl = '';
+
+    const r = await fetch('/pipeline/chat-server/start', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url }),
+    });
+    const data = await r.json();
+
+    if (data.status === 'started_ready' || data.status === 'already_running_ready') {
+      chatBoundDomain = domain;
+      chatBoundUrl = url;
+      appendLog('[DONE] Server chat riavviato per dominio ' + domain);
+    } else {
+      appendLog('[ERROR] Riavvio chat fallito: ' + (data.last_error || data.status));
+    }
+  } catch (e) {
+    appendLog('[ERROR] Errore riavvio chat: ' + e.message);
+  } finally {
+    chatTransitionInProgress = false;
+    setTimeout(checkChatServerStatus, 1000);
+  }
+}
+
+// ── Update UI ─────────────────────────────────────────────────────────────────
+function updateAll() {
+  const url    = getUrl();
+  const domain = _domainLocal(url);
+  currentDomain = domain;
+
+  const dd = document.getElementById('domainDisplay');
+  if (domain) { dd.textContent = domain; dd.style.display = 'inline-block'; }
+  else        { dd.style.display = 'none'; }
+
+  // Command preview
+  const prev = document.getElementById('cmdPreview');
+  if (!url) { prev.textContent = '— inserisci un URL —'; }
+  else {
+    let parts = ['<span>python3 main.py</span>'];
+    parts.push(`<span class="cmd-arg">"${esc(url)}"</span>`);
+    parts.push('<span class="cmd-flag">--steps 1</span>');
+    if (isSinglePage()) parts.push('<span class="cmd-flag">--single-page</span>');
+    if (isNoFiles())    parts.push('<span class="cmd-flag">--no-files</span>');
+    if (isOverwrite())  parts.push('<span class="cmd-flag">--overwrite</span>');
+    if (getMaxDepth() !== 3) parts.push(`<span class="cmd-flag">--max-depth ${getMaxDepth()}</span>`);
+    prev.innerHTML = parts.join(' ');
+  }
+
+  const valid = url.startsWith('http');
+  document.getElementById('btnStep1').disabled    = !valid;
+  document.getElementById('btnPipeline').disabled = !valid;
+  if (!chatServerRunning) document.getElementById('btnToggleChat').disabled = !valid;
+
+  // Controlla se la chat è attiva su un dominio diverso da quello selezionato.
+  if (valid) _ensureChatDomainConsistency(url, domain);
+}
+
+// ── Tabs ──────────────────────────────────────────────────────────────────────
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  document.getElementById('tabcontent-' + name).classList.add('active');
+  if (name === 'files' && currentDomain) loadFiles();
+}
+
+// ── Log ───────────────────────────────────────────────────────────────────────
+function clearLog() { document.getElementById('logPanel').innerHTML = ''; chatLogCursor = 0; }
+
+function appendLog(text) {
+  const panel = document.getElementById('logPanel');
+  const empty = panel.querySelector('.empty-state');
+  if (empty) empty.remove();
+  const line = document.createElement('span');
+  line.className = 'log-line ' + (
+    text.startsWith('[CMD]')   ? 'cmd'     :
+    text.startsWith('[DONE]')  ? 'done'    :
+    text.startsWith('[ERROR]') ? 'error'   :
+    (text.includes('WARNING') || text.includes('[WARN]')) ? 'warning' : 'info'
+  );
+  line.textContent = text;
+  panel.appendChild(line);
+  panel.appendChild(document.createElement('br'));
+  if (document.getElementById('autoScroll').checked) panel.scrollTop = panel.scrollHeight;
+}
+
+function setStatus(state, label) {
+  document.getElementById('statusDot').className = 'status-dot ' + state;
+  document.getElementById('statusLabel').textContent = label;
+}
+
+// ── Step 1 ────────────────────────────────────────────────────────────────────
+function runStep1() {
+  const url = getUrl();
+  if (!url) return;
+  if (activeEventSource) activeEventSource.close();
+
+  clearLog();
+  setStatus('running', 'step 1 in esecuzione...');
+  document.getElementById('logLabel').textContent = 'Step 1 — Scraping';
+  switchTab('log');
+
+  // Disabilita il bottone di start e mostra il bottone di stop
+  const btnStart = document.getElementById('btnStep1');
+  const btnStop = document.getElementById('btnStopStep1');
+  btnStart.disabled = true;
+  btnStart.classList.add('running');
+  btnStop.disabled = false;
+  btnStop.style.display = 'block';
+
+  const p = new URLSearchParams({ url, single_page: isSinglePage(), no_files: isNoFiles(), overwrite: isOverwrite(), max_depth: getMaxDepth() });
+  activeEventSource = new EventSource('/pipeline/stream/step1?' + p);
+
+  activeEventSource.onmessage = (e) => {
+    if (e.data === '[EXIT]') {
+      activeEventSource.close(); activeEventSource = null;
+      setStatus('done', 'step 1 completato');
+      document.getElementById('logLabel').textContent = 'Step 1 completato';
+      _resetStep1Buttons();
+      _syncDomain(url).then(() => { if (currentDomain) loadFilesBackground(); });
+    } else {
+      appendLog(e.data);
+    }
+  };
+  activeEventSource.onerror = () => {
+    setStatus('error', 'errore connessione');
+    appendLog('[ERROR] Connessione SSE interrotta');
+    activeEventSource.close(); activeEventSource = null;
+    _resetStep1Buttons();
+  };
+}
+
+function stopStep1() {
+  if (activeEventSource) {
+    activeEventSource.close();
+    activeEventSource = null;
+  }
+  appendLog('[INFO] Scansione fermata dall\'utente');
+  setStatus('idle', 'inattivo');
+  document.getElementById('logLabel').textContent = 'Scansione interrotta';
+  _resetStep1Buttons();
+}
+
+function _resetStep1Buttons() {
+  const btnStart = document.getElementById('btnStep1');
+  const btnStop = document.getElementById('btnStopStep1');
+  const url = getUrl();
+  const isValid = url.startsWith('http');
+  
+  btnStart.disabled = !isValid;
+  btnStart.classList.remove('running');
+  btnStop.disabled = true;
+  btnStop.style.display = 'none';
+}
+
+// ── Pipeline 2→3 ──────────────────────────────────────────────────────────────
+async function runPipeline() {
+  const url = getUrl();
+  if (!url) return;
+  if (activeEventSource) activeEventSource.close();
+
+  clearLog();
+  setStatus('running', 'pipeline in esecuzione...');
+  document.getElementById('logLabel').textContent = 'Pipeline (step 2 → 3)';
+  switchTab('log');
+
+  const wasChatRunning = chatServerRunning;
+  if (wasChatRunning) {
+    appendLog('[INFO] ⏳ Sospensione temporanea Server Chat per sbloccare il database...');
+    await fetch('/pipeline/chat-server/stop', { method: 'POST' });
+    chatServerRunning = false;
+    await new Promise(r => setTimeout(r, 1500));
+  }
+
+  const p = new URLSearchParams({ url, steps: '2,3', no_files: isNoFiles(), overwrite: isOverwrite() });
+  activeEventSource = new EventSource('/pipeline/stream/pipeline?' + p);
+
+  activeEventSource.onmessage = async (e) => {
+    if (e.data === '[EXIT]') {
+      activeEventSource.close(); activeEventSource = null;
+      setStatus('done', 'pipeline completata');
+      document.getElementById('logLabel').textContent = 'Pipeline completata';
+      if (wasChatRunning) {
+        appendLog('[INFO] ⏳ Riavvio automatico del Server Chat...');
+        const r = await fetch('/pipeline/chat-server/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url }) });
+        const d = await r.json();
+        if (d.status === 'started_ready' || d.status === 'already_running_ready') {
+          appendLog('[DONE] 🤖 Server Chat di nuovo operativo!');
+          appendBotMessage('🔄 Knowledge base aggiornata. I nuovi documenti sono stati caricati.');
+          chatBoundUrl = url;
+          chatBoundDomain = _domainLocal(url);
+        } else if (d.status === 'startup_timeout') {
+          appendLog('[ERROR] Riavvio server chat fallito: ' + (d.last_error || 'timeout'));
+        } else {
+          appendLog('[INFO] Stato server chat: ' + d.status);
+        }
+      }
+      setTimeout(checkChatServerStatus, 1500);
+    } else {
+      appendLog(e.data);
+    }
+  };
+  activeEventSource.onerror = () => {
+    setStatus('error', 'errore connessione');
+    appendLog('[ERROR] Connessione SSE interrotta');
+    activeEventSource.close(); activeEventSource = null;
+  };
+}
+
+// ── Files ─────────────────────────────────────────────────────────────────────
+async function loadFilesBackground() { if (currentDomain) await _fetchFiles(currentDomain); }
+
+async function loadFiles() {
+  if (!currentDomain) await _syncDomain(getUrl());
+  if (!currentDomain) {
+    document.getElementById('filesList').innerHTML = '<div class="empty-state"><div class="icon">⚠️</div><div class="msg">Inserisci prima un URL valido</div></div>';
+    return;
+  }
+  await _fetchFiles(currentDomain);
+}
+
+async function _fetchFiles(domain) {
+  const list = document.getElementById('filesList');
+  list.innerHTML = '<div class="empty-state"><div class="icon"><span class="spinner"></span></div><div class="msg">Caricamento...</div></div>';
+  try {
+    const r    = await fetch('/files/list/' + encodeURIComponent(domain));
+    if (!r.ok) throw new Error(r.statusText);
+    const data = await r.json();
+    allFiles    = data.files;
+    selectedSet = new Set(allFiles.filter(f => f.selected).map(f => f.rel_path));
+    // Mantieni solo file ancora presenti in deleteSet dopo ricarica
+    const currentRelPaths = new Set(allFiles.map(f => f.rel_path));
+    deleteSet = new Set(Array.from(deleteSet).filter(p => currentRelPaths.has(p)));
+    updateDeleteToolbarVisibility();
+    renderFiles(allFiles);
+    updateFilesCount();
+  } catch (e) {
+    list.innerHTML = '<div class="empty-state"><div class="icon">❌</div><div class="msg">Errore: ' + esc(e.message) + '</div></div>';
+  }
+}
+
+function renderFiles(files) {
+  const list  = document.getElementById('filesList');
+  const q     = document.getElementById('filesSearch').value.toLowerCase();
+  const shown = q ? files.filter(f => f.filename.toLowerCase().includes(q)) : files;
+
+  if (!shown.length) {
+    list.innerHTML = '<div class="empty-state"><div class="icon">📭</div><div class="msg">Nessun file trovato</div></div>';
+    return;
+  }
+
+  const md  = shown.filter(f => f.file_type === 'markdown');
+  const doc = shown.filter(f => f.file_type === 'document');
+  let html  = '';
+
+  if (md.length)  { html += `<div class="file-group-header">📄 Pagine web (${md.length})</div>` + md.map(fileItemHtml).join(''); }
+  if (doc.length) { html += `<div class="file-group-header">📎 Documenti (${doc.length})</div>` + doc.map(fileItemHtml).join(''); }
+
+  list.innerHTML = html;
+}
+
+function fileItemHtml(f) {
+  const sel  = selectedSet.has(f.rel_path);
+  const badge = sel ? '<span class="file-badge badge-active">attivo</span>' : '<span class="file-badge badge-ignored">ignorato</span>';
+  const docBadge = f.file_type === 'document' ? '<span class="file-badge badge-pdf">DOC</span>' : '';
+
+  let actionButtons = '';
+  if (f.file_type === 'markdown') {
+    actionButtons = `<button class="file-action-btn" onclick="openMdPreview('${esc(f.rel_path)}',event)" title="Visualizza" aria-label="Visualizza"><span class="file-action-icon">👁</span></button>
+      <button class="file-action-btn" onclick="openMdEditor('${esc(f.rel_path)}',event)" title="Modifica" aria-label="Modifica"><span class="file-action-icon">✏️</span></button>`;
+  } else if (f.rel_path.toLowerCase().endsWith('.pdf')) {
+    actionButtons = `<button class="file-action-btn" onclick="openPdf('${esc(f.rel_path)}','${esc(f.filename)}',event)" title="Visualizza PDF" aria-label="Visualizza PDF"><span class="file-action-icon">👁</span></button>`;
+  }
+
+  const deleteChecked = deleteSet.has(f.rel_path);
+
+  return `<div class="file-item ${sel ? '' : 'ignored'} ${deleteChecked ? 'delete-marked' : ''}" data-rel-path="${esc(f.rel_path)}">
+    <input type="checkbox" class="file-checkbox" ${sel ? 'checked' : ''} onchange="toggleFile('${esc(f.rel_path)}',this.checked)" onclick="event.stopPropagation()">
+    <span class="file-icon">${f.file_type === 'document' ? '📎' : '📄'}</span>
+    <span class="file-name">${esc(f.filename)}</span>
+    ${docBadge}${badge}
+    <span class="file-size">${formatSize(f.size_bytes)}</span>
+    <div class="file-actions">
+      ${actionButtons}
+      <label class="file-delete-toggle ${deleteChecked ? 'checked' : ''}" title="Marca per eliminazione" aria-label="Marca per eliminazione" onclick="event.stopPropagation()">
+        <input type="checkbox" ${deleteChecked ? 'checked' : ''} onchange="toggleDeleteFile('${esc(f.rel_path)}', this.checked)" onclick="event.stopPropagation()">
+        <span class="delete-icon">🗑</span>
+      </label>
+    </div>
+  </div>`;
+}
+
+function toggleFile(rel_path, checked) {
+  if (checked) selectedSet.add(rel_path); else selectedSet.delete(rel_path);
+  const row = document.querySelector('.file-item[data-rel-path="' + CSS.escape(rel_path) + '"]');
+  if (row) {
+    row.classList.toggle('ignored', !checked);
+    const b = row.querySelector('.file-badge.badge-active, .file-badge.badge-ignored');
+    if (b) { b.className = checked ? 'file-badge badge-active' : 'file-badge badge-ignored'; b.textContent = checked ? 'attivo' : 'ignorato'; }
+  }
+  updateFilesCount();
+}
+function toggleSelectAll(checked) { allFiles.forEach(f => { if (checked) selectedSet.add(f.rel_path); else selectedSet.delete(f.rel_path); }); renderFiles(allFiles); updateFilesCount(); }
+function filterFiles() { renderFiles(allFiles); }
+function updateFilesCount() { document.getElementById('filesCount').textContent = selectedSet.size + ' / ' + allFiles.length + ' file selezionati per costruire la base di conoscenza.'; }
+
+async function applySelection() {
+  if (!currentDomain) return;
+  const btn = document.querySelector('[onclick="applySelection()"]');
+  btn.disabled = true; btn.textContent = '⏳ Applicando...';
+  try {
+    const r    = await fetch('/files/apply-selection', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ domain: currentDomain, selected_filenames: Array.from(selectedSet) }) });
+    const data = await r.json();
+    appendLog('[INFO] Selezione applicata: ' + data.moved_in + ' file attivati, ' + data.moved_out + ' file ignorati');
+    await _fetchFiles(currentDomain);
+    switchTab('files');
+  } catch (e) {
+    appendLog('[ERROR] Errore nella selezione: ' + e.message);
+  } finally {
+    btn.disabled = false; btn.textContent = '✓ Applica selezione';
+  }
+}
+
+async function deleteSelectedFiles() {
+  if (!currentDomain || deleteSet.size === 0) return;
+  const filesToDelete = Array.from(deleteSet);
+  const showList = filesToDelete.slice(0, 10).join('\n');
+  const confirmMsg = `Eliminare permanentemente ${filesToDelete.length} file dal dominio ${currentDomain}?\n\n${showList}${filesToDelete.length > 10 ? '\n… e altri ' + (filesToDelete.length - 10) + ' file' : ''}`;
+  if (!confirm(confirmMsg)) {
+    appendLog('[INFO] Cancellazione annullata dall\'utente');
+    return;
+  }
+
+  const btn = document.getElementById('btnDeleteSelected');
+  btn.disabled = true;
+
+  try {
+    const resp = await fetch('/files/delete', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({domain: currentDomain, rel_paths: filesToDelete}),
+    });
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.detail || resp.statusText);
+
+    appendLog(`[DONE] Eliminati ${data.deleted_count} file, missing ${data.missing_count}, failed ${data.failed_count}`);
+    if (data.missing_count > 0) appendLog(`[WARNING] File non trovati: ${data.missing_rel_paths.join(', ')}`);
+    if (data.failed_count > 0) appendLog(`[ERROR] Falliti: ${data.failed_items.map(i => `${i.rel_path} (${i.error})`).join('; ')}`);
+
+    clearDeleteSelection();
+    await _fetchFiles(currentDomain);
+  } catch (e) {
+    appendLog('[ERROR] Errore durante delete: ' + e.message);
+  } finally {
+    updateDeleteToolbarVisibility();
+    if (btn) btn.disabled = deleteSet.size === 0;
+  }
+}
+
+// ── Modal ─────────────────────────────────────────────────────────────────────
+function closeModal(e) {
+  if (e && e.target !== document.getElementById('previewModal')) return;
+  if (modal.isDirty && !confirm('Modifiche non salvate. Chiudere senza salvare?')) return;
+  document.getElementById('previewModal').classList.remove('open');
+  modal = { filename: '', content: '', isDirty: false, mode: 'view' };
+}
+
+// Markdown — apri in modalità preview
+async function openMdPreview(filename, evt) {
+  if (evt) evt.stopPropagation();
+  _setModalShell(filename, _mdHeaderActions(false));
+  document.getElementById('previewBody').innerHTML =
+    '<div class="modal-md-rendered"><div class="empty-state" style="height:200px"><span class="spinner"></span></div></div>';
+  document.getElementById('previewModal').classList.add('open');
+
+  try {
+    const r    = await fetch('/files/preview/' + encodeURIComponent(currentDomain) + '/' + encodeURIComponent(filename));
+    if (!r.ok) throw new Error((await r.json()).detail || r.statusText);
+    const data = await r.json();
+    modal = { filename, content: data.content, isDirty: false, mode: 'view' };
+    _renderMdView();
+  } catch (e) {
+    document.getElementById('previewBody').innerHTML = '<div class="modal-md-rendered"><p style="color:var(--red)">Errore: ' + esc(e.message) + '</p></div>';
+  }
+}
+
+// Markdown — apri direttamente in modalità editor
+async function openMdEditor(filename, evt) {
+  if (evt) evt.stopPropagation();
+  _setModalShell(filename, _mdHeaderActions(true));
+  document.getElementById('previewBody').innerHTML =
+    '<div class="modal-md-rendered"><div class="empty-state" style="height:200px"><span class="spinner"></span></div></div>';
+  document.getElementById('previewModal').classList.add('open');
+
+  try {
+    const r    = await fetch('/files/preview/' + encodeURIComponent(currentDomain) + '/' + encodeURIComponent(filename));
+    if (!r.ok) throw new Error((await r.json()).detail || r.statusText);
+    const data = await r.json();
+    modal = { filename, content: data.content, isDirty: false, mode: 'edit' };
+    _renderMdEditor();
+  } catch (e) {
+    document.getElementById('previewBody').innerHTML = '<div class="modal-md-rendered"><p style="color:var(--red)">Errore: ' + esc(e.message) + '</p></div>';
+  }
+}
+
+function _setModalShell(title, actionsHtml) {
+  document.getElementById('previewTitle').textContent = title;
+  document.getElementById('previewActions').innerHTML = actionsHtml;
+}
+
+function _mdHeaderActions(editActive) {
+  return `<button class="modal-mode-btn ${editActive ? '' : 'active'}" onclick="switchModalMode('view')">Anteprima</button>
+          <button class="modal-mode-btn ${editActive ? 'active' : ''}" onclick="switchModalMode('edit')">Modifica</button>
+          <button class="modal-mode-btn save" id="btnSaveMd" onclick="saveMd()" style="display:${editActive ? 'inline-flex' : 'none'}">💾 Salva</button>`;
+}
+
+function switchModalMode(mode) {
+  if (mode === modal.mode) return;
+  modal.mode = mode;
+  // Update button states
+  const actions = document.getElementById('previewActions');
+  actions.querySelectorAll('.modal-mode-btn:not(.save)').forEach((b, i) => {
+    b.classList.toggle('active', (i === 0) === (mode === 'view'));
+  });
+  const saveBtn = document.getElementById('btnSaveMd');
+  if (saveBtn) saveBtn.style.display = mode === 'edit' ? 'inline-flex' : 'none';
+
+  if (mode === 'view') _renderMdView();
+  else                 _renderMdEditor();
+}
+
+function _renderMdView() {
+  const html = DOMPurify.sanitize(marked.parse(modal.content || ''));
+  document.getElementById('previewBody').innerHTML = '<div class="modal-md-rendered">' + html + '</div>';
+}
+
+function _renderMdEditor() {
+  document.getElementById('previewBody').innerHTML = `
+    <div class="modal-md-editor">
+      <textarea id="mdTa" spellcheck="false">${esc(modal.content)}</textarea>
+      <div class="editor-status" id="editorStatus">Pronto — ${modal.filename}</div>
+    </div>`;
+  document.getElementById('mdTa').addEventListener('input', function() {
+    modal.content  = this.value;
+    modal.isDirty  = true;
+    document.getElementById('editorStatus').textContent = '● Modifiche non salvate';
+  });
+}
+
+async function saveMd() {
+  const btn = document.getElementById('btnSaveMd');
+  const st  = document.getElementById('editorStatus');
+  if (btn) { btn.textContent = '⏳'; btn.disabled = true; }
+
+  try {
+    const r = await fetch(
+      '/files/save/' + encodeURIComponent(currentDomain) + '/' + encodeURIComponent(modal.filename),
+      { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: modal.content }) }
+    );
+    if (!r.ok) throw new Error((await r.json()).detail || r.statusText);
+    modal.isDirty = false;
+    if (st) st.textContent = '✓ Salvato';
+    if (btn) { btn.textContent = '💾 Salva'; btn.disabled = false; }
+    appendLog('[INFO] File salvato: ' + modal.filename);
+  } catch (e) {
+    if (st)  st.textContent  = '❌ Errore: ' + e.message;
+    if (btn) { btn.textContent = '💾 Salva'; btn.disabled = false; }
+    appendLog('[ERROR] Salvataggio fallito: ' + e.message);
+  }
+}
+
+// PDF viewer
+function openPdf(relPath, filename, evt) {
+  if (evt) evt.stopPropagation();
+  const url = '/files/raw/' + encodeURIComponent(currentDomain) + '/' + relPath;
+  _setModalShell(filename,
+    `<a href="${esc(url)}" download="${esc(filename)}" class="modal-mode-btn" style="text-decoration:none">⬇ Download</a>`
+  );
+  document.getElementById('previewBody').innerHTML = '<div class="modal-pdf-viewer"><iframe src="' + esc(url) + '"></iframe></div>';
+  document.getElementById('previewModal').classList.add('open');
+  modal = { filename, content: '', isDirty: false, mode: 'pdf' };
+}
+
+// ── Domains ───────────────────────────────────────────────────────────────────
+async function loadDomains() {
+  try {
+    const r    = await fetch('/files/domains');
+    const data = await r.json();
+    const el   = document.getElementById('domainList');
+    if (!data.domains.length) { el.textContent = 'Nessun sito ancora scansionato'; return; }
+    el.innerHTML = data.domains.map(d =>
+      `<div style="padding:4px 0;border-bottom:1px solid var(--border);cursor:pointer" onclick="selectDomain('${esc(d)}')" class="toggle-row">
+         <span style="color:var(--accent)">${esc(d)}</span>
+         <span style="font-size:10px;color:var(--text-muted)">→</span>
+       </div>`
+    ).join('');
+  } catch (_) { document.getElementById('domainList').textContent = 'Errore caricamento'; }
+}
+
+function selectDomain(domain) {
+  currentDomain = domain;
+  const ui = document.getElementById('urlInput');
+  const newUrl = 'https://' + domain;
+
+  // Aggiorna sempre il campo URL, anche se già presente.
+  ui.value = newUrl;
+  updateAll();
+
+  // Forza ricarica file per dominio selezionato.
+  switchTab('files');
+  loadFiles();
+
+  // Se chat è in esecuzione, allinea il dominio effettivo
+  if (chatServerReady && chatBoundDomain && chatBoundDomain !== domain && !chatTransitionInProgress) {
+    _ensureChatDomainConsistency(newUrl, domain);
+  }
+}
+
+
+// ── Chat server ───────────────────────────────────────────────────────────────
+async function checkChatServerStatus() {
+  try {
+    const r    = await fetch('/pipeline/chat-server/readiness');
+    const data = await r.json();
+    updateChatUI(data);
+    if (data.running && data.ready && !chatBoundDomain) {
+      const domain = _domainLocal(getUrl());
+      if (domain) {
+        chatBoundDomain = domain;
+        chatBoundUrl = getUrl();
+      }
+    }
+  } catch (_) {
+    updateChatUI({ running: false, ready: false });
+  }
+}
+
+function updateChatUI({ running = false, ready = false, pid = null, last_error = null } = {}) {
+  chatServerRunning = running;
+  chatServerReady = ready;
+
+  const badge     = document.getElementById('chatServerBadge');
+  const btnToggle = document.getElementById('btnToggleChat');
+  const chatInput = document.getElementById('chatInput');
+  const btnSend   = document.getElementById('btnSendChat');
+
+  if (!running) {
+    badge.textContent = '○ Inattivo';
+    badge.style.color = 'var(--text-dim)';
+    badge.style.borderColor = 'var(--border)';
+    badge.style.background = 'var(--bg-card)';
+
+    btnToggle.textContent = '▶ Avvia Server Chat';
+    btnToggle.className = 'btn btn-primary';
+    btnToggle.removeAttribute('style');
+    btnToggle.disabled = !getUrl().startsWith('http');
+
+    chatInput.disabled = true;
+    btnSend.disabled = true;
+
+    const chatContext = document.getElementById('chatContext');
+    if (chatContext) chatContext.textContent = 'Chat non avviata. Seleziona un dominio e avvia.';
+  } else if (running && !ready) {
+    badge.textContent = '● Avvio...';
+    badge.style.color = 'var(--amber)';
+    badge.style.borderColor = 'var(--amber)';
+    badge.style.background = 'var(--amber-dim)';
+
+    btnToggle.textContent = '⏳ Attendo server...';
+    btnToggle.className = 'btn';
+    btnToggle.style.color = 'var(--text-dim)';
+    btnToggle.style.borderColor = 'var(--border)';
+    btnToggle.disabled = true;
+
+    chatInput.disabled = true;
+    btnSend.disabled = true;
+
+    const domain = chatBoundDomain || _domainLocal(getUrl()) || 'dominio non impostato';
+    const chatContext = document.getElementById('chatContext');
+    if (chatContext) chatContext.textContent = `Chat in avvio per: ${domain}`;
+    chatInput.placeholder = `Attendi avvio server per ${domain}...`;
+  } else {
+    const domain = chatBoundDomain || _domainLocal(getUrl()) || 'dominio non impostato';
+    badge.textContent = `● Attivo (${domain})`;
+    badge.style.color = 'var(--green)';
+    badge.style.borderColor = 'var(--green)';
+    badge.style.background = 'var(--green-dim)';
+
+    btnToggle.textContent = '◼ Ferma Server Chat';
+    btnToggle.className = 'btn';
+    btnToggle.style.color = 'var(--red)';
+    btnToggle.style.borderColor = 'var(--red)';
+    btnToggle.disabled = false;
+
+    chatInput.disabled = false;
+    btnSend.disabled = false;
+
+    const chatContext = document.getElementById('chatContext');
+    if (chatContext) chatContext.textContent = `Chat attiva su: ${domain}`;
+    chatInput.placeholder = `Chiedi qualcosa alla knowledge base di ${domain}...`;
+  }
+
+  if (running && !ready && last_error) {
+    appendLog('[WARNING] Server chat in esecuzione ma non pronto: ' + last_error);
+  }
+}
+
+async function pollChatServerLogs() {
+  try {
+    const r = await fetch('/pipeline/chat-server/logs?cursor=' + chatLogCursor);
+    if (!r.ok) return;
+    const data = await r.json();
+    if (Array.isArray(data.lines) && data.lines.length) {
+      for (const line of data.lines) {
+        appendLog('[CHAT] ' + line);
+      }
+      chatLogCursor = data.next_cursor;
+    }
+  } catch (e) {
+    // non blocchiamo l'interfaccia in caso di problemi temporanei
+  }
+}
+
+async function toggleChatServer() {
+  const url = getUrl();
+  const btn = document.getElementById('btnToggleChat');
+  btn.disabled = true;
+
+  if (chatServerRunning) {
+    btn.textContent = 'Arresto...';
+    await fetch('/pipeline/chat-server/stop', { method: 'POST' });
+    chatBoundUrl = '';
+    chatBoundDomain = '';
+    chatServerReady = false;
+    appendLog('[INFO] Server chat arrestato.');
+  } else {
+    if (!url) { btn.disabled = false; return; }
+    btn.textContent = 'Avvio...';
+
+    try {
+      const r = await fetch('/pipeline/chat-server/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url }),
+      });
+      const data = await r.json();
+
+      if (data.status === 'started_ready' || data.status === 'already_running_ready') {
+        appendLog('[DONE] Server chat pronto.');
+        appendBotMessage('🤖 Server chat pronto. Come posso aiutarti?');
+        chatBoundUrl = url;
+        chatBoundDomain = _domainLocal(url);
+      } else if (data.status === 'already_running_not_ready') {
+        appendLog('[INFO] Server chat già in esecuzione, in attesa readiness...');
+      } else if (data.status === 'startup_timeout') {
+        appendLog('[ERROR] Impossibile avviare server chat: ' + (data.last_error || 'timeout'));
+      } else if (data.status === 'preflight_failed') {
+        // Errore preflight: KB mancante o invalida
+        const errorMsg = data.last_error || 'Errore sconosciuto';
+        appendLog('[ERROR] ❌ Chat non disponibile: ' + errorMsg);
+        appendBotMessage('⚠️ ' + errorMsg + '\n\nProva:\n1. Esegui Step 2 (Estrai dati)\n2. Poi Step 3 (Crea embedding)');
+      } else {
+        appendLog('[INFO] Stato avvio: ' + data.status);
+      }
+
+    } catch (e) {
+      appendLog('[ERROR] Errore nell’avvio server chat: ' + e.message);
+    }
+  }
+
+  setTimeout(checkChatServerStatus, 1000);
+}
+
+// ── Chat ──────────────────────────────────────────────────────────────────────
+async function sendChatMessage() {
+  const input = document.getElementById('chatInput');
+  const text  = input.value.trim();
+  if (!text || !chatServerRunning) return;
+  input.value = '';
+  const empty = document.getElementById('chatEmptyState');
+  if (empty) empty.style.display = 'none';
+
+  appendUserMessage(text);
+  const loaderId = appendTypingIndicator();
+  try {
+    const r = await fetch(CHAT_API_BASE + '/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: text }) });
+    if (!r.ok) throw new Error('Errore API Server');
+    const data = await r.json();
+    removeElement(loaderId);
+    appendBotMessage(data.answer, data.sources);
+  } catch (e) {
+    removeElement(loaderId);
+    appendBotMessage('❌ Errore di comunicazione col server. Controlla che il processo sia ancora attivo o prova a riavviarlo.');
+  }
+}
+
+function appendUserMessage(text) {
+  _insertChat(`<div class="chat-msg-wrapper user"><div class="chat-bubble">${esc(text)}</div></div>`);
+}
+
+function appendBotMessage(text, sources) {
+  let src = '';
+  if (sources && sources.length) {
+    const u = [...new Set(sources.map(s => s.url || s.source))];
+    src = '<div class="chat-sources">Sorgenti:<br>' + u.map(s => `<span class="chat-source-item">${esc(s)}</span>`).join('') + '</div>';
+  }
+
+  const markdown = text || '';
+  const html = DOMPurify.sanitize(marked.parse(markdown));
+
+  _insertChat(`<div class="chat-msg-wrapper bot"><div class="chat-bubble">${html}${src}</div></div>`);
+}
+
+function appendTypingIndicator() {
+  const id = 'loader-' + Date.now();
+  _insertChat(`<div class="chat-msg-wrapper bot" id="${id}"><div class="chat-bubble" style="padding:10px 16px"><div class="typing-indicator"><span></span><span></span><span></span></div></div></div>`);
+  return id;
+}
+
+function _insertChat(html) {
+  const p = document.getElementById('chatMessages');
+  p.insertAdjacentHTML('beforeend', html);
+  p.scrollTop = p.scrollHeight;
+}
+
+function removeElement(id) { const el = document.getElementById(id); if (el) el.remove(); }
+</script>
+</body>
+</html>
