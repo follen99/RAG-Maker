@@ -65,6 +65,21 @@ fi
 echo "✅ Configurazione Playwright verificata"
 echo ""
 
+# Verifica cartella statica richiesta da FastAPI/Starlette.
+# Se manca in gui/, tenta prima di collegarla da <root>/static, altrimenti la crea.
+GUI_STATIC_DIR="$SCRIPT_DIR/static"
+ROOT_STATIC_DIR="$PROJECT_ROOT/static"
+if [ ! -d "$GUI_STATIC_DIR" ]; then
+  echo "🔍 Verifica directory statica GUI..."
+  if [ -d "$ROOT_STATIC_DIR" ]; then
+    echo "🩹 Creazione symlink static -> ../static"
+    ln -s "$ROOT_STATIC_DIR" "$GUI_STATIC_DIR"
+  else
+    echo "🩹 Creazione directory statica locale: $GUI_STATIC_DIR"
+    mkdir -p "$GUI_STATIC_DIR"
+  fi
+fi
+
 cd "$SCRIPT_DIR"
 exec "$VENV_PYTHON" -m uvicorn server:app \
   --host "$HOST_VAL" \
