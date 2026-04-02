@@ -3,8 +3,8 @@ import os
 import re
 
 from config import (
-    RAW_DIR, PROCESSED_DIR, 
-    STEP2_ENABLE_LLM_CLEAN, STEP2_MIN_FILES_DEDUP
+    RAW_DIR, PROCESSED_DIR,
+    STEP2_ENABLE_LLM_CLEAN, STEP2_MIN_FILES_DEDUP, STEP2_ENABLE_AI_PDF,
 )
 from utils import get_site_name
 
@@ -19,12 +19,12 @@ logger = logging.getLogger(__name__)
 class ExtractionStep:
     def __init__(self, sitemap_url: str, process_pdfs: bool = True, **kwargs):
         self.site_name = get_site_name(sitemap_url)
-        
+
         self.input_dir = os.path.join(RAW_DIR, self.site_name)
         self.downloads_dir = os.path.join(self.input_dir, "downloads")
         self.output_dir = os.path.join(PROCESSED_DIR, self.site_name, "chunks")
         self.overwrite = kwargs.get("overwrite", False)
-        
+
         os.makedirs(self.output_dir, exist_ok=True)
         self.link_filter = LinkFilter()
         self.process_pdfs = process_pdfs
@@ -37,7 +37,6 @@ class ExtractionStep:
         return "", raw_text
 
     async def run(self):
-        # Aggiunto "async" per compatibilità con il main.py
         logger.info(f"=== STEP 2: EXTRACTION [{self.site_name}] ===")
 
         if self.overwrite:
@@ -46,25 +45,25 @@ class ExtractionStep:
                 logger.info(f"[Extraction] Modalità overwrite — svuoto la cartella chunk: {self.output_dir}")
                 shutil.rmtree(self.output_dir)
             os.makedirs(self.output_dir, exist_ok=True)
-        
+
         md_files = [f for f in os.listdir(self.input_dir) if f.endswith(".md")]
-        
+
         valid_contents = {}
         urls = {}
-        
+
         # --- FASE 1: Lettura Markdown e Filtro Link ---
         logger.info("Fase 1: Analisi statica e Link Filtering...")
         for filename in md_files:
             filepath = os.path.join(self.input_dir, filename)
             with open(filepath, "r", encoding="utf-8") as f:
                 raw_text = f.read()
-                
+
             url, text = self._extract_url(raw_text)
-            
+
             if self.link_filter.should_drop(text):
                 logger.debug(f"[LINK FILTER] Scartato {filename}")
                 continue
-                
+
             valid_contents[filename] = text
             urls[filename] = url
 
@@ -75,12 +74,12 @@ class ExtractionStep:
         logger.info(f"Fase 2: Processamento di {len(valid_contents)} file Markdown...")
         for filename, text in valid_contents.items():
             logger.info(f"Processando: {filename}")
-            
+
             clean_text = apply_static_clean(text, blacklist)
-            
+
             if STEP2_ENABLE_LLM_CLEAN:
                 clean_text = call_ollama_cleaner(clean_text)
-                
+
             if not clean_text:
                 continue
 
@@ -90,17 +89,17 @@ class ExtractionStep:
         if self.process_pdfs and os.path.isdir(self.downloads_dir):
             pdf_files = [f for f in os.listdir(self.downloads_dir) if f.endswith(".pdf")]
             if pdf_files:
-                logger.info(f"Fase 3: Elaborazione di {len(pdf_files)} PDF (tramite Ollama Vision)...")
+                mode_label = "pdftotext" + (" + fallback AI" if STEP2_ENABLE_AI_PDF else "")
+                logger.info(f"Fase 3: Elaborazione di {len(pdf_files)} PDF ({mode_label})...")
                 for pdf_file in pdf_files:
                     logger.info(f"Processando PDF: {pdf_file}")
                     pdf_path = os.path.join(self.downloads_dir, pdf_file)
-                    
-                    pdf_text = process_pdf(pdf_path)
-                    
-                    # Usa il cleaner testuale LLM anche sul testo estratto dai PDF se attivo
+
+                    pdf_text = process_pdf(pdf_path, use_ai=STEP2_ENABLE_AI_PDF)
+
                     if STEP2_ENABLE_LLM_CLEAN and pdf_text:
                         pdf_text = call_ollama_cleaner(pdf_text)
-                        
+
                     if pdf_text:
                         self._process_and_save_chunks(pdf_text, pdf_file, "", "pdf")
 
@@ -110,10 +109,10 @@ class ExtractionStep:
         import os
         from .semantic_chunker import chunk_document
         from .models import DocumentMetadata, SemanticChunk
-        
+
         raw_chunks = chunk_document(text)
         meta = DocumentMetadata(source_file=filename, source_url=url, source_type=source_type)
-        
+
         for i, chunk_text in enumerate(raw_chunks):
             chunk = SemanticChunk(
                 chunk_id=f"{filename}__chunk_{i:04d}",
@@ -122,10 +121,9 @@ class ExtractionStep:
                 chunk_index=i,
                 total_chunks=len(raw_chunks)
             )
-            
+
             filepath = os.path.join(self.output_dir, f"{chunk.chunk_id}.md")
-            
-            # YAML Frontmatter standard: compatibile al 100% con lo Step 3
+
             content = (
                 f"---\n"
                 f"chunk_id: {chunk.chunk_id}\n"
@@ -137,6 +135,6 @@ class ExtractionStep:
                 f"---\n\n"
                 f"{chunk.text}\n"
             )
-            
+
             with open(filepath, "w", encoding="utf-8") as f:
                 f.write(content)

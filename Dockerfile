@@ -16,7 +16,8 @@ RUN set -eux; \
             wget \
             curl \
             git \
-            build-essential; \
+            build-essential \
+            poppler-utils; \
         rm -rf /var/lib/apt/lists/*
 
 # Crea la struttura attesa dal tuo codice

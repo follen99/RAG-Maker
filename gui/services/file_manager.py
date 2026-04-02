@@ -265,9 +265,18 @@ def delete_files(rag_pipeline_path: str, domain: str, rel_paths: List[str]) -> d
 
 def list_domains(rag_pipeline_path: str) -> List[str]:
     """Ritorna tutti i domini presenti in data/raw/."""
-    raw_root = os.path.join(rag_pipeline_path, "data", "raw")
-    if not os.path.isdir(raw_root):
+    # Manteniamo la stessa risoluzione path usata dal resto del file manager:
+    # 1) DATA_DIR/raw (configurabile, default corretto per questo progetto)
+    # 2) fallback legacy: rag_pipeline/data/raw
+    candidates = [
+        os.path.join(str(DATA_DIR), "raw"),
+        os.path.join(rag_pipeline_path, "data", "raw"),
+    ]
+
+    raw_root = next((p for p in candidates if os.path.isdir(p)), None)
+    if raw_root is None:
         return []
+
     return sorted([
         d for d in os.listdir(raw_root)
         if os.path.isdir(os.path.join(raw_root, d))
