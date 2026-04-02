@@ -11,8 +11,10 @@ Struttura attesa:
 
 import os
 import shutil
+import html
 from pathlib import Path
 from urllib.parse import urlparse
+from urllib.parse import unquote
 from dataclasses import dataclass, field
 from typing import List, Optional
 
@@ -77,13 +79,15 @@ def list_files(rag_pipeline_path: str, domain: str) -> List[ScrapedFile]:
             if os.path.isfile(fpath) and _is_document(fname):
                 results.append(_make_entry(fpath, f"downloads/{fname}", selected=True, file_type="document"))
 
-    # Documenti in ignored/downloads/
-    ignored_dl_dir = os.path.join(ignored_dir, "downloads")
-    if os.path.isdir(ignored_dl_dir):
+    # Documenti ignorati: supporta sia ignored/downloads/ che downloads/ignored/
+    for ignored_dl_dir in _ignored_download_dirs(raw_dir):
+        if not os.path.isdir(ignored_dl_dir):
+            continue
         for fname in sorted(os.listdir(ignored_dl_dir)):
             fpath = os.path.join(ignored_dl_dir, fname)
             if os.path.isfile(fpath) and _is_document(fname):
-                results.append(_make_entry(fpath, f"ignored/downloads/{fname}", selected=False, file_type="document"))
+                rel_doc_path = os.path.relpath(fpath, raw_dir).replace(os.sep, "/")
+                results.append(_make_entry(fpath, rel_doc_path, selected=False, file_type="document"))
 
     return results
 
@@ -97,7 +101,7 @@ def apply_selection(rag_pipeline_path: str, domain: str, selected_rel_paths: Lis
     """
     raw_dir = get_raw_dir(rag_pipeline_path, domain)
     ignored_dir = os.path.join(raw_dir, "ignored")
-    ignored_dl_dir = os.path.join(ignored_dir, "downloads")
+    ignored_dl_dir = _preferred_ignored_download_dir(raw_dir)
     downloads_dir = os.path.join(raw_dir, "downloads")
 
     os.makedirs(ignored_dir, exist_ok=True)
@@ -189,14 +193,25 @@ def get_raw_file_path(rag_pipeline_path: str, domain: str, subpath: str) -> Opti
     Restituisce None se il file non esiste o tenta un path traversal.
     """
     raw_dir = Path(get_raw_dir(rag_pipeline_path, domain)).resolve()
-    # Risolvi il path assoluto e verifica che sia dentro raw_dir (no traversal)
-    try:
-        target = (raw_dir / subpath).resolve()
-        target.relative_to(raw_dir)  # lancia ValueError se fuori da raw_dir
-    except (ValueError, Exception):
+    normalized_subpath = str(subpath).strip().replace("\\", "/").lstrip("/")
+    if not normalized_subpath:
         return None
-    if target.is_file():
-        return str(target)
+
+    candidate_subpaths = [normalized_subpath]
+    if normalized_subpath.startswith("ignored/downloads/"):
+        candidate_subpaths.append(normalized_subpath.replace("ignored/downloads/", "downloads/ignored/", 1))
+    elif normalized_subpath.startswith("downloads/ignored/"):
+        candidate_subpaths.append(normalized_subpath.replace("downloads/ignored/", "ignored/downloads/", 1))
+
+    # Risolvi il path assoluto e verifica che sia dentro raw_dir (no traversal)
+    for candidate in candidate_subpaths:
+        try:
+            target = (raw_dir / candidate).resolve()
+            target.relative_to(raw_dir)  # lancia ValueError se fuori da raw_dir
+        except (ValueError, Exception):
+            continue
+        if target.is_file():
+            return str(target)
     return None
 
 
@@ -215,7 +230,7 @@ def delete_files(rag_pipeline_path: str, domain: str, rel_paths: List[str]) -> d
 
     for rel_path in rel_paths:
         # Normalizziamo slash e rimuoviamo leading/trailing
-        sanitized_rel = str(rel_path).strip().replace('\\', '/')
+        sanitized_rel = html.unescape(unquote(str(rel_path))).strip().replace('\\', '/').lstrip('/')
         if not sanitized_rel:
             report['missing_count'] += 1
             report['missing_rel_paths'].append(rel_path)
@@ -223,6 +238,10 @@ def delete_files(rag_pipeline_path: str, domain: str, rel_paths: List[str]) -> d
 
         try:
             abs_path = get_raw_file_path(rag_pipeline_path, domain, sanitized_rel)
+            if abs_path is None:
+                # Fallback robusto: alcuni dataset storici hanno rel_path incoerenti.
+                # Proviamo una risoluzione per basename solo se il match e' univoco.
+                abs_path = _resolve_delete_fallback(raw_dir, sanitized_rel)
             if abs_path is None:
                 # file non esistente o path traversal
                 report['missing_count'] += 1
@@ -246,11 +265,14 @@ def delete_files(rag_pipeline_path: str, domain: str, rel_paths: List[str]) -> d
     # Pulizia best-effort cartelle vuote
     try:
         ignored_downloads = raw_dir / 'ignored' / 'downloads'
+        downloads_ignored = raw_dir / 'downloads' / 'ignored'
         ignored = raw_dir / 'ignored'
         downloads = raw_dir / 'downloads'
 
         if ignored_downloads.exists() and ignored_downloads.is_dir() and not any(ignored_downloads.iterdir()):
             ignored_downloads.rmdir()
+        if downloads_ignored.exists() and downloads_ignored.is_dir() and not any(downloads_ignored.iterdir()):
+            downloads_ignored.rmdir()
         if ignored.exists() and ignored.is_dir() and not any(ignored.iterdir()):
             ignored.rmdir()
         if downloads.exists() and downloads.is_dir() and not any(downloads.iterdir()):
@@ -287,6 +309,63 @@ def list_domains(rag_pipeline_path: str) -> List[str]:
 
 def _is_document(fname: str) -> bool:
     return fname.lower().endswith((".pdf", ".doc", ".docx", ".xls", ".xlsx", ".csv"))
+
+
+def _ignored_download_dirs(raw_dir: str) -> List[str]:
+    """Possibili directory usate nel tempo per i documenti ignorati."""
+    return [
+        os.path.join(raw_dir, "ignored", "downloads"),
+        os.path.join(raw_dir, "downloads", "ignored"),
+    ]
+
+
+def _preferred_ignored_download_dir(raw_dir: str) -> str:
+    """Sceglie dove salvare i documenti ignorati, preservando il layout già presente."""
+    legacy = os.path.join(raw_dir, "ignored", "downloads")
+    alt = os.path.join(raw_dir, "downloads", "ignored")
+
+    if os.path.isdir(alt):
+        return alt
+    return legacy
+
+
+def _resolve_delete_fallback(raw_dir: Path, sanitized_rel: str) -> Optional[str]:
+    """Risoluzione best-effort per delete quando il rel_path non corrisponde al path reale."""
+    all_files = [p for p in raw_dir.rglob('*') if p.is_file()]
+    rel_map = {p.relative_to(raw_dir).as_posix(): p for p in all_files}
+
+    # Match diretto su path relativo completo
+    direct = rel_map.get(sanitized_rel)
+    if direct is not None:
+        return str(direct)
+
+    # Match alias di layout storico
+    alt_rel = sanitized_rel
+    if sanitized_rel.startswith('ignored/downloads/'):
+        alt_rel = sanitized_rel.replace('ignored/downloads/', 'downloads/ignored/', 1)
+    elif sanitized_rel.startswith('downloads/ignored/'):
+        alt_rel = sanitized_rel.replace('downloads/ignored/', 'ignored/downloads/', 1)
+    if alt_rel != sanitized_rel and alt_rel in rel_map:
+        return str(rel_map[alt_rel])
+
+    # Match su suffisso (path incompleto lato UI)
+    suffix_candidates = [
+        p for rel, p in rel_map.items()
+        if rel.endswith('/' + sanitized_rel) or rel == sanitized_rel
+    ]
+    if len(suffix_candidates) == 1:
+        return str(suffix_candidates[0])
+
+    # Ultimo fallback: basename univoco
+    basename = Path(sanitized_rel).name
+    if not basename or basename in {".", ".."}:
+        return None
+    candidates = [p for p in all_files if p.name == basename]
+
+    # Evita cancellazioni ambigue se esistono omonimi in piu' directory.
+    if len(candidates) == 1:
+        return str(candidates[0])
+    return None
 
 
 def _make_entry(abs_path: str, rel_path: str, selected: bool, file_type: str) -> ScrapedFile:
