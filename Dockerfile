@@ -4,13 +4,20 @@ FROM python:3.11-slim
 # Imposta la directory di lavoro
 WORKDIR /app
 
-# Installa le dipendenze di sistema necessarie (incluso wget per eventuali script e librerie per Playwright)
-RUN apt-get update && apt-get install -y \
-    wget \
-    curl \
-    git \
-    build-essential \
-    && rm -rf /var/lib/apt/lists/*
+# Installa le dipendenze di sistema necessarie con opzioni robuste per reti instabili.
+RUN set -eux; \
+        apt-get \
+            -o Acquire::Retries=5 \
+            -o Acquire::http::Timeout=30 \
+            -o Acquire::https::Timeout=30 \
+            -o Acquire::ForceIPv4=true \
+            update; \
+        apt-get install -y --no-install-recommends \
+            wget \
+            curl \
+            git \
+            build-essential; \
+        rm -rf /var/lib/apt/lists/*
 
 # Crea la struttura attesa dal tuo codice
 RUN mkdir -p /app/rag_pipeline

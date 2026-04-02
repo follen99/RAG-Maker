@@ -263,24 +263,15 @@ def delete_files(rag_pipeline_path: str, domain: str, rel_paths: List[str]) -> d
     return report
 
 
-from config import DATA_DIR
-
-
 def list_domains(rag_pipeline_path: str) -> List[str]:
     """Ritorna tutti i domini presenti in data/raw/."""
-    candidates = [
-        os.path.join(str(DATA_DIR), "raw"),
-        os.path.join(rag_pipeline_path, "data", "raw"),
-    ]
-
-    for raw_root in candidates:
-        if os.path.isdir(raw_root):
-            return sorted([
-                d for d in os.listdir(raw_root)
-                if os.path.isdir(os.path.join(raw_root, d))
-            ])
-
-    return []
+    raw_root = os.path.join(rag_pipeline_path, "data", "raw")
+    if not os.path.isdir(raw_root):
+        return []
+    return sorted([
+        d for d in os.listdir(raw_root)
+        if os.path.isdir(os.path.join(raw_root, d))
+    ])
 
 
 # ── helpers ───────────────────────────────────────────────────────────────────
