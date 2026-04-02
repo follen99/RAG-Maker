@@ -29,7 +29,9 @@ app = FastAPI(
 )
 
 _BASE = Path(__file__).parent
-app.mount("/static", StaticFiles(directory=str(_BASE / "static")), name="static")
+_STATIC_DIR = _BASE / "static"
+_STATIC_DIR.mkdir(parents=True, exist_ok=True)
+app.mount("/static", StaticFiles(directory=str(_STATIC_DIR)), name="static")
 templates = Jinja2Templates(directory=str(_BASE / "templates"))
 
 app.include_router(pipeline_router)
