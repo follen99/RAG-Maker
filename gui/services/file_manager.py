@@ -35,7 +35,15 @@ class ScrapedFile:
     # (era inefficiente: apriva tutti i file anche se non mostrati)
 
 
+from config import DATA_DIR
+
+
 def get_raw_dir(rag_pipeline_path: str, domain: str) -> str:
+    # Priorità: DATA_DIR/raw/<domain> se esiste, altrimenti rag_pipeline/data/raw/<domain>.
+    raw_path_from_data_dir = os.path.join(str(DATA_DIR), "raw", domain)
+    if os.path.isdir(raw_path_from_data_dir):
+        return raw_path_from_data_dir
+
     return os.path.join(rag_pipeline_path, "data", "raw", domain)
 
 

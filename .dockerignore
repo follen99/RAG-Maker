@@ -1,0 +1,19 @@
+# .dockerignore
+
+# Ignora i virtual environment locali per non sovrascrivere quello di Docker
+**/.venv
+**/venv
+**/env
+
+# Ignora la cache di Python
+**/__pycache__
+**/*.pyc
+**/*.pyo
+
+# Ignora la cartella data (viene montata tramite volume, non deve essere nell'immagine)
+data/
+logs/
+
+# Ignora file di git
+.git/
+.gitignore

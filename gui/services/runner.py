@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 from typing import AsyncIterator, Optional
 
-from config import VENV_PYTHON, MAIN_PY, RAG_PIPELINE_DIR
+from config import VENV_PYTHON, MAIN_PY, RAG_PIPELINE_DIR, DATA_DIR
 from services.file_manager import get_site_name
 
 try:
@@ -138,14 +138,25 @@ def check_kb_preflight(url: str) -> dict:
                 "details": {"url": url},
             }
 
-        # Percorso vectorstore
-        vectorstore_dir = RAG_PIPELINE_DIR / "data" / "vectorstore" / site_name
-        if not vectorstore_dir.exists():
+        # Percorso vectorstore (coerente con config.DATA_DIR di pipeline e GUI)
+        candidate_paths = [
+            Path(DATA_DIR) / "vectorstore" / site_name,
+            RAG_PIPELINE_DIR / "data" / "vectorstore" / site_name,
+        ]
+
+        vectorstore_dir = None
+        for p in candidate_paths:
+            if p.exists():
+                vectorstore_dir = p
+                break
+
+        if vectorstore_dir is None:
+            expected_paths = [str(p) for p in candidate_paths]
             return {
                 "ok": False,
                 "code": "missing_vectorstore",
                 "message": f"Knowledge base non trovato per il dominio '{site_name}'. Esegui Step 2 → Step 3.",
-                "details": {"site_name": site_name, "expected_path": str(vectorstore_dir)},
+                "details": {"site_name": site_name, "expected_paths": expected_paths},
             }
 
         # Controlla raccolta Qdrant
@@ -355,7 +366,18 @@ async def start_chat_server(url: str, ready_timeout: float = 20.0) -> dict:
             "last_error": err,
         }
 
-    cmd = [get_python_executable(), str(MAIN_PY), url, "--steps", "4"]
+    # Avvia direttamente il backend FastAPI senza CLI interattiva.
+    # Nel container GUI non c'è stdin attachato, quindi il CLI di RetrievalStep termina subito con EOF.
+    api_module = RAG_PIPELINE_DIR / "steps" / "step4_retrieve" / "api.py"
+    cmd = [
+        get_python_executable(),
+        str(api_module),
+        url,
+        "--host",
+        CHAT_BACKEND_HOST,
+        "--port",
+        str(CHAT_BACKEND_PORT),
+    ]
 
     async with _chat_log_lock:
         _chat_server_logs.clear()

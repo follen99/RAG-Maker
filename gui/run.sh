@@ -81,6 +81,11 @@ if [ ! -d "$GUI_STATIC_DIR" ]; then
 fi
 
 cd "$SCRIPT_DIR"
+# Usa la stessa cartella dati per la GUI e per la pipeline (allineamento con Docker)
+export DATA_DIR="${DATA_DIR:-$PROJECT_ROOT/data}"
+export RAG_BACKEND_HOST="127.0.0.1"
+export RAG_BACKEND_PORT="5000"
+
 exec "$VENV_PYTHON" -m uvicorn server:app \
   --host "$HOST_VAL" \
   --port "$PORT" \
