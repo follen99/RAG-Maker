@@ -535,6 +535,7 @@ let siteMapData = null;  // Dati caricati da /api/site-map
 let siteMapD3 = null;    // Istanza D3 dell'albero
 let siteMapNodes = [];   // Nodi D3 (per il rendering)
 let siteMapRootNode = null; // Radice D3 corrente (per traversate senza duplicati)
+let siteMapViewTransform = null; // Zoom/pan corrente della mappa
 let siteMapSelectedCount = 0;  // Conteggio dei nodi selezionati
 let tooltipHideTimeout = null;  // Timeout per nascondere il tooltip con delay
 
@@ -679,6 +680,11 @@ function switchTab(name) {
   document.getElementById('tab-' + name).classList.add('active');
   document.getElementById('tabcontent-' + name).classList.add('active');
   if (name === 'files' && currentDomain) loadFiles();
+  if (name === 'site-map' && siteMapData && siteMapData.root) {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => renderTree(siteMapData.root));
+    });
+  }
 }
 
 // ── Log ───────────────────────────────────────────────────────────────────────
@@ -1404,14 +1410,15 @@ function normalizeVerticalSpacing(nodes, gapY) {
   sorted.forEach(n => { n._plotY = n._plotY - center; });
 }
 
-function renderTree(root) {
+function renderTree(root, options = {}) {
   if (!root) return;
+  const preserveView = Boolean(options.preserveView);
   
   const canvas = document.getElementById('site-map-canvas');
-  let canvasWidth = canvas ? canvas.clientWidth : 0;
-  let canvasHeight = canvas ? canvas.clientHeight : 0;
-  if (canvasWidth === 0) canvasWidth = 1000;
-  if (canvasHeight === 0) canvasHeight = 700;
+  let canvasWidth = canvas ? Math.round(canvas.getBoundingClientRect().width) : 0;
+  let canvasHeight = canvas ? Math.round(canvas.getBoundingClientRect().height) : 0;
+  if (canvasWidth < 10) canvasWidth = 1000;
+  if (canvasHeight < 10) canvasHeight = 700;
 
   const margin = { top: 44, right: 80, bottom: 44, left: 48 };
   const cardGapX = 56;
@@ -1440,17 +1447,11 @@ function renderTree(root) {
     n._plotX = columns.get(n.depth);
   });
 
-  const ys = nodes.map(n => n._plotY);
-  const minY = Math.min(...ys);
-  const maxY = Math.max(...ys);
-  const contentHeight = maxY - minY + 100;
   const contentWidth = totalWidth + 120;
+  const contentHeight = Math.max(220, nodes.length * 26);
 
   const viewWidth = Math.max(canvasWidth, contentWidth + margin.left + margin.right);
   const viewHeight = Math.max(canvasHeight, contentHeight + margin.top + margin.bottom);
-
-  const yOffset = margin.top + (viewHeight - margin.top - margin.bottom) / 2;
-  const xOffset = margin.left + 8;
 
   const svg = d3.select('#site-map-canvas')
     .attr('viewBox', `0 0 ${viewWidth} ${viewHeight}`);
@@ -1458,7 +1459,7 @@ function renderTree(root) {
   svg.selectAll("*").remove();
   
   const g = svg.append("g")
-    .attr('transform', `translate(${xOffset},${yOffset})`);
+    .attr('transform', 'translate(0,0)');
 
   siteMapNodes = nodes;
   siteMapRootNode = treeData;
@@ -1488,7 +1489,7 @@ function renderTree(root) {
     .on('click', function(event, d) {
       event.stopPropagation();
       toggleNodeSelection(d);
-      renderTree(siteMapData.root);
+      renderTree(siteMapData.root, { preserveView: true });
       updateSiteMapCount();
       document.getElementById('btnConfirmSelection').disabled = false;
     })
@@ -1569,17 +1570,51 @@ function renderTree(root) {
 
   const zoom = d3.zoom().on('zoom', (event) => {
     g.attr('transform', event.transform);
+    siteMapViewTransform = event.transform;
   });
   svg.call(zoom);
+  siteMapD3 = { svg, zoom };
+
+  const nodeBounds = siteMapNodes.reduce((acc, n) => {
+    const left = n._plotX - 10;
+    const right = n._plotX + 14 + (n.data._labelWidth || 120);
+    const halfH = (n.data._cardHeight || 28) / 2;
+    const top = n._plotY - halfH - 6;
+    const bottom = n._plotY + halfH + 6;
+    return {
+      minX: Math.min(acc.minX, left),
+      maxX: Math.max(acc.maxX, right),
+      minY: Math.min(acc.minY, top),
+      maxY: Math.max(acc.maxY, bottom),
+    };
+  }, { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity });
+
+  const pad = 28;
+  const bounds = {
+    minX: nodeBounds.minX - pad,
+    maxX: nodeBounds.maxX + pad,
+    minY: nodeBounds.minY - pad,
+    maxY: nodeBounds.maxY + pad,
+  };
+
+  const boundsWidth = Math.max(1, bounds.maxX - bounds.minX);
+  const boundsHeight = Math.max(1, bounds.maxY - bounds.minY);
+  if (preserveView && siteMapViewTransform) {
+    svg.call(zoom.transform, siteMapViewTransform);
+    return;
+  }
 
   const fitScale = Math.min(
     1,
-    (canvasWidth - 24) / Math.max(1, contentWidth),
-    (canvasHeight - 24) / Math.max(1, contentHeight)
+    (canvasWidth - 24) / boundsWidth,
+    (canvasHeight - 24) / boundsHeight
   );
-  const tx = (canvasWidth - contentWidth * fitScale) / 2 - xOffset * fitScale;
-  const ty = (canvasHeight - contentHeight * fitScale) / 2 + (margin.top - yOffset) * fitScale;
-  svg.call(zoom.transform, d3.zoomIdentity.translate(tx, ty).scale(fitScale));
+
+  const tx = (canvasWidth - boundsWidth * fitScale) / 2 - bounds.minX * fitScale;
+  const ty = (canvasHeight - boundsHeight * fitScale) / 2 - bounds.minY * fitScale;
+  const fitted = d3.zoomIdentity.translate(tx, ty).scale(fitScale);
+  siteMapViewTransform = fitted;
+  svg.call(zoom.transform, fitted);
 }
 
 // Funzione per mostrare il tooltip al hover del nodo
@@ -1712,7 +1747,7 @@ function selectAllSiteMap() {
   siteMapNodes.forEach(node => {
     if (node.data.depth > 0) node.data.selected = true;
   });
-  renderTree(siteMapData.root);
+  renderTree(siteMapData.root, { preserveView: true });
   updateSiteMapCount();
   document.getElementById('btnConfirmSelection').disabled = false;
 }
@@ -1721,7 +1756,7 @@ function deselectAllSiteMap() {
   siteMapNodes.forEach(node => {
     if (node.data.depth > 0) node.data.selected = false;
   });
-  renderTree(siteMapData.root);
+  renderTree(siteMapData.root, { preserveView: true });
   updateSiteMapCount();
   document.getElementById('btnConfirmSelection').disabled = false;
 }
