@@ -1284,6 +1284,7 @@ function selectDomain(domain) {
   currentDomain = domain;
   const ui = document.getElementById('urlInput');
   const newUrl = 'https://' + domain;
+  const activeTabId = document.querySelector('.tab.active')?.id || '';
 
   // Aggiorna sempre il campo URL, anche se già presente.
   ui.value = newUrl;
@@ -1293,9 +1294,11 @@ function selectDomain(domain) {
   resetSiteMapState();
   setSiteMapPlaceholder('⏳', 'Aggiornamento dominio', `Carico la mappa per ${domain}...`);
 
-  // Forza ricarica file per dominio selezionato.
-  switchTab('files');
-  loadFiles();
+  // Aggiorna i file del dominio senza cambiare tab attiva.
+  if (activeTabId === 'tab-files') loadFiles();
+  else loadFilesBackground();
+
+  // Aggiorna in background anche la mappa del dominio corrente.
   loadSiteMapForCurrentUrl({ showLoading: true, appendLogs: false });
 
   // Se chat è in esecuzione, allinea il dominio effettivo
