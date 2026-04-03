@@ -116,6 +116,15 @@ async def main() -> None:
         default=3,
         help="Profondità massima BFS (default: 3)",
     )
+    parser.add_argument(
+        "--interactive-crawl",
+        action="store_true",
+        default=False,
+        help=(
+            "Modalità interattiva: esegue prima la discovery degli URL, "
+            "mostra la mappa del sito e attende conferma prima di procedere col crawl."
+        ),
+    )
 
     args = parser.parse_args()
 
@@ -173,18 +182,38 @@ async def main() -> None:
 
     # ── Step 1: Crawl ─────────────────────────────────────────────────────────
     if "1" in steps_to_run:
+        import os
+        import logging
+        import json
+        
+        logger = logging.getLogger(__name__)
+        
         crawler = CrawlerStep(
             sitemap_url,
             download_files=download_files,
             bfs_start_url=bfs_start,
+            interactive=args.interactive_crawl,
         )
         # --single-page imposta effective_test_url = raw_url (crawl di un solo URL).
         # --test-url resta disponibile per debug indipendente da --single-page.
         effective_test_url = single_url or args.test_url
+        
+        # Leggi il file di filtro URL se fornito via env var
+        url_filter = None
+        filter_file = os.environ.get("CRAWL_URL_FILTER_FILE")
+        if filter_file and os.path.exists(filter_file):
+            try:
+                with open(filter_file, 'r') as f:
+                    url_filter = json.load(f)
+                logger.info(f"[CRAWL] URL filter caricato da {filter_file}: {len(url_filter)} URL")
+            except Exception as e:
+                logger.warning(f"[CRAWL] Errore caricamento filter file: {e}")
+        
         await crawler.run(
             test_url=effective_test_url,
             force_recrawl=args.force or args.overwrite,
             max_depth=args.max_depth,
+            url_filter=url_filter,
         )
 
     # ── Step 2: Extraction ────────────────────────────────────────────────────

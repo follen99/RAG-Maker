@@ -31,6 +31,7 @@ OVERWRITE_EXISTING = os.getenv("OVERWRITE_EXISTING", "false").lower() == "true"
 # STEP 1 — CRAWL
 # ==============================================================================
 DOWNLOADABLE_EXTENSIONS = ('.pdf', '.doc', '.docx', '.xls', '.xlsx', '.csv')
+INTERACTIVE_CRAWL        = os.getenv("INTERACTIVE_CRAWL", "false").lower() == "true"
 BFS_MAX_DEPTH        = int(os.getenv("BFS_MAX_DEPTH",        3))
 BFS_MAX_PAGES        = int(os.getenv("BFS_MAX_PAGES",        100))
 CONCURRENT_DOWNLOADS = int(os.getenv("CONCURRENT_DOWNLOADS", 5))

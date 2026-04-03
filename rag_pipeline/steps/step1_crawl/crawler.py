@@ -87,10 +87,12 @@ class CrawlerStep:
         sitemap_url: str,
         download_files: bool = True,
         bfs_start_url: Optional[str] = None,
+        interactive: bool = False,
     ):
         self.sitemap_url    = sitemap_url
         self.bfs_start_url  = bfs_start_url
         self.download_files = download_files
+        self.interactive    = interactive
         self.site_name      = get_site_name(sitemap_url)
 
         parsed = urlparse(sitemap_url)
@@ -138,6 +140,7 @@ class CrawlerStep:
         test_url: Optional[str] = None,
         force_recrawl: bool = False,
         max_depth: Optional[int] = None,
+        url_filter: Optional[List[str]] = None,
     ):
         if max_depth is not None:
             import steps.step1_crawl.config as cfg
@@ -187,6 +190,30 @@ class CrawlerStep:
             dict.fromkeys(canonicalize_url(u) for u in urls),
             key=lambda u: u.count("/"),
         )
+
+        # ── Costruisci e salva la mappa del sito ──────────────────────────────
+        from .site_map import build_tree
+        root = build_tree(urls, self.base_url)
+        map_path = self.storage.save_site_map(root)
+        logger.info(f"[CRAWL] Mappa del sito salvata in: {map_path}")
+        logger.info(f"[CRAWL] {len(urls)} URL trovati")
+
+        # ── Fase 2 — Filtraggio (solo se interactive=True o url_filter fornito) ─
+        if url_filter is not None:
+            # Filtraggio esterno (GUI o test): usa la lista passata direttamente
+            urls = [u for u in urls if u in set(url_filter)]
+            logger.info(f"[CRAWL] Filtro applicato: {len(urls)} URL selezionati")
+        elif self.interactive:
+            # Modalità CLI interattiva: pausa e attendi input utente
+            logger.info("[CRAWL] Modalità interattiva: la mappa del sito è stata salvata.")
+            logger.info("[CRAWL] Modifica la selezione e riavvia con --steps 1 (il crawler riprenderà dalla mappa)")
+            # In modalità CLI pura, stampa gli URL e chiedi conferma
+            print(f"\n[INTERACTIVE] Trovati {len(urls)} URL. Vuoi procedere con tutti? [Y/n] ", end="")
+            resp = input().strip().lower()
+            if resp == 'n':
+                print("[INTERACTIVE] Crawl annullato. Modifica il file XML e riavvia.")
+                return
+
         pending = urls if force_recrawl else [
             u for u in urls if not self.storage.is_page_saved(u)
         ]
@@ -481,3 +508,71 @@ class CrawlerStep:
             logger.warning(f"[INTERCEPT] Playwright error per {url}: {e}")
 
         return list(dict.fromkeys(found))  # deduplica mantenendo ordine
+
+    async def discover_only(
+        self,
+        test_url: Optional[str] = None,
+        max_depth: Optional[int] = None,
+    ) -> tuple[List[str], str]:
+        """
+        Esegue solo la fase di discovery, salva la mappa del sito e
+        ritorna (urls, site_map_path) senza avviare il crawl.
+        Usato dalla GUI in modalità --interactive-crawl.
+        """
+        if max_depth is not None:
+            import steps.step1_crawl.config as cfg
+            cfg.BFS_MAX_DEPTH = max_depth
+
+        # ── Scoperta URL (identica a run()) ──────────────────────────────────
+        urls: List[str] = []
+
+        if test_url:
+            logger.info(f"[CRAWL] Singolo URL: {test_url}")
+            urls = [canonicalize_url(test_url)]
+
+        elif self.bfs_start_url:
+            logger.info(f"[CRAWL] BFS da: {self.bfs_start_url}")
+            urls = await self.discoverer.crawl_links_bfs(self.bfs_start_url)
+
+            # Se il BFS statico non ha trovato nulla di utile (SPA/JS-heavy),
+            # ri-tenta con il BFS dinamico (crawl4ai).
+            if len(urls) <= _BFS_STATIC_MIN_URLS:
+                logger.info(
+                    f"[CRAWL] BFS statico ha trovato solo {len(urls)} URL — "
+                    f"attivo BFS dinamico (crawl4ai) per siti JS-heavy."
+                )
+                urls = await self.discoverer.crawl_links_bfs_dynamic(self.bfs_start_url)
+
+        else:
+            urls = await self.discoverer.get_urls_from_sitemap()
+            if len(urls) < _SITEMAP_MIN_URLS:
+                logger.info(f"[CRAWL] Sitemap povera ({len(urls)} URL) → BFS statico...")
+                bfs_urls = await self.discoverer.crawl_links_bfs(self.base_url)
+
+                # Se anche il BFS statico è deludente, prova quello dinamico
+                if len(bfs_urls) <= _BFS_STATIC_MIN_URLS:
+                    logger.info(
+                        f"[CRAWL] BFS statico ha trovato solo {len(bfs_urls)} URL — "
+                        f"attivo BFS dinamico (crawl4ai)."
+                    )
+                    bfs_urls = await self.discoverer.crawl_links_bfs_dynamic(self.base_url)
+
+                urls += bfs_urls
+
+        if not urls:
+            logger.error("[CRAWL] Nessun URL trovato. Abort.")
+            return [], ""
+
+        urls = sorted(
+            dict.fromkeys(canonicalize_url(u) for u in urls),
+            key=lambda u: u.count("/"),
+        )
+
+        # ── Costruisci e salva la mappa del sito ──────────────────────────────
+        from .site_map import build_tree
+        root = build_tree(urls, self.base_url)
+        map_path = self.storage.save_site_map(root)
+        logger.info(f"[CRAWL] Mappa del sito salvata in: {map_path}")
+        logger.info(f"[CRAWL] {len(urls)} URL trovati")
+
+        return urls, map_path

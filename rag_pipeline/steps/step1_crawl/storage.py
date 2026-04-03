@@ -50,3 +50,23 @@ class StorageManager:
     def clear_bfs_state(self):
         if os.path.exists(self.state_file):
             os.remove(self.state_file)
+
+    # ── Site Map Management ───────────────────────────────────────────────────
+
+    @property
+    def site_map_path(self) -> str:
+        """Path del file XML della mappa del sito."""
+        return os.path.join(self.output_dir, "site_map.xml")
+
+    def save_site_map(self, root: 'SiteNode') -> str:
+        """Delega a site_map.save_site_map e ritorna il path."""
+        from .site_map import save_site_map
+        save_site_map(root, self.site_map_path)
+        return self.site_map_path
+
+    def load_site_map(self) -> Optional['SiteNode']:
+        """Carica la mappa del sito se esiste."""
+        from .site_map import load_site_map
+        if os.path.exists(self.site_map_path):
+            return load_site_map(self.site_map_path)
+        return None
