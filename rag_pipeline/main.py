@@ -204,7 +204,9 @@ async def main() -> None:
         if filter_file and os.path.exists(filter_file):
             try:
                 with open(filter_file, 'r') as f:
-                    url_filter = json.load(f)
+                    data = json.load(f)
+                    # Estrai la lista di URL dalla struttura {"urls": [...]}
+                    url_filter = data.get("urls", []) if isinstance(data, dict) else data
                 logger.info(f"[CRAWL] URL filter caricato da {filter_file}: {len(url_filter)} URL")
             except Exception as e:
                 logger.warning(f"[CRAWL] Errore caricamento filter file: {e}")

@@ -204,15 +204,12 @@ class CrawlerStep:
             urls = [u for u in urls if u in set(url_filter)]
             logger.info(f"[CRAWL] Filtro applicato: {len(urls)} URL selezionati")
         elif self.interactive:
-            # Modalità CLI interattiva: pausa e attendi input utente
-            logger.info("[CRAWL] Modalità interattiva: la mappa del sito è stata salvata.")
-            logger.info("[CRAWL] Modifica la selezione e riavvia con --steps 1 (il crawler riprenderà dalla mappa)")
-            # In modalità CLI pura, stampa gli URL e chiedi conferma
-            print(f"\n[INTERACTIVE] Trovati {len(urls)} URL. Vuoi procedere con tutti? [Y/n] ", end="")
-            resp = input().strip().lower()
-            if resp == 'n':
-                print("[INTERACTIVE] Crawl annullato. Modifica il file XML e riavvia.")
-                return
+            # Modalità interattiva: la mappa è stata salvata, non continuare il crawl
+            # (l'utente dovrà interagire con la mappa sito e poi riavviare con il filtro)
+            logger.info("[CRAWL] Modalità interattiva: mappa del sito salvata.")
+            logger.info("[CRAWL] Seleziona gli URL nella GUI e conferma per proseguire il crawl.")
+            logger.info("[CRAWL] Oppure esegui manualmente: --steps 1 (seguira il file mappa salvato)")
+            return  # Return senza continuare il crawl
 
         pending = urls if force_recrawl else [
             u for u in urls if not self.storage.is_page_saved(u)

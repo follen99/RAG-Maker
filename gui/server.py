@@ -21,6 +21,7 @@ from fastapi.templating import Jinja2Templates
 
 from routers.pipeline import router as pipeline_router
 from routers.files import router as files_router
+from routers.site_map import router as site_map_router
 
 app = FastAPI(
     title="RAG Pipeline GUI",
@@ -36,6 +37,7 @@ templates = Jinja2Templates(directory=str(_BASE / "templates"))
 
 app.include_router(pipeline_router)
 app.include_router(files_router)
+app.include_router(site_map_router)
 
 
 @app.api_route("/api/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"])

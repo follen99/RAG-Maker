@@ -46,6 +46,7 @@ def build_step1_command(
     no_files: bool = False,
     overwrite: bool = False,
     max_depth: int = 3,
+    interactive_crawl: bool = False,
 ) -> list[str]:
     cmd = [get_python_executable(), str(MAIN_PY), url, "--steps", "1"]
     if single_page:
@@ -56,6 +57,8 @@ def build_step1_command(
         cmd.append("--overwrite")
     if max_depth != 3:
         cmd.extend(["--max-depth", str(max_depth)])
+    if interactive_crawl:
+        cmd.append("--interactive-crawl")
     return cmd
 
 
@@ -105,7 +108,125 @@ async def stream_command(cmd: list[str]) -> AsyncIterator[str]:
         yield "data: [EXIT]\n\n"
 
 
-# ── Gestione background chat server (step 4) ──────────────────────────────────
+async def run_discovery_only(url: str, max_depth: int = 3) -> AsyncIterator[str]:
+    """
+    Esegue solo la fase di discovery (Fase 1).
+    Streama stdout/stderr, poi emette un evento speciale: __DISCOVERY_COMPLETE__
+    alla fine per segnalare al frontend che la mappa è pronta.
+    """
+    cmd = build_step1_command(
+        url=url,
+        max_depth=max_depth,
+        interactive_crawl=True,
+    )
+    
+    env = os.environ.copy()
+    env["PYTHONUNBUFFERED"] = "1"
+    yield f"data: [CMD] {' '.join(cmd)}\n\n"
+
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            *cmd,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.STDOUT,
+            cwd=str(RAG_PIPELINE_DIR),
+            env=env,
+        )
+        async for line in proc.stdout:
+            text = line.decode("utf-8", errors="replace").rstrip()
+            if text:
+                yield f"data: {text}\n\n"
+
+        await proc.wait()
+        rc = proc.returncode
+
+        if rc == 0:
+            yield "data: [DONE] ✅ Discovery completato.\n\n"
+            # Segnale speciale per il frontend
+            yield "data: __DISCOVERY_COMPLETE__\n\n"
+        else:
+            yield f"data: [ERROR] ❌ Discovery terminato con codice {rc}\n\n"
+        yield "data: [EXIT]\n\n"
+
+    except Exception as e:
+        yield f"data: [ERROR] Errore nella discovery: {e}\n\n"
+        yield "data: [EXIT]\n\n"
+
+
+async def run_crawl_with_filter(
+    url: str,
+    selected_urls: list[str],
+    no_files: bool = False,
+    overwrite: bool = False,
+) -> AsyncIterator[str]:
+    """
+    Esegue il crawl usando la selezione confermata.
+    Crea un file temporaneo JSON con gli URL selezionati e lo passa
+    via variabile d'ambiente CRAWL_URL_FILTER_FILE.
+    """
+    import tempfile
+    import json
+    
+    # Crea file temporaneo con gli URL selezionati
+    filter_data = {"urls": selected_urls}
+    
+    with tempfile.NamedTemporaryFile(
+        mode="w",
+        suffix=".json",
+        delete=False,
+        dir="/tmp",
+    ) as f:
+        json.dump(filter_data, f)
+        filter_file = f.name
+    
+    try:
+        cmd = build_step1_command(
+            url=url,
+            no_files=no_files,
+            overwrite=overwrite,
+            interactive_crawl=False,
+        )
+        
+        env = os.environ.copy()
+        env["PYTHONUNBUFFERED"] = "1"
+        env["CRAWL_URL_FILTER_FILE"] = filter_file
+        
+        yield f"data: [CMD] {' '.join(cmd)}\n\n"
+        yield f"data: [INFO] Usando {len(selected_urls)} URL selezionati dal filtro\n\n"
+
+        proc = await asyncio.create_subprocess_exec(
+            *cmd,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.STDOUT,
+            cwd=str(RAG_PIPELINE_DIR),
+            env=env,
+        )
+        async for line in proc.stdout:
+            text = line.decode("utf-8", errors="replace").rstrip()
+            if text:
+                yield f"data: {text}\n\n"
+
+        await proc.wait()
+        rc = proc.returncode
+
+        if rc == 0:
+            yield "data: [DONE] ✅ Crawl completato con successo.\n\n"
+        else:
+            yield f"data: [ERROR] ❌ Crawl terminato con codice {rc}\n\n"
+        yield "data: [EXIT]\n\n"
+
+    except Exception as e:
+        yield f"data: [ERROR] Errore nel crawl filtrato: {e}\n\n"
+        yield "data: [EXIT]\n\n"
+    finally:
+        # Pulisci il file temporaneo
+        try:
+            os.unlink(filter_file)
+        except Exception:
+            pass
+
+
+
 #
 # Il problema con --reload: uvicorn ricrea il modulo ad ogni modifica,
 # azzerando _chat_process. Per sapere se il processo è ancora vivo usiamo

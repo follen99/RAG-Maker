@@ -246,6 +246,12 @@
     .typing-indicator span:nth-child(2) { animation-delay: -0.16s; }
     @keyframes bounce { 0%,80%,100%{transform:scale(0)} 40%{transform:scale(1)} }
 
+    /* Site map */
+    .site-map-panel { display: flex; flex-direction: column; height: 100%; overflow: hidden; background: var(--bg); }
+    .site-map-toolbar { display: flex; gap: 10px; align-items: center; padding: 12px 16px; background: var(--bg-panel); border-bottom: 1px solid var(--border); flex-wrap: wrap; flex-shrink: 0; }
+    .site-map-toolbar .count { font-size: 11px; color: var(--text-dim); margin-left: auto; }
+    #site-map-canvas { flex: 1; background: var(--bg); cursor: grab; }
+
     /* Misc */
     ::-webkit-scrollbar { width: 5px; height: 5px; }
     ::-webkit-scrollbar-track { background: transparent; }
@@ -285,6 +291,10 @@
         <div class="toggle-row" onclick="toggleCheck('overwrite')">
           <span>Sovrascrivi esistenti <code style="font-size:10px;color:var(--text-dim)">--overwrite</code></span>
           <label class="toggle" onclick="event.stopPropagation()"><input type="checkbox" id="overwrite" onchange="updateAll()"><span class="toggle-track"></span></label>
+        </div>
+        <div class="toggle-row" onclick="toggleCheck('interactiveCrawl')">
+          <span>Interactive crawl <code style="font-size:10px;color:var(--text-dim)">--interactive-crawl</code></span>
+          <label class="toggle" onclick="event.stopPropagation()"><input type="checkbox" id="interactiveCrawl" onchange="updateAll()"><span class="toggle-track"></span></label>
         </div>
         <div style="margin-top:4px">
           <label>Profondità BFS <code style="font-size:10px;color:var(--text-dim)">--max-depth</code></label>
@@ -326,6 +336,7 @@
     <div class="content">
       <div class="tab-bar">
         <div class="tab active" onclick="switchTab('log')"   id="tab-log">📋 Log</div>
+        <div class="tab"        onclick="switchTab('site-map')" id="tab-site-map" disabled>🗺 Mappa sito</div>
         <div class="tab"        onclick="switchTab('files')" id="tab-files">📁 File Scraped</div>
         <div class="tab"        onclick="switchTab('chat')"  id="tab-chat">💬 Inferenza</div>
       </div>
@@ -340,6 +351,20 @@
         </div>
         <div class="log-panel" id="logPanel">
           <div class="empty-state"><div class="icon">⌨️</div><div class="msg">Inserisci un URL e avvia lo scraping</div></div>
+        </div>
+      </div>
+
+      <!-- Site map tab -->
+      <div class="tab-content" id="tabcontent-site-map">
+        <div class="site-map-panel">
+          <div class="site-map-toolbar">
+            <button class="btn btn-sm" onclick="selectAllSiteMap()">Seleziona tutto</button>
+            <button class="btn btn-sm" onclick="deselectAllSiteMap()">Deseleziona tutto</button>
+            <button class="btn btn-sm" onclick="reloadSiteMap()">↻ Ricarica</button>
+            <span class="count" id="siteMapCount">—</span>
+            <button class="btn btn-sm btn-primary" id="btnConfirmSelection" onclick="confirmSelection()" disabled>✓ Conferma e avvia crawl</button>
+          </div>
+          <svg id="site-map-canvas" style="width:100%;height:100%;border-top:1px solid var(--border)"></svg>
         </div>
       </div>
 
@@ -416,6 +441,12 @@ let chatLogCursor           = 0;
 // Stato del modal corrente
 let modal = { filename: '', content: '', isDirty: false, mode: 'view' };
 
+// Stato della mappa sito
+let siteMapData = null;  // Dati caricati da /api/site-map
+let siteMapD3 = null;    // Istanza D3 dell'albero
+let siteMapNodes = [];   // Nodi D3 (per il rendering)
+let siteMapSelectedCount = 0;  // Conteggio dei nodi selezionati
+
 // ── Init ──────────────────────────────────────────────────────────────────────
 window.addEventListener('DOMContentLoaded', () => {
   loadDomains();
@@ -440,6 +471,7 @@ function getUrl()       { return document.getElementById('urlInput').value.trim(
 function isSinglePage() { return document.getElementById('singlePage').checked; }
 function isNoFiles()    { return document.getElementById('noFiles').checked; }
 function isOverwrite()  { return document.getElementById('overwrite').checked; }
+function isInteractiveCrawl() { return document.getElementById('interactiveCrawl').checked; }
 function getMaxDepth()  { return parseInt(document.getElementById('maxDepth').value) || 3; }
 function toggleCheck(id) { const el = document.getElementById(id); el.checked = !el.checked; updateAll(); }
 
@@ -602,20 +634,52 @@ function runStep1() {
   btnStop.disabled = false;
   btnStop.style.display = 'block';
 
-  const p = new URLSearchParams({ url, single_page: isSinglePage(), no_files: isNoFiles(), overwrite: isOverwrite(), max_depth: getMaxDepth() });
-  activeEventSource = new EventSource('/pipeline/stream/step1?' + p);
+  const isInteractive = isInteractiveCrawl();
+  const endpoint = isInteractive ? '/pipeline/stream/step1/discover' : '/pipeline/stream/step1';
+  const p = new URLSearchParams({ 
+    url, 
+    single_page: isSinglePage(), 
+    no_files: isNoFiles(), 
+    overwrite: isOverwrite(), 
+    max_depth: getMaxDepth(),
+    interactive_crawl: isInteractive
+  });
+  
+  activeEventSource = new EventSource(endpoint + '?' + p);
 
   activeEventSource.onmessage = (e) => {
-    if (e.data === '[EXIT]') {
-      activeEventSource.close(); activeEventSource = null;
-      setStatus('done', 'step 1 completato');
-      document.getElementById('logLabel').textContent = 'Step 1 completato';
-      _resetStep1Buttons();
-      _syncDomain(url).then(() => { if (currentDomain) loadFilesBackground(); });
+    const msg = e.data;
+    
+    if (msg === '__DISCOVERY_COMPLETE__') {
+      // La discovery è completata, carica e mostra la mappa
+      appendLog("✓ Discovery terminata, caricando mappa sito...");
+      fetchAndRenderSiteMap().then(() => {
+        // Abilita il tab mappa e selezionalo
+        const tabBtn = document.getElementById('tab-site-map');
+        if (tabBtn) {
+          tabBtn.disabled = false;
+          switchTab('site-map');
+        }
+        setStatus('waiting', '⏳ In attesa della selezione...');
+        document.getElementById('logLabel').textContent = 'In attesa di conferma dalla mappa sito';
+      });
+    } else if (msg === '[EXIT]') {
+      if (!isInteractive) {
+        // Crawl normale completato
+        activeEventSource.close(); activeEventSource = null;
+        setStatus('done', 'step 1 completato');
+        document.getElementById('logLabel').textContent = 'Step 1 completato';
+        _resetStep1Buttons();
+        _syncDomain(url).then(() => { if (currentDomain) loadFilesBackground(); });
+      } else {
+        // Discovery-only mode: il vero crawl avverrà dopo la conferma
+        activeEventSource.close(); activeEventSource = null;
+      }
     } else {
-      appendLog(e.data);
+      appendLog(msg);
     }
   };
+  
   activeEventSource.onerror = () => {
     setStatus('error', 'errore connessione');
     appendLog('[ERROR] Connessione SSE interrotta');
@@ -1165,6 +1229,263 @@ async function toggleChatServer() {
   setTimeout(checkChatServerStatus, 1000);
 }
 
+// ── Site Map ──────────────────────────────────────────────────────────────────
+async function fetchAndRenderSiteMap() {
+  const url = getUrl();
+  if (!url) {
+    appendLog("[ERROR] Nessun URL inserito");
+    return;
+  }
+  
+  appendLog("[INFO] Caricando mappa sito dal backend...");
+  try {
+    const r = await fetch(`/api/site-map?url=${encodeURIComponent(url)}`);
+    if (!r.ok) {
+      appendLog("[ERROR] Mappa sito non trovata. Verifica che lo step 1 sia stato completato.");
+      console.error('API Response:', r.status, r.statusText);
+      return;
+    }
+    siteMapData = await r.json();
+    appendLog(`✓ Mappa caricata: ${siteMapData.total} URL, base: ${siteMapData.base_url}`);
+    
+    // Attendi che il tab sia visibile prima di renderizzare
+    await new Promise(resolve => setTimeout(resolve, 100));
+    
+    renderTree(siteMapData.root);
+    updateSiteMapCount();
+    appendLog(`✓ Mappa visualizzata`);
+  } catch (e) {
+    appendLog(`[ERROR] Errore nel caricamento della mappa: ${e.message}`);
+    console.error('Fetch error:', e);
+  }
+}
+
+function renderTree(root) {
+  if (!root) return;
+  
+  // Ottieni le dimensioni del container; se non disponibili (tab hidden), usa defaults
+  const canvas = document.getElementById('site-map-canvas');
+  let width = canvas ? canvas.clientWidth : 0;
+  let height = canvas ? canvas.clientHeight : 0;
+  
+  // Se il container è hidden (width/height = 0), forza dimensioni ragionevoli
+  if (width === 0) width = 800;
+  if (height === 0) height = 600;
+  
+  const margin = { top: 20, right: 40, bottom: 20, left: 40 };
+  const svg = d3.select("#site-map-canvas")
+    .attr("viewBox", `0 0 ${width} ${height}`);  // ✅ Corretto: stringa, non array
+  
+  svg.selectAll("*").remove();
+  
+  const g = svg.append("g")
+    .attr("transform", `translate(${margin.left},${margin.top})`);
+  
+  const treeLayout = d3.tree()
+    .size([width - margin.left - margin.right, height - margin.top - margin.bottom]);
+  
+  const hierarchy = d3.hierarchy(root);
+  const treeData = treeLayout(hierarchy);
+  
+  siteMapNodes = treeData.descendants();
+  
+  // Links
+  g.selectAll(".link")
+    .data(treeData.links())
+    .enter()
+    .append("line")
+    .attr("class", "link")
+    .attr("x1", d => d.source.x)
+    .attr("y1", d => d.source.y)
+    .attr("x2", d => d.target.x)
+    .attr("y2", d => d.target.y)
+    .attr("stroke", "var(--border)")
+    .attr("stroke-width", 1);
+  
+  // Nodes
+  const nodes = g.selectAll(".node")
+    .data(siteMapNodes)
+    .enter()
+    .append("circle")
+    .attr("class", "node")
+    .attr("cx", d => d.x)
+    .attr("cy", d => d.y)
+    .attr("r", d => d.data.selected ? 6 : 4)
+    .attr("fill", d => d.data.depth === 0 ? "var(--accent)" : (d.data.selected ? "var(--green)" : "var(--text-muted)"))
+    .attr("opacity", 0.8)
+    .style("cursor", "pointer")
+    .on("click", function(event, d) {
+      event.stopPropagation();
+      toggleNodeSelection(d);
+      renderTree(siteMapData.root);
+      updateSiteMapCount();
+    });
+  
+  // Labels (mostra solo path, non full URL)
+  g.selectAll(".label")
+    .data(siteMapNodes.filter(d => d.depth > 0))
+    .enter()
+    .append("text")
+    .attr("class", "label")
+    .attr("x", d => d.x + 10)
+    .attr("y", d => d.y + 4)
+    .attr("font-size", "10px")
+    .attr("fill", "var(--text-dim)")
+    .text(d => d.data.url.split('/').slice(-1)[0] || '/')
+    .style("pointer-events", "none");
+  
+  // Zoom
+  const zoom = d3.zoom().on("zoom", (event) => {
+    g.attr("transform", event.transform);
+  });
+  svg.call(zoom);
+}
+
+function toggleNodeSelection(node) {
+  if (node.data.depth === 0) return;  // Skip root
+  
+  const isSelected = node.data.selected;
+  
+  // Toggle il nodo stesso
+  node.data.selected = !isSelected;
+  
+  // Ricorsivamente toggle tutti i figli
+  if (node.children) {
+    node.children.forEach(child => {
+      setNodeSelection(child, !isSelected);
+    });
+  }
+}
+
+function setNodeSelection(node, selected) {
+  node.data.selected = selected;
+  if (node.children) {
+    node.children.forEach(child => {
+      setNodeSelection(child, selected);
+    });
+  }
+}
+
+function selectAllSiteMap() {
+  siteMapNodes.forEach(node => {
+    if (node.data.depth > 0) node.data.selected = true;
+  });
+  renderTree(siteMapData.root);
+  updateSiteMapCount();
+  document.getElementById('btnConfirmSelection').disabled = false;
+}
+
+function deselectAllSiteMap() {
+  siteMapNodes.forEach(node => {
+    if (node.data.depth > 0) node.data.selected = false;
+  });
+  renderTree(siteMapData.root);
+  updateSiteMapCount();
+  document.getElementById('btnConfirmSelection').disabled = false;
+}
+
+function updateSiteMapCount() {
+  if (!siteMapNodes) return;
+  const total = siteMapNodes.filter(n => n.data.depth > 0).length;
+  const selected = siteMapNodes.filter(n => n.data.depth > 0 && n.data.selected).length;
+  siteMapSelectedCount = selected;
+  document.getElementById('siteMapCount').textContent = `${selected} / ${total}`;
+}
+
+async function reloadSiteMap() {
+  const url = getUrl();
+  if (!url) {
+    appendLog("[INFO] Nessun URL inserito");
+    return;
+  }
+  
+  appendLog("[INFO] Ricaricando mappa sito...");
+  try {
+    const r = await fetch(`/api/site-map?url=${encodeURIComponent(url)}`);
+    if (!r.ok) {
+      appendLog("[ERROR] Mappa sito non trovata per questo dominio. Esegui prima lo Step 1.");
+      return;
+    }
+    siteMapData = await r.json();
+    renderTree(siteMapData.root);
+    updateSiteMapCount();
+    appendLog(`✓ Mappa ricaricata: ${siteMapData.total} URL totali`);
+  } catch (e) {
+    appendLog(`[ERROR] Errore nel caricamento della mappa: ${e.message}`);
+  }
+}
+
+function getSelectedUrls() {
+  const selected = [];
+  function dfs(node) {
+    if (node.data.depth > 0 && node.data.selected) {
+      selected.push(node.data.url);
+    }
+    if (node.children) {
+      node.children.forEach(child => dfs(child));
+    }
+  }
+  siteMapNodes.forEach(node => dfs(node));
+  return selected;
+}
+
+async function confirmSelection() {
+  const url = getUrl();
+  const selectedUrls = getSelectedUrls();
+  
+  if (selectedUrls.length === 0) {
+    alert("Seleziona almeno un URL");
+    return;
+  }
+  
+  try {
+    const r = await fetch('/api/site-map/confirm', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url, selected_urls: selectedUrls })
+    });
+    
+    if (!r.ok) throw new Error('Errore nel salvataggio della selezione');
+    
+    appendLog(`✓ Selezione confermata: ${selectedUrls.length} URL`);
+    document.getElementById('btnConfirmSelection').disabled = true;
+    
+    // Avvia il crawl con il filtro
+    await startCrawlFiltered(url);
+  } catch (e) {
+    appendLog(`✗ Errore conferma: ${e.message}`);
+  }
+}
+
+async function startCrawlFiltered(url) {
+  const source = new EventSource(`/pipeline/stream/step1/crawl-filtered?url=${encodeURIComponent(url)}`);
+  activeEventSource = source;
+  
+  appendLog("[CRAWL FILTERED START]");
+  setStatus('running', '⏳ Crawl filtrato in corso...');
+  
+  source.onmessage = (event) => {
+    const msg = event.data;
+    if (msg === '__DISCOVERY_COMPLETE__') return;
+    if (msg === '[EXIT]') {
+      source.close();
+      activeEventSource = null;
+      setStatus('done', '✅ Crawl completato');
+      _resetStep1Buttons();
+    } else {
+      appendLog(msg);
+    }
+  };
+  
+  source.onerror = () => {
+    source.close();
+    activeEventSource = null;
+    appendLog("[❌ ERRORE NEL CRAWL]");
+    setStatus('error', '❌ Errore nel crawl');
+    _resetStep1Buttons();
+  };
+}
+
 // ── Chat ──────────────────────────────────────────────────────────────────────
 async function sendChatMessage() {
   const input = document.getElementById('chatInput');
@@ -1219,5 +1540,6 @@ function _insertChat(html) {
 
 function removeElement(id) { const el = document.getElementById(id); if (el) el.remove(); }
 </script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 </body>
 </html>
