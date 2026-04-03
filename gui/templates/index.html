@@ -88,10 +88,13 @@
 
     /* Content / tabs */
     .content { display: flex; flex-direction: column; overflow: hidden; }
-    .tab-bar { display: flex; border-bottom: 1px solid var(--border); background: var(--bg-panel); padding: 0 20px; gap: 2px; flex-shrink: 0; }
+    .tab-bar { display: flex; align-items: center; border-bottom: 1px solid var(--border); background: var(--bg-panel); padding: 0 20px; gap: 2px; flex-shrink: 0; }
     .tab { padding: 12px 16px; font-size: 11px; color: var(--text-dim); cursor: pointer; border-bottom: 2px solid transparent; transition: all 0.2s; white-space: nowrap; }
     .tab:hover { color: var(--text); }
     .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+    .tab-bar-icons { display: flex; gap: 8px; margin-left: auto; align-items: center; }
+    .tab-bar-btn { background: none; border: none; color: var(--text-dim); cursor: pointer; font-size: 16px; padding: 4px 8px; transition: all 0.2s; display: flex; align-items: center; }
+    .tab-bar-btn:hover { color: var(--accent); }
     .tab-content { flex: 1; overflow: hidden; display: none; }
     .tab-content.active { display: flex; flex-direction: column; }
 
@@ -182,6 +185,22 @@
     .modal-close { background: none; border: none; color: var(--text-dim); cursor: pointer; font-size: 18px; flex-shrink: 0; }
     .modal-close:hover { color: var(--text); }
     .modal-body { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
+
+    /* System Stats Modal */
+    .modal-system-stats { width: 600px; }
+    .system-stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 20px; }
+    .stat-card { background: var(--bg); border: 1px solid var(--border); border-radius: 4px; padding: 14px; }
+    .stat-card-title { font-family: var(--sans); font-size: 11px; font-weight: 600; text-transform: uppercase; color: var(--text-dim); margin-bottom: 10px; letter-spacing: 0.08em; }
+    .stat-value { font-size: 18px; font-weight: 600; color: var(--accent); font-family: var(--mono); }
+    .stat-subtext { font-size: 11px; color: var(--text-dim); margin-top: 6px; }
+    .stat-bar { width: 100%; height: 6px; background: var(--bg-card); border-radius: 3px; margin-top: 8px; overflow: hidden; }
+    .stat-bar-fill { height: 100%; background: var(--accent); border-radius: 3px; transition: width 0.3s ease; }
+    .gpu-info { grid-column: 1 / -1; }
+    .gpu-list { display: flex; flex-direction: column; gap: 8px; }
+    .gpu-item { background: var(--bg-card); border: 1px solid var(--border); border-radius: 4px; padding: 10px 12px; font-size: 11px; }
+    .gpu-item-name { color: var(--accent); font-weight: 600; margin-bottom: 4px; }
+    .gpu-item-detail { color: var(--text-dim); margin: 2px 0; }
+    .loading-spinner { display: inline-block; width: 12px; height: 12px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.6s linear infinite; }
 
     /* Markdown rendered */
     .modal-md-rendered { overflow-y: auto; padding: 20px 28px; flex: 1; }
@@ -466,6 +485,10 @@
         <div class="tab"        onclick="switchTab('site-map')" id="tab-site-map" disabled>🗺 Mappa sito</div>
         <div class="tab"        onclick="switchTab('files')" id="tab-files">📁 File Scraped</div>
         <div class="tab"        onclick="switchTab('chat')"  id="tab-chat">💬 Inferenza</div>
+        <div class="tab-bar-icons">
+          <button class="tab-bar-btn" id="btnSystemStats" onclick="openSystemStatsModal()" title="Informazioni di sistema">⚙️</button>
+          <button class="tab-bar-btn" id="btnRefreshStats" onclick="refreshSystemStats()" title="Aggiorna">🔄</button>
+        </div>
       </div>
 
       <!-- Log tab -->
@@ -556,6 +579,26 @@
   <div class="tooltip-buttons">
     <button class="tooltip-copy-btn" id="tooltipCopyBtn" title="Copia link">📋 Copia</button>
     <button class="tooltip-open-btn" id="tooltipOpenBtn" title="Apri in nuova tab">🔗 Apri</button>
+  </div>
+</div>
+
+<!-- Modal System Stats -->
+<div class="modal-overlay" id="systemStatsModal" onclick="closeSystemStatsModal(event)">
+  <div class="modal modal-system-stats">
+    <div class="modal-header">
+      <div class="modal-title">💻 Informazioni Sistema</div>
+      <button class="modal-close" onclick="closeSystemStatsModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="systemStatsContent" style="padding: 0;">
+        <div style="display: flex; align-items: center; justify-content: center; height: 100%;">
+          <div style="text-align: center; color: var(--text-dim);">
+            <div class="loading-spinner" style="display: inline-block; margin-bottom: 12px;"></div>
+            <div>Caricamento informazioni di sistema...</div>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -2077,6 +2120,105 @@ function _insertChat(html) {
 }
 
 function removeElement(id) { const el = document.getElementById(id); if (el) el.remove(); }
+
+// ── System Stats ──────────────────────────────────────────────────────────────
+async function openSystemStatsModal() {
+  const modal = document.getElementById('systemStatsModal');
+  modal.classList.add('open');
+  await refreshSystemStats();
+}
+
+function closeSystemStatsModal(event) {
+  if (event && event.target.id !== 'systemStatsModal') return;
+  const modal = document.getElementById('systemStatsModal');
+  modal.classList.remove('open');
+}
+
+async function refreshSystemStats() {
+  const content = document.getElementById('systemStatsContent');
+  content.innerHTML = `
+    <div style="display: flex; align-items: center; justify-content: center; height: 100%;">
+      <div style="text-align: center; color: var(--text-dim);">
+        <div class="loading-spinner" style="display: inline-block; margin-bottom: 12px;"></div>
+        <div>Aggiornamento informazioni...</div>
+      </div>
+    </div>
+  `;
+  
+  try {
+    const r = await fetch('/api/system-stats');
+    if (!r.ok) throw new Error('Errore nel caricamento');
+    const stats = await r.json();
+    renderSystemStats(stats);
+  } catch (e) {
+    content.innerHTML = `<div style="padding: 20px; color: var(--red);">❌ Errore nel caricamento: ${esc(e.message)}</div>`;
+  }
+}
+
+function renderSystemStats(stats) {
+  const content = document.getElementById('systemStatsContent');
+  
+  let html = '<div class="system-stats-grid">';
+  
+  // CPU
+  if (stats.cpu) {
+    html += `
+      <div class="stat-card">
+        <div class="stat-card-title">CPU</div>
+        <div class="stat-value">${stats.cpu.usage.toFixed(1)}%</div>
+        <div class="stat-subtext">Utilizzo</div>
+        <div class="stat-bar">
+          <div class="stat-bar-fill" style="width: ${Math.min(stats.cpu.usage, 100)}%"></div>
+        </div>
+        <div class="stat-subtext" style="margin-top: 10px;">Cores: ${stats.cpu.cores} | Freq: ${stats.cpu.freq_ghz.toFixed(2)} GHz</div>
+      </div>
+    `;
+  }
+  
+  // RAM
+  if (stats.memory) {
+    html += `
+      <div class="stat-card">
+        <div class="stat-card-title">RAM</div>
+        <div class="stat-value">${(stats.memory.used_gb).toFixed(2)} / ${(stats.memory.total_gb).toFixed(2)} GB</div>
+        <div class="stat-subtext">${stats.memory.usage_percent.toFixed(1)}%</div>
+        <div class="stat-bar">
+          <div class="stat-bar-fill" style="width: ${Math.min(stats.memory.usage_percent, 100)}%"></div>
+        </div>
+      </div>
+    `;
+  }
+  
+  // GPU
+  if (stats.gpu && stats.gpu.length > 0) {
+    html += '<div class="gpu-info stat-card">';
+    html += '<div class="stat-card-title">GPU</div>';
+    html += '<div class="gpu-list">';
+    stats.gpu.forEach(gpu => {
+      html += `
+        <div class="gpu-item">
+          <div class="gpu-item-name">${esc(gpu.name)}</div>
+          <div class="gpu-item-detail">Utilizzo: ${gpu.usage.toFixed(1)}%</div>
+          <div class="gpu-item-detail">Memoria: ${(gpu.memory_used_mb).toFixed(0)} / ${(gpu.memory_total_mb).toFixed(0)} MB</div>
+          <div class="gpu-item-detail">Temperatura: ${gpu.temperature}°C</div>
+          <div class="gpu-item-detail">Clock: ${gpu.clock_mhz} MHz</div>
+        </div>
+      `;
+    });
+    html += '</div></div>';
+  } else if (stats.gpu_error) {
+    html += `
+      <div class="gpu-info stat-card" style="color: var(--text-dim);">
+        <div class="stat-card-title">GPU</div>
+        <div style="padding-top: 10px;">ℹ️ ${esc(stats.gpu_error)}</div>
+      </div>
+    `;
+  }
+  
+  html += '</div>';
+  content.innerHTML = html;
+}
+
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 </body>
