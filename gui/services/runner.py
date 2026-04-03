@@ -273,7 +273,37 @@ async def run_crawl_with_filter(
 # azzerando _chat_process. Per sapere se il processo è ancora vivo usiamo
 # un file PID su disco. Se esiste e il PID risponde, il server è attivo.
 
-_PID_FILE = RAG_PIPELINE_DIR / ".chat_server.pid"
+def _resolve_pid_file() -> Path:
+    """
+    Restituisce un path PID scrivibile.
+    Priorita':
+    1) env CHAT_PID_FILE
+    2) DATA_DIR/.chat_server.pid
+    3) /tmp/rag_pipeline_gui/.chat_server.pid
+    """
+    candidates: list[Path] = []
+
+    env_pid = (os.getenv("CHAT_PID_FILE") or "").strip()
+    if env_pid:
+        candidates.append(Path(env_pid))
+
+    candidates.append(Path(DATA_DIR) / ".chat_server.pid")
+    candidates.append(Path("/tmp") / "rag_pipeline_gui" / ".chat_server.pid")
+
+    for candidate in candidates:
+        try:
+            candidate.parent.mkdir(parents=True, exist_ok=True)
+            with candidate.open("a", encoding="utf-8"):
+                pass
+            return candidate
+        except Exception:
+            continue
+
+    # Fallback estremo: /tmp dovrebbe essere sempre scrivibile in container.
+    return Path("/tmp/.chat_server.pid")
+
+
+_PID_FILE = _resolve_pid_file()
 CHAT_BACKEND_HOST = "127.0.0.1"
 CHAT_BACKEND_PORT = 5000
 CHAT_BACKEND_STATUS_PATH = "/api/status"
