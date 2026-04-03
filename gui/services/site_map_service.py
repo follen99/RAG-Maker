@@ -45,7 +45,7 @@ def _count_nodes(node: Dict[str, Any]) -> int:
     return count
 
 
-def load_site_map_json(rag_pipeline_path: str, domain: str) -> Optional[Dict[str, Any]]:
+def load_site_map_json(data_dir: str, domain: str) -> Optional[Dict[str, Any]]:
     """
     Legge site_map.xml da data/raw/<domain>/site_map.xml
     e ritorna un dict con struttura:
@@ -63,7 +63,7 @@ def load_site_map_json(rag_pipeline_path: str, domain: str) -> Optional[Dict[str
     
     Ritorna None se il file non esiste.
     """
-    site_map_path = get_site_map_path(rag_pipeline_path, domain)
+    site_map_path = get_site_map_path(data_dir, domain)
     if not site_map_path or not os.path.exists(site_map_path):
         return None
 
@@ -85,12 +85,12 @@ def load_site_map_json(rag_pipeline_path: str, domain: str) -> Optional[Dict[str
         return None
 
 
-def get_site_map_path(rag_pipeline_path: str, domain: str) -> Optional[str]:
+def get_site_map_path(data_dir: str, domain: str) -> Optional[str]:
     """
     Ritorna il path del file site_map.xml se esiste.
-    Path atteso: <rag_pipeline_path>/data/raw/<domain>/site_map.xml
+    Path atteso: <data_dir>/raw/<domain>/site_map.xml
     """
-    path = os.path.join(rag_pipeline_path, "data", "raw", domain, "site_map.xml")
+    path = os.path.join(data_dir, "raw", domain, "site_map.xml")
     if os.path.exists(path):
         return path
     return None

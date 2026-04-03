@@ -1239,7 +1239,7 @@ async function fetchAndRenderSiteMap() {
   
   appendLog("[INFO] Caricando mappa sito dal backend...");
   try {
-    const r = await fetch(`/api/site-map?url=${encodeURIComponent(url)}`);
+    const r = await fetch(`/api/site-map/?url=${encodeURIComponent(url)}`);
     if (!r.ok) {
       appendLog("[ERROR] Mappa sito non trovata. Verifica che lo step 1 sia stato completato.");
       console.error('API Response:', r.status, r.statusText);
@@ -1401,7 +1401,7 @@ async function reloadSiteMap() {
   
   appendLog("[INFO] Ricaricando mappa sito...");
   try {
-    const r = await fetch(`/api/site-map?url=${encodeURIComponent(url)}`);
+    const r = await fetch(`/api/site-map/?url=${encodeURIComponent(url)}`);
     if (!r.ok) {
       appendLog("[ERROR] Mappa sito non trovata per questo dominio. Esegui prima lo Step 1.");
       return;

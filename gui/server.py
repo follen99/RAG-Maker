@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 import httpx
 from fastapi import FastAPI, Request
+from fastapi import HTTPException
 from fastapi.responses import HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -49,14 +50,20 @@ async def proxy_api(path: str, request: Request):
         "host", "content-length", "accept-encoding", "connection", "keep-alive", "upgrade", "proxy-authenticate", "proxy-authorization", "te", "trailer", "transfer-encoding"
     }}
 
-    async with httpx.AsyncClient(timeout=60.0) as client:
-        resp = await client.request(
-            request.method,
-            url,
-            headers=headers,
-            params=request.query_params,
-            content=body,
-        )
+    try:
+        async with httpx.AsyncClient(timeout=60.0) as client:
+            resp = await client.request(
+                request.method,
+                url,
+                headers=headers,
+                params=request.query_params,
+                content=body,
+            )
+    except httpx.HTTPError as exc:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Backend API non raggiungibile su {url}: {exc}",
+        ) from exc
 
     excluded_headers = {"content-length", "transfer-encoding", "connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailer", "upgrade"}
     response_headers = {k: v for k, v in resp.headers.items() if k.lower() not in excluded_headers}

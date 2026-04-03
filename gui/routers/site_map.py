@@ -14,7 +14,7 @@ import os
 
 from services.file_manager import get_site_name
 from services.site_map_service import load_site_map_json, get_site_map_path
-from config import RAG_PIPELINE_DIR
+from config import RAG_PIPELINE_DIR, DATA_DIR
 
 router = APIRouter(prefix="/api/site-map", tags=["site-map"])
 
@@ -27,8 +27,7 @@ class ConfirmSelectionRequest(BaseModel):
     selected_urls: List[str]
 
 
-@router.get("/")
-async def get_site_map(url: str):
+async def _get_site_map_impl(url: str):
     """
     GET /api/site-map?url={url}
     
@@ -44,7 +43,7 @@ async def get_site_map(url: str):
     404 se non esiste ancora.
     """
     domain = get_site_name(url)
-    site_map_data = load_site_map_json(str(RAG_PIPELINE_DIR), domain)
+    site_map_data = load_site_map_json(str(DATA_DIR), domain)
     
     if site_map_data is None:
         raise HTTPException(
@@ -53,6 +52,13 @@ async def get_site_map(url: str):
         )
     
     return site_map_data
+
+
+@router.get("")
+@router.get("/")
+async def get_site_map(url: str):
+    """Compat endpoint for both /api/site-map and /api/site-map/."""
+    return await _get_site_map_impl(url)
 
 
 @router.get("/status")
@@ -66,8 +72,8 @@ async def get_site_map_status(url: str):
     Usato dal frontend per polling dopo discover_only.
     """
     domain = get_site_name(url)
-    site_map_path = get_site_map_path(str(RAG_PIPELINE_DIR), domain)
-    site_map_data = load_site_map_json(str(RAG_PIPELINE_DIR), domain)
+    site_map_path = get_site_map_path(str(DATA_DIR), domain)
+    site_map_data = load_site_map_json(str(DATA_DIR), domain)
     
     return {
         "ready": site_map_data is not None,
