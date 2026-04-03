@@ -42,6 +42,13 @@ CHECKPOINT_INTERVAL  = int(os.getenv("CHECKPOINT_INTERVAL", 30))    # ogni quant
 # ==============================================================================
 STEP2_ENABLE_LLM_CLEAN = False
 
+# Abilita il fallback Ollama Vision per PDF non-searchable (scan/immagini).
+# Se False, i PDF senza testo estraibile vengono saltati con un warning.
+STEP2_ENABLE_AI_PDF = os.getenv("STEP2_ENABLE_AI_PDF", "false").lower() == "true"
+
+# Soglia minima di caratteri per considerare un PDF searchable via pdftotext.
+STEP2_PDF_MIN_CHARS = int(os.getenv("STEP2_PDF_MIN_CHARS", "50"))
+
 LINK_FILTER_MAX_LINK_RATIO = 0.5
 LINK_FILTER_MIN_USEFUL_CHARS = 150
 

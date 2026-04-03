@@ -1,4 +1,43 @@
 
+/*
+ * rag_pipeline/steps/step1_crawl/test.js
+ *
+ * Script di utilità usato per validare/prototipare il comportamento di
+ * scraping nel browser prima dell'estrazione dei contenuti.
+ *
+ * Questo script effettua:
+ *   - attesa del caricamento pagina
+ *   - infinite scroll
+ *   - espansione accordion/tab (hidden content)
+ *   - lazy-load immagini
+ *   - gestione paginazione su tabelle (FooTable/DataTables/generica)
+ *   - click "load more"
+ *   - rimozione elementi di rumore (nav/footer/banner/cookie/chat)
+ *   - sanitizzazione attributi style/class decorativi
+ *   - conversione button/summary in div per non perdere testo FAQ
+ *   - iniezione di riferimenti a link download (pdf/doc/etc)
+ *
+ * Utilizzo nel progetto:
+ *   - il codice equivalente è esportato da
+ *     rag_pipeline/steps/step1_crawl/js_scripts.py -> CRAWLER_JS_CODE
+ *   - utilizzato da rag_pipeline/steps/step1_crawl/crawler.py via
+ *     CrawlerStep._run_config().js_code
+ *
+ * Questo file rimane utile come riferimento/esperimento locale e può
+ * essere usato da tool di debugging integrati o test manuali.
+ *
+ * Mini-tutorial (esecuzione manuale):
+ *   1) Apri una pagina web target in Chrome/Edge/Firefox.
+ *   2) Apri DevTools (F12 / Ctrl+Shift+I / Cmd+Opt+I) e vai su Console.
+ *   3) Copia/incolla l’intero contenuto di questo file e premi Invio.
+ *   4) Attendi qualche secondo mentre lo script scorre, espande e pulisce.
+ *   5) Controlla l’HTML ottenuto (document.body.innerHTML) o esegui l’estrazione.
+ *
+ * In alternativa:
+ *   - salva in un Snippet DevTools e esegui da lì,
+ *   - oppure esegui da Playwright con `page.evaluate(fs.readFileSync(...))`.
+ */
+
 (async () => {
     const sleep = ms => new Promise(r => setTimeout(r, ms));
 
