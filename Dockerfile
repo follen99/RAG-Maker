@@ -30,12 +30,17 @@ COPY rag_pipeline/requirements.txt /app/requirements.txt
 ENV VENV_PATH="/app/rag_pipeline/.venv"
 RUN python3 -m venv $VENV_PATH
 
+# Path browser condiviso: leggibile anche quando il container gira con utente non-root
+ENV PLAYWRIGHT_BROWSERS_PATH="/ms-playwright"
+
 # Aggiorna pip e installa le dipendenze
 RUN $VENV_PATH/bin/pip install --no-cache-dir --upgrade pip && \
     $VENV_PATH/bin/pip install --no-cache-dir -r /app/requirements.txt
 
 # Installa Playwright e i browser con le dipendenze di sistema associate
-RUN $VENV_PATH/bin/playwright install --with-deps chromium
+RUN mkdir -p "$PLAYWRIGHT_BROWSERS_PATH" && \
+    $VENV_PATH/bin/playwright install --with-deps chromium && \
+    chmod -R a+rX "$PLAYWRIGHT_BROWSERS_PATH"
 
 # Copia tutto il codice sorgente nel container
 COPY . /app/
