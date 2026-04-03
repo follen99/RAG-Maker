@@ -841,7 +841,7 @@ function setStatus(state, label) {
 }
 
 // ── Step 1 ────────────────────────────────────────────────────────────────────
-function runStep1() {
+async function runStep1() {
   const url = getUrl();
   if (!url) return;
   if (activeEventSource) activeEventSource.close();
@@ -860,6 +860,12 @@ function runStep1() {
   btnStop.style.display = 'block';
 
   const isInteractive = isInteractiveCrawl();
+
+  if (isInteractive) {
+    const startedFromExistingMap = await _startInteractiveFromExistingMap(url);
+    if (startedFromExistingMap) return;
+  }
+
   const endpoint = isInteractive ? '/pipeline/stream/step1/discover' : '/pipeline/stream/step1';
   const p = new URLSearchParams({ 
     url, 
@@ -911,6 +917,45 @@ function runStep1() {
     activeEventSource.close(); activeEventSource = null;
     _resetStep1Buttons();
   };
+}
+
+async function _startInteractiveFromExistingMap(url) {
+  const mapDomain = siteMapData?.base_url ? _domainLocal(siteMapData.base_url) : '';
+  const targetDomain = _domainLocal(url);
+
+  // Se la mappa non è pronta per il dominio corrente, prova a caricarla dal backend.
+  if (!siteMapData || !siteMapRootNode || mapDomain !== targetDomain) {
+    await loadSiteMapForCurrentUrl({ showLoading: false, appendLogs: false });
+  }
+
+  if (!siteMapData || !siteMapRootNode) {
+    return false;
+  }
+
+  const selectedUrls = getSelectedUrls();
+  if (!selectedUrls.length) {
+    appendLog('[ERROR] Nessun URL abilitato nella mappa corrente. Seleziona almeno un nodo.');
+    setStatus('idle', 'inattivo');
+    _resetStep1Buttons();
+    return true;
+  }
+
+  try {
+    const r = await fetch('/api/site-map/confirm', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url, selected_urls: selectedUrls }),
+    });
+    if (!r.ok) throw new Error('Conferma selezione fallita');
+
+    appendLog(`[INFO] Mappa già disponibile: avvio diretto crawl con ${selectedUrls.length} URL selezionati.`);
+    document.getElementById('btnConfirmSelection').disabled = true;
+    await startCrawlFiltered(url);
+    return true;
+  } catch (e) {
+    appendLog('[WARNING] Impossibile riusare la mappa esistente, avvio discovery: ' + e.message);
+    return false;
+  }
 }
 
 function stopStep1() {
