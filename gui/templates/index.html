@@ -534,6 +534,7 @@ let modal = { filename: '', content: '', isDirty: false, mode: 'view' };
 let siteMapData = null;  // Dati caricati da /api/site-map
 let siteMapD3 = null;    // Istanza D3 dell'albero
 let siteMapNodes = [];   // Nodi D3 (per il rendering)
+let siteMapRootNode = null; // Radice D3 corrente (per traversate senza duplicati)
 let siteMapSelectedCount = 0;  // Conteggio dei nodi selezionati
 let tooltipHideTimeout = null;  // Timeout per nascondere il tooltip con delay
 
@@ -1350,238 +1351,235 @@ async function fetchAndRenderSiteMap() {
   }
 }
 
-// Funzione per calcolare la bounding box di un testo
-function calculateTextBBox(text, fontSize, fontWeight) {
-  const tmp = d3.select("body").append("text")
-    .attr("font-size", fontSize)
-    .attr("font-weight", fontWeight)
-    .text(text);
-  const bbox = tmp.node().getBBox();
-  tmp.remove();
-  return bbox;
+function getSiteMapLabel(url) {
+  const parts = String(url || '').split('/').filter(Boolean);
+  const raw = parts.length ? parts[parts.length - 1] : '/';
+  const maxLen = 36;
+  return raw.length > maxLen ? raw.slice(0, maxLen - 1) + '…' : raw;
 }
 
-// Funzione per controllare se due bounding box collidono
-function bboxesCollide(bbox1, bbox2, padding = 8) {
-  return !(
-    bbox1.x + bbox1.width + padding < bbox2.x ||
-    bbox2.x + bbox2.width + padding < bbox1.x ||
-    bbox1.y + bbox1.height + padding < bbox2.y ||
-    bbox2.y + bbox2.height + padding < bbox1.y
-  );
+function estimateSiteMapLabelWidth(text) {
+  const t = String(text || '');
+  const charWidth = 7.2;
+  const min = 80;
+  const max = 300;
+  return Math.max(min, Math.min(max, Math.round(t.length * charWidth) + 22));
 }
 
-// Funzione per posizionare i label evitando collisioni
-function placeLabelsWithCollisionDetection(nodes, g) {
-  const labelPositions = [];
-  const offsets = [
-    { dx: 15, dy: 5, offsetX: 0, offsetY: 0 },      // default (destra)
-    { dx: -80, dy: 5, offsetX: -80, offsetY: 0 },    // sinistra
-    { dx: 15, dy: -20, offsetX: 0, offsetY: -20 },   // sopra
-    { dx: 15, dy: 25, offsetX: 0, offsetY: 25 },     // sotto
-  ];
-
-  // Calcola posizioni preliminari
-  nodes.forEach((d, i) => {
-    if (d.depth === 0) return;
-    
-    const text = d.data.url.split('/').slice(-1)[0] || '/';
-    const truncated = text.length > 30 ? text.substring(0, 27) + '...' : text;
-    
-    let bestPosition = offsets[0];
-    let bestBbox = {
-      x: d.x + offsets[0].dx,
-      y: d.y + offsets[0].dy,
-      width: truncated.length * 7.8 + 8,
-      height: 18
-    };
-
-    // Prova diverse posizioni per evitare collisioni
-    for (const offset of offsets) {
-      const testBbox = {
-        x: d.x + offset.dx,
-        y: d.y + offset.dy,
-        width: truncated.length * 7.8 + 8,
-        height: 18
-      };
-
-      let hasCollision = false;
-      
-      // Controlla collisioni con label già posizionate
-      for (const existing of labelPositions) {
-        if (bboxesCollide(testBbox, existing.bbox, 10)) {
-          hasCollision = true;
-          break;
-        }
-      }
-
-      // Se non ha collisioni, usa questa posizione
-      if (!hasCollision) {
-        bestPosition = offset;
-        bestBbox = testBbox;
-        break;
-      }
-    }
-
-    labelPositions.push({
-      node: d,
-      text: truncated,
-      x: d.x + bestPosition.dx,
-      y: d.y + bestPosition.dy,
-      bbox: bestBbox,
-      offset: bestPosition
-    });
+function buildDepthColumns(nodes, cardGapX) {
+  const depthWidths = new Map();
+  nodes.forEach(node => {
+    const w = (node.data._labelWidth || 120) + 24;
+    const prev = depthWidths.get(node.depth) || 0;
+    if (w > prev) depthWidths.set(node.depth, w);
   });
 
-  // Crea i label con le posizioni calcolate
-  const labels = g.selectAll(".label-group")
-    .data(labelPositions)
-    .enter()
-    .append("g")
-    .attr("class", "label-group");
+  const maxDepth = Math.max(...nodes.map(n => n.depth));
+  const columns = new Map();
+  let cursor = 0;
+  for (let depth = 0; depth <= maxDepth; depth++) {
+    columns.set(depth, cursor);
+    cursor += (depthWidths.get(depth) || 140) + cardGapX;
+  }
 
-  // Aggiungi linea di connessione (se il label è lontano dal nodo)
-  labels.append("line")
-    .attr("class", "label-connector")
-    .attr("x1", d => d.node.x)
-    .attr("y1", d => d.node.y)
-    .attr("x2", d => d.x)
-    .attr("y2", d => d.y)
-    .attr("stroke", "var(--border)")
-    .attr("stroke-width", 0.8)
-    .attr("opacity", 0)
-    .style("pointer-events", "none");
+  return { columns, totalWidth: cursor };
+}
 
-  // Aggiungi background rettangolo
-  labels.append("rect")
-    .attr("class", "label-bg")
-    .attr("x", d => d.bbox.x - 4)
-    .attr("y", d => d.bbox.y - 2)
-    .attr("width", d => d.bbox.width)
-    .attr("height", d => d.bbox.height)
-    .attr("fill", "var(--bg)")
-    .attr("opacity", 0.9)
-    .attr("rx", 3)
-    .style("pointer-events", "none");
+function normalizeVerticalSpacing(nodes, gapY) {
+  const sorted = [...nodes].sort((a, b) => a.x - b.x);
+  if (!sorted.length) return;
 
-  // Aggiungi il testo del label
-  labels.append("text")
-    .attr("class", "label")
-    .attr("x", d => d.x)
-    .attr("y", d => d.y)
-    .attr("font-size", "13px")
-    .attr("font-weight", "500")
-    .attr("fill", "var(--text)")
-    .attr("text-anchor", "start")
-    .text(d => d.text)
-    .style("pointer-events", "none")
-    .style("user-select", "none");
+  sorted[0]._plotY = sorted[0].x;
+  for (let i = 1; i < sorted.length; i++) {
+    const prev = sorted[i - 1];
+    const curr = sorted[i];
+    const prevHalf = (prev.data._cardHeight || 28) / 2;
+    const currHalf = (curr.data._cardHeight || 28) / 2;
+    const minY = prev._plotY + prevHalf + currHalf + gapY;
+    curr._plotY = Math.max(curr.x, minY);
+  }
 
-  // Mostra la linea di connessione se il label è lontano
-  labels.each(function(d) {
-    const distance = Math.hypot(d.x - d.node.x, d.y - d.node.y);
-    if (distance > 30) {
-      d3.select(this).select(".label-connector")
-        .attr("opacity", 0.4);
-    }
-  });
+  const ys = sorted.map(n => n._plotY);
+  const center = (Math.min(...ys) + Math.max(...ys)) / 2;
+  sorted.forEach(n => { n._plotY = n._plotY - center; });
 }
 
 function renderTree(root) {
   if (!root) return;
   
-  // Ottieni le dimensioni del container; se non disponibili (tab hidden), usa defaults
   const canvas = document.getElementById('site-map-canvas');
-  let width = canvas ? canvas.clientWidth : 0;
-  let height = canvas ? canvas.clientHeight : 0;
-  
-  // Se il container è hidden (width/height = 0), forza dimensioni ragionevoli
-  if (width === 0) width = 800;
-  if (height === 0) height = 600;
-  
-  const margin = { top: 20, right: 40, bottom: 20, left: 40 };
-  const svg = d3.select("#site-map-canvas")
-    .attr("viewBox", `0 0 ${width} ${height}`);
+  let canvasWidth = canvas ? canvas.clientWidth : 0;
+  let canvasHeight = canvas ? canvas.clientHeight : 0;
+  if (canvasWidth === 0) canvasWidth = 1000;
+  if (canvasHeight === 0) canvasHeight = 700;
+
+  const margin = { top: 44, right: 80, bottom: 44, left: 48 };
+  const cardGapX = 56;
+  const rowGapY = 12;
+
+  const hierarchy = d3.hierarchy(root);
+  const treeLayout = d3.tree()
+    .nodeSize([1, 1])
+    .separation((a, b) => (a.parent === b.parent ? 1.1 : 1.6));
+
+  const treeData = treeLayout(hierarchy);
+  const nodes = treeData.descendants();
+
+  nodes.forEach(n => {
+    const label = getSiteMapLabel(n.data.url);
+    n.data._label = label;
+    n.data._labelWidth = estimateSiteMapLabelWidth(label);
+    n.data._cardHeight = 28;
+  });
+
+  normalizeVerticalSpacing(nodes, rowGapY);
+
+  const { columns, totalWidth } = buildDepthColumns(nodes, cardGapX);
+
+  nodes.forEach(n => {
+    n._plotX = columns.get(n.depth);
+  });
+
+  const ys = nodes.map(n => n._plotY);
+  const minY = Math.min(...ys);
+  const maxY = Math.max(...ys);
+  const contentHeight = maxY - minY + 100;
+  const contentWidth = totalWidth + 120;
+
+  const viewWidth = Math.max(canvasWidth, contentWidth + margin.left + margin.right);
+  const viewHeight = Math.max(canvasHeight, contentHeight + margin.top + margin.bottom);
+
+  const yOffset = margin.top + (viewHeight - margin.top - margin.bottom) / 2;
+  const xOffset = margin.left + 8;
+
+  const svg = d3.select('#site-map-canvas')
+    .attr('viewBox', `0 0 ${viewWidth} ${viewHeight}`);
   
   svg.selectAll("*").remove();
   
   const g = svg.append("g")
-    .attr("transform", `translate(${margin.left},${margin.top})`);
-  
-  const treeLayout = d3.tree()
-    .size([width - margin.left - margin.right, height - margin.top - margin.bottom]);
-  
-  const hierarchy = d3.hierarchy(root);
-  const treeData = treeLayout(hierarchy);
-  
-  siteMapNodes = treeData.descendants();
-  
-  // Links
-  g.selectAll(".link")
+    .attr('transform', `translate(${xOffset},${yOffset})`);
+
+  siteMapNodes = nodes;
+  siteMapRootNode = treeData;
+
+  const linkPath = d3.linkHorizontal()
+    .x(d => d._plotX)
+    .y(d => d._plotY);
+
+  g.selectAll('.link')
     .data(treeData.links())
     .enter()
-    .append("line")
-    .attr("class", "link")
-    .attr("x1", d => d.source.x)
-    .attr("y1", d => d.source.y)
-    .attr("x2", d => d.target.x)
-    .attr("y2", d => d.target.y)
-    .attr("stroke", "var(--border-lit)")
-    .attr("stroke-width", 1.5);
-  
-  // Nodes - aumentati di dimensione
-  const nodes = g.selectAll(".node")
+    .append('path')
+    .attr('class', 'link')
+    .attr('d', d => linkPath({ source: d.source, target: d.target }))
+    .attr('fill', 'none')
+    .attr('stroke', 'var(--border-lit)')
+    .attr('stroke-width', 1.4)
+    .attr('opacity', 0.9);
+
+  const nodeGroups = g.selectAll('.site-map-node')
     .data(siteMapNodes)
     .enter()
-    .append("circle")
-    .attr("class", "node")
-    .attr("cx", d => d.x)
-    .attr("cy", d => d.y)
-    .attr("r", d => d.data.selected ? 9 : 7)
-    .attr("fill", d => d.data.depth === 0 ? "var(--accent)" : (d.data.selected ? "var(--green)" : "var(--text-muted)"))
-    .attr("opacity", 0.9)
-    .style("cursor", "pointer")
-    .style("transition", "all 0.2s ease")
-    .on("click", function(event, d) {
+    .append('g')
+    .attr('class', 'site-map-node')
+    .attr('transform', d => `translate(${d._plotX},${d._plotY})`)
+    .style('cursor', 'pointer')
+    .on('click', function(event, d) {
       event.stopPropagation();
       toggleNodeSelection(d);
       renderTree(siteMapData.root);
       updateSiteMapCount();
+      document.getElementById('btnConfirmSelection').disabled = false;
     })
-    .on("mouseenter", function(event, d) {
-      // Aumenta il nodo al hover
+    .on('mouseenter', function(event, d) {
       d3.select(this)
+        .select('.node-dot')
         .transition()
-        .duration(200)
-        .attr("r", d => d.data.selected ? 12 : 10)
-        .attr("opacity", 1);
-      
-      // Mostra il tooltip
+        .duration(140)
+        .attr('r', d.data.selected ? 8.2 : 7.3);
+
+      d3.select(this)
+        .select('.node-card')
+        .transition()
+        .duration(140)
+        .attr('stroke-width', 1.8)
+        .attr('opacity', 1);
+
       showNodeTooltip(event, d, svg);
     })
-    .on("mouseleave", function(event, d) {
-      // Ripristina la dimensione
+    .on('mouseleave', function(event, d) {
       d3.select(this)
+        .select('.node-dot')
         .transition()
-        .duration(200)
-        .attr("r", d => d.data.selected ? 9 : 7)
-        .attr("opacity", 0.9);
-      
-      // Nascondi il tooltip con delay
+        .duration(140)
+        .attr('r', d.data.selected ? 7 : 6);
+
+      d3.select(this)
+        .select('.node-card')
+        .transition()
+        .duration(140)
+        .attr('stroke-width', 1.1)
+        .attr('opacity', 0.93);
+
       scheduleTooltipHide();
     });
-  
-  // Posiziona i label con collision detection
-  placeLabelsWithCollisionDetection(siteMapNodes, g);
-  
-  // Contenitore per il tooltip
-  g.append("g").attr("class", "tooltip-container");
-  
-  // Zoom
-  const zoom = d3.zoom().on("zoom", (event) => {
-    g.attr("transform", event.transform);
+
+  nodeGroups.append('rect')
+    .attr('class', 'node-card')
+    .attr('x', 14)
+    .attr('y', d => -d.data._cardHeight / 2)
+    .attr('width', d => d.data._labelWidth)
+    .attr('height', d => d.data._cardHeight)
+    .attr('rx', 5)
+    .attr('fill', d => {
+      if (d.data.depth === 0) return 'var(--accent-dim)';
+      return d.data.selected ? 'var(--green-dim)' : 'var(--bg-card)';
+    })
+    .attr('stroke', d => {
+      if (d.data.depth === 0) return 'var(--accent)';
+      return d.data.selected ? 'var(--green)' : 'var(--border)';
+    })
+    .attr('stroke-width', 1.1)
+    .attr('opacity', 0.93);
+
+  nodeGroups.append('circle')
+    .attr('class', 'node-dot')
+    .attr('r', d => d.data.selected ? 7 : 6)
+    .attr('fill', d => {
+      if (d.data.depth === 0) return 'var(--accent)';
+      return d.data.selected ? 'var(--green)' : 'var(--text-muted)';
+    })
+    .attr('stroke', 'var(--bg)')
+    .attr('stroke-width', 1.4)
+    .attr('opacity', 0.98);
+
+  nodeGroups.append('text')
+    .attr('x', 24)
+    .attr('y', 4.5)
+    .attr('font-size', '12px')
+    .attr('font-weight', d => (d.data.depth === 0 ? '700' : '500'))
+    .attr('fill', d => (d.data.depth === 0 ? '#ffffff' : 'var(--text)'))
+    .attr('text-anchor', 'start')
+    .text(d => d.data._label)
+    .style('pointer-events', 'none')
+    .style('user-select', 'none');
+
+  g.append('g').attr('class', 'tooltip-container');
+
+  const zoom = d3.zoom().on('zoom', (event) => {
+    g.attr('transform', event.transform);
   });
   svg.call(zoom);
+
+  const fitScale = Math.min(
+    1,
+    (canvasWidth - 24) / Math.max(1, contentWidth),
+    (canvasHeight - 24) / Math.max(1, contentHeight)
+  );
+  const tx = (canvasWidth - contentWidth * fitScale) / 2 - xOffset * fitScale;
+  const ty = (canvasHeight - contentHeight * fitScale) / 2 + (margin.top - yOffset) * fitScale;
+  svg.call(zoom.transform, d3.zoomIdentity.translate(tx, ty).scale(fitScale));
 }
 
 // Funzione per mostrare il tooltip al hover del nodo
@@ -1769,7 +1767,7 @@ function getSelectedUrls() {
       node.children.forEach(child => dfs(child));
     }
   }
-  siteMapNodes.forEach(node => dfs(node));
+  if (siteMapRootNode) dfs(siteMapRootNode);
   return selected;
 }
 
