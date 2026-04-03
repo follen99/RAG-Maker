@@ -251,6 +251,86 @@
     .site-map-toolbar { display: flex; gap: 10px; align-items: center; padding: 12px 16px; background: var(--bg-panel); border-bottom: 1px solid var(--border); flex-wrap: wrap; flex-shrink: 0; }
     .site-map-toolbar .count { font-size: 11px; color: var(--text-dim); margin-left: auto; }
     #site-map-canvas { flex: 1; background: var(--bg); cursor: grab; }
+    
+    /* Tooltip styles for site map */
+    .site-map-tooltip {
+      position: fixed;
+      background: var(--bg-card);
+      border: 2px solid var(--accent);
+      border-radius: 8px;
+      padding: 12px;
+      min-width: 280px;
+      z-index: 1000;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6), 0 0 1px rgba(59, 130, 246, 0.5);
+      pointer-events: auto;
+      opacity: 0;
+      transform: scale(0.95) translateY(-8px);
+      transition: all 0.2s ease;
+      font-family: var(--mono);
+    }
+    
+    .site-map-tooltip.show {
+      opacity: 1;
+      transform: scale(1) translateY(0);
+      pointer-events: auto;
+    }
+    
+    .tooltip-url-text {
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 10px;
+      word-break: break-all;
+      line-height: 1.4;
+      max-height: 60px;
+      overflow-y: auto;
+    }
+    
+    .tooltip-buttons {
+      display: flex;
+      gap: 8px;
+      width: 100%;
+    }
+    
+    .tooltip-copy-btn,
+    .tooltip-open-btn {
+      flex: 1;
+      padding: 8px 12px;
+      border: 1px solid;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      font-family: var(--mono);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    
+    .tooltip-copy-btn {
+      background: var(--green-dim);
+      border-color: var(--green);
+      color: var(--green);
+    }
+    
+    .tooltip-copy-btn:hover {
+      background: var(--green);
+      color: #000;
+      box-shadow: 0 0 12px rgba(34, 197, 94, 0.4);
+    }
+    
+    .tooltip-open-btn {
+      background: var(--accent-dim);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    
+    .tooltip-open-btn:hover {
+      background: var(--accent);
+      color: #fff;
+      box-shadow: 0 0 12px rgba(59, 130, 246, 0.4);
+    }
 
     /* Misc */
     ::-webkit-scrollbar { width: 5px; height: 5px; }
@@ -408,7 +488,7 @@
   </div>
 </div>
 
-<!-- Modal preview / edit / pdf -->
+  <!-- Modal preview / edit / pdf -->
 <div class="modal-overlay" id="previewModal" onclick="closeModal(event)">
   <div class="modal">
     <div class="modal-header">
@@ -417,6 +497,15 @@
       <button class="modal-close" onclick="closeModal()">✕</button>
     </div>
     <div class="modal-body" id="previewBody"></div>
+  </div>
+</div>
+
+<!-- Tooltip per site map (HTML div) -->
+<div id="siteMapTooltip" class="site-map-tooltip" style="display:none" onmouseenter="if(tooltipHideTimeout) { clearTimeout(tooltipHideTimeout); tooltipHideTimeout = null; }" onmouseleave="scheduleTooltipHide()">
+  <div class="tooltip-url-text" id="tooltipUrlText"></div>
+  <div class="tooltip-buttons">
+    <button class="tooltip-copy-btn" id="tooltipCopyBtn" title="Copia link">📋 Copia</button>
+    <button class="tooltip-open-btn" id="tooltipOpenBtn" title="Apri in nuova tab">🔗 Apri</button>
   </div>
 </div>
 
@@ -446,6 +535,7 @@ let siteMapData = null;  // Dati caricati da /api/site-map
 let siteMapD3 = null;    // Istanza D3 dell'albero
 let siteMapNodes = [];   // Nodi D3 (per il rendering)
 let siteMapSelectedCount = 0;  // Conteggio dei nodi selezionati
+let tooltipHideTimeout = null;  // Timeout per nascondere il tooltip con delay
 
 // ── Init ──────────────────────────────────────────────────────────────────────
 window.addEventListener('DOMContentLoaded', () => {
@@ -1260,6 +1350,143 @@ async function fetchAndRenderSiteMap() {
   }
 }
 
+// Funzione per calcolare la bounding box di un testo
+function calculateTextBBox(text, fontSize, fontWeight) {
+  const tmp = d3.select("body").append("text")
+    .attr("font-size", fontSize)
+    .attr("font-weight", fontWeight)
+    .text(text);
+  const bbox = tmp.node().getBBox();
+  tmp.remove();
+  return bbox;
+}
+
+// Funzione per controllare se due bounding box collidono
+function bboxesCollide(bbox1, bbox2, padding = 8) {
+  return !(
+    bbox1.x + bbox1.width + padding < bbox2.x ||
+    bbox2.x + bbox2.width + padding < bbox1.x ||
+    bbox1.y + bbox1.height + padding < bbox2.y ||
+    bbox2.y + bbox2.height + padding < bbox1.y
+  );
+}
+
+// Funzione per posizionare i label evitando collisioni
+function placeLabelsWithCollisionDetection(nodes, g) {
+  const labelPositions = [];
+  const offsets = [
+    { dx: 15, dy: 5, offsetX: 0, offsetY: 0 },      // default (destra)
+    { dx: -80, dy: 5, offsetX: -80, offsetY: 0 },    // sinistra
+    { dx: 15, dy: -20, offsetX: 0, offsetY: -20 },   // sopra
+    { dx: 15, dy: 25, offsetX: 0, offsetY: 25 },     // sotto
+  ];
+
+  // Calcola posizioni preliminari
+  nodes.forEach((d, i) => {
+    if (d.depth === 0) return;
+    
+    const text = d.data.url.split('/').slice(-1)[0] || '/';
+    const truncated = text.length > 30 ? text.substring(0, 27) + '...' : text;
+    
+    let bestPosition = offsets[0];
+    let bestBbox = {
+      x: d.x + offsets[0].dx,
+      y: d.y + offsets[0].dy,
+      width: truncated.length * 7.8 + 8,
+      height: 18
+    };
+
+    // Prova diverse posizioni per evitare collisioni
+    for (const offset of offsets) {
+      const testBbox = {
+        x: d.x + offset.dx,
+        y: d.y + offset.dy,
+        width: truncated.length * 7.8 + 8,
+        height: 18
+      };
+
+      let hasCollision = false;
+      
+      // Controlla collisioni con label già posizionate
+      for (const existing of labelPositions) {
+        if (bboxesCollide(testBbox, existing.bbox, 10)) {
+          hasCollision = true;
+          break;
+        }
+      }
+
+      // Se non ha collisioni, usa questa posizione
+      if (!hasCollision) {
+        bestPosition = offset;
+        bestBbox = testBbox;
+        break;
+      }
+    }
+
+    labelPositions.push({
+      node: d,
+      text: truncated,
+      x: d.x + bestPosition.dx,
+      y: d.y + bestPosition.dy,
+      bbox: bestBbox,
+      offset: bestPosition
+    });
+  });
+
+  // Crea i label con le posizioni calcolate
+  const labels = g.selectAll(".label-group")
+    .data(labelPositions)
+    .enter()
+    .append("g")
+    .attr("class", "label-group");
+
+  // Aggiungi linea di connessione (se il label è lontano dal nodo)
+  labels.append("line")
+    .attr("class", "label-connector")
+    .attr("x1", d => d.node.x)
+    .attr("y1", d => d.node.y)
+    .attr("x2", d => d.x)
+    .attr("y2", d => d.y)
+    .attr("stroke", "var(--border)")
+    .attr("stroke-width", 0.8)
+    .attr("opacity", 0)
+    .style("pointer-events", "none");
+
+  // Aggiungi background rettangolo
+  labels.append("rect")
+    .attr("class", "label-bg")
+    .attr("x", d => d.bbox.x - 4)
+    .attr("y", d => d.bbox.y - 2)
+    .attr("width", d => d.bbox.width)
+    .attr("height", d => d.bbox.height)
+    .attr("fill", "var(--bg)")
+    .attr("opacity", 0.9)
+    .attr("rx", 3)
+    .style("pointer-events", "none");
+
+  // Aggiungi il testo del label
+  labels.append("text")
+    .attr("class", "label")
+    .attr("x", d => d.x)
+    .attr("y", d => d.y)
+    .attr("font-size", "13px")
+    .attr("font-weight", "500")
+    .attr("fill", "var(--text)")
+    .attr("text-anchor", "start")
+    .text(d => d.text)
+    .style("pointer-events", "none")
+    .style("user-select", "none");
+
+  // Mostra la linea di connessione se il label è lontano
+  labels.each(function(d) {
+    const distance = Math.hypot(d.x - d.node.x, d.y - d.node.y);
+    if (distance > 30) {
+      d3.select(this).select(".label-connector")
+        .attr("opacity", 0.4);
+    }
+  });
+}
+
 function renderTree(root) {
   if (!root) return;
   
@@ -1274,7 +1501,7 @@ function renderTree(root) {
   
   const margin = { top: 20, right: 40, bottom: 20, left: 40 };
   const svg = d3.select("#site-map-canvas")
-    .attr("viewBox", `0 0 ${width} ${height}`);  // ✅ Corretto: stringa, non array
+    .attr("viewBox", `0 0 ${width} ${height}`);
   
   svg.selectAll("*").remove();
   
@@ -1299,10 +1526,10 @@ function renderTree(root) {
     .attr("y1", d => d.source.y)
     .attr("x2", d => d.target.x)
     .attr("y2", d => d.target.y)
-    .attr("stroke", "var(--border)")
-    .attr("stroke-width", 1);
+    .attr("stroke", "var(--border-lit)")
+    .attr("stroke-width", 1.5);
   
-  // Nodes
+  // Nodes - aumentati di dimensione
   const nodes = g.selectAll(".node")
     .data(siteMapNodes)
     .enter()
@@ -1310,35 +1537,152 @@ function renderTree(root) {
     .attr("class", "node")
     .attr("cx", d => d.x)
     .attr("cy", d => d.y)
-    .attr("r", d => d.data.selected ? 6 : 4)
+    .attr("r", d => d.data.selected ? 9 : 7)
     .attr("fill", d => d.data.depth === 0 ? "var(--accent)" : (d.data.selected ? "var(--green)" : "var(--text-muted)"))
-    .attr("opacity", 0.8)
+    .attr("opacity", 0.9)
     .style("cursor", "pointer")
+    .style("transition", "all 0.2s ease")
     .on("click", function(event, d) {
       event.stopPropagation();
       toggleNodeSelection(d);
       renderTree(siteMapData.root);
       updateSiteMapCount();
+    })
+    .on("mouseenter", function(event, d) {
+      // Aumenta il nodo al hover
+      d3.select(this)
+        .transition()
+        .duration(200)
+        .attr("r", d => d.data.selected ? 12 : 10)
+        .attr("opacity", 1);
+      
+      // Mostra il tooltip
+      showNodeTooltip(event, d, svg);
+    })
+    .on("mouseleave", function(event, d) {
+      // Ripristina la dimensione
+      d3.select(this)
+        .transition()
+        .duration(200)
+        .attr("r", d => d.data.selected ? 9 : 7)
+        .attr("opacity", 0.9);
+      
+      // Nascondi il tooltip con delay
+      scheduleTooltipHide();
     });
   
-  // Labels (mostra solo path, non full URL)
-  g.selectAll(".label")
-    .data(siteMapNodes.filter(d => d.depth > 0))
-    .enter()
-    .append("text")
-    .attr("class", "label")
-    .attr("x", d => d.x + 10)
-    .attr("y", d => d.y + 4)
-    .attr("font-size", "10px")
-    .attr("fill", "var(--text-dim)")
-    .text(d => d.data.url.split('/').slice(-1)[0] || '/')
-    .style("pointer-events", "none");
+  // Posiziona i label con collision detection
+  placeLabelsWithCollisionDetection(siteMapNodes, g);
+  
+  // Contenitore per il tooltip
+  g.append("g").attr("class", "tooltip-container");
   
   // Zoom
   const zoom = d3.zoom().on("zoom", (event) => {
     g.attr("transform", event.transform);
   });
   svg.call(zoom);
+}
+
+// Funzione per mostrare il tooltip al hover del nodo
+function showNodeTooltip(event, d, svg) {
+  const url = d.data.url;
+  const tooltip = document.getElementById('siteMapTooltip');
+  const urlText = document.getElementById('tooltipUrlText');
+  const copyBtn = document.getElementById('tooltipCopyBtn');
+  const openBtn = document.getElementById('tooltipOpenBtn');
+  
+  // Cancella il timeout di hide se è in corso
+  if (tooltipHideTimeout) {
+    clearTimeout(tooltipHideTimeout);
+    tooltipHideTimeout = null;
+  }
+  
+  // Aggiorna i contenuti
+  urlText.textContent = url;
+  
+  // Setup event listeners
+  copyBtn.onclick = function(e) {
+    e.stopPropagation();
+    navigator.clipboard.writeText(url).then(() => {
+      const originalText = copyBtn.textContent;
+      copyBtn.textContent = '✓ Copiato!';
+      setTimeout(() => {
+        copyBtn.textContent = originalText;
+      }, 1500);
+    }).catch(() => {
+      const originalText = copyBtn.textContent;
+      copyBtn.textContent = '❌ Errore';
+      setTimeout(() => {
+        copyBtn.textContent = originalText;
+      }, 1500);
+    });
+  };
+  
+  openBtn.onclick = function(e) {
+    e.stopPropagation();
+    window.open(url, '_blank');
+  };
+  
+  // Posiziona il tooltip vicino al mouse, con offset
+  let x = event.pageX + 12;
+  let y = event.pageY + 12;
+  
+  // Limita il tooltip ai bordi dello schermo
+  const maxX = window.innerWidth - tooltip.offsetWidth - 20;
+  const maxY = window.innerHeight - tooltip.offsetHeight - 20;
+  
+  if (x > maxX) x = maxX;
+  if (y > maxY) y = maxY;
+  
+  tooltip.style.left = x + 'px';
+  tooltip.style.top = y + 'px';
+  
+  // Mostra il tooltip con animazione
+  tooltip.classList.add('show');
+  tooltip.style.display = 'block';
+}
+
+// Funzione per programmare l'hide del tooltip con delay
+function scheduleTooltipHide() {
+  if (tooltipHideTimeout) {
+    clearTimeout(tooltipHideTimeout);
+  }
+  
+  tooltipHideTimeout = setTimeout(() => {
+    hideNodeTooltip();
+    tooltipHideTimeout = null;
+  }, 300);  // 300ms di delay prima di nascondere
+}
+
+// Funzione per nascondere il tooltip
+function hideNodeTooltip() {
+  const tooltip = document.getElementById('siteMapTooltip');
+  tooltip.classList.remove('show');
+  setTimeout(() => {
+    tooltip.style.display = 'none';
+  }, 200);
+}
+
+// Funzione per mostrare una breve notifica di copia
+function showCopyNotification(message) {
+  const svg = d3.select("#site-map-canvas");
+  const notif = svg.select(".tooltip-container").append("text")
+    .attr("class", "copy-notification")
+    .attr("x", 30)
+    .attr("y", 30)
+    .attr("font-size", "12px")
+    .attr("font-weight", "600")
+    .attr("fill", "var(--green)")
+    .text(message)
+    .attr("opacity", 1);
+  
+  setTimeout(() => {
+    notif.transition()
+      .duration(500)
+      .attr("opacity", 0)
+      .remove();
+  }, 2000);
 }
 
 function toggleNodeSelection(node) {
