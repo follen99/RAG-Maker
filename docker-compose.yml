@@ -8,6 +8,8 @@ services:
       - "8080:8080"
     volumes:
       - ./data:/app/data
+    # Evita file root:root sulla bind mount ./data
+    user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
     # Questa riga permette al container di comunicare con la tua macchina host
     extra_hosts:
       - "host.docker.internal:host-gateway"

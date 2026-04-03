@@ -40,6 +40,51 @@ def get_python_executable() -> str:
     return sys.executable
 
 
+def _build_subprocess_env(extra_env: Optional[dict[str, str]] = None) -> dict[str, str]:
+    """
+    Costruisce un env sicuro per i subprocess della pipeline.
+    Evita che librerie come crawl4ai tentino di scrivere in '/.crawl4ai'
+    quando HOME non e' impostata o punta a '/'.
+    """
+    env = os.environ.copy()
+    env["PYTHONUNBUFFERED"] = "1"
+
+    # HOME deve essere sempre scrivibile; in container rootless spesso manca.
+    home = (env.get("HOME") or "").strip()
+    if not home or home == "/":
+        home = str(DATA_DIR)
+
+    home_path = Path(home)
+    try:
+        home_path.mkdir(parents=True, exist_ok=True)
+    except Exception:
+        home_path = Path("/tmp")
+    env["HOME"] = str(home_path)
+
+    # Cache directory esplicita (riduce fallback imprevedibili delle dipendenze).
+    xdg_cache_home = Path(env.get("XDG_CACHE_HOME", str(home_path / ".cache")))
+    try:
+        xdg_cache_home.mkdir(parents=True, exist_ok=True)
+    except Exception:
+        xdg_cache_home = Path("/tmp") / ".cache"
+        xdg_cache_home.mkdir(parents=True, exist_ok=True)
+    env["XDG_CACHE_HOME"] = str(xdg_cache_home)
+
+    # Directory dedicata crawl4ai, con fallback su /tmp.
+    crawl4ai_home = Path(env.get("CRAWL4AI_HOME", str(home_path / ".crawl4ai")))
+    try:
+        crawl4ai_home.mkdir(parents=True, exist_ok=True)
+    except Exception:
+        crawl4ai_home = Path("/tmp") / ".crawl4ai"
+        crawl4ai_home.mkdir(parents=True, exist_ok=True)
+    env["CRAWL4AI_HOME"] = str(crawl4ai_home)
+
+    if extra_env:
+        env.update(extra_env)
+
+    return env
+
+
 def build_step1_command(
     url: str,
     single_page: bool = False,
@@ -77,8 +122,7 @@ def build_pipeline_command(
 
 
 async def stream_command(cmd: list[str]) -> AsyncIterator[str]:
-    env = os.environ.copy()
-    env["PYTHONUNBUFFERED"] = "1"
+    env = _build_subprocess_env()
     yield f"data: [CMD] {' '.join(cmd)}\n\n"
 
     try:
@@ -120,8 +164,7 @@ async def run_discovery_only(url: str, max_depth: int = 3) -> AsyncIterator[str]
         interactive_crawl=True,
     )
     
-    env = os.environ.copy()
-    env["PYTHONUNBUFFERED"] = "1"
+    env = _build_subprocess_env()
     yield f"data: [CMD] {' '.join(cmd)}\n\n"
 
     try:
@@ -187,9 +230,7 @@ async def run_crawl_with_filter(
             interactive_crawl=False,
         )
         
-        env = os.environ.copy()
-        env["PYTHONUNBUFFERED"] = "1"
-        env["CRAWL_URL_FILTER_FILE"] = filter_file
+        env = _build_subprocess_env({"CRAWL_URL_FILTER_FILE": filter_file})
         
         yield f"data: [CMD] {' '.join(cmd)}\n\n"
         yield f"data: [INFO] Usando {len(selected_urls)} URL selezionati dal filtro\n\n"
@@ -507,6 +548,7 @@ async def start_chat_server(url: str, ready_timeout: float = 20.0) -> dict:
     _chat_process = await asyncio.create_subprocess_exec(
         *cmd,
         cwd=str(RAG_PIPELINE_DIR),
+        env=_build_subprocess_env(),
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.STDOUT,
         preexec_fn=os.setsid if os.name == "posix" else None,
