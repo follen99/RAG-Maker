@@ -314,7 +314,10 @@
           <span style="font-size:11px;color:var(--text-dim)">Stato del Server:</span>
           <span id="chatServerBadge" style="font-size:10px;padding:3px 6px;border-radius:3px;background:var(--bg-card);border:1px solid var(--border);color:var(--text-dim)">Controllo...</span>
         </div>
-        <button class="btn btn-primary" id="btnToggleChat" onclick="toggleChatServer()" disabled>▶ Avvia Server Chat</button>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-primary" id="btnToggleChat" onclick="toggleChatServer()" disabled style="flex:1">▶ Avvia Server Chat</button>
+          <button class="btn btn-sm" id="btnApiGuide" onclick="showApiGuide()" style="flex:0;padding:9px 12px" title="Guida API">?</button>
+        </div>
       </div>
 
       <div class="section">
@@ -1218,6 +1221,132 @@ function _insertChat(html) {
 }
 
 function removeElement(id) { const el = document.getElementById(id); if (el) el.remove(); }
+
+// ── API Guide Modal ───────────────────────────────────────────────────────────
+function showApiGuide() {
+  const apiUrl = CHAT_API_BASE + '/chat';
+  const curlCommand1 = `curl -X POST "${apiUrl}" \\
+  -H "Content-Type: application/json" \\
+  -d '{"message": "Qual è l'argomento principale?"}'`;
+  
+  const curlCommand1Fixed = `curl -X POST "${apiUrl}" \\
+  -H "Content-Type: application/json" \\
+  -d "{\"message\": \"Qual è l'argomento principale?\"}"`;
+  
+  const curlCommand2 = `curl -X POST "${apiUrl}" \\
+  -H "Content-Type: application/json" \\
+  -d '{"message": "Dammi un riassunto dei principali argomenti"}'`;
+
+  const content = `
+# Contattare l'API di Chat
+
+## Indirizzo Base API
+\`\`\`
+${apiUrl}
+\`\`\`
+
+## Endpoint: POST /chat
+Invia un messaggio alla knowledge base RAG.
+
+### Request (JSON)
+\`\`\`json
+{
+  "message": "La tua domanda qui"
+}
+\`\`\`
+
+### Response (JSON)
+\`\`\`json
+{
+  "answer": "Risposta del modello",
+  "sources": [
+    {
+      "url": "https://example.com/page",
+      "source": "page_title"
+    }
+  ]
+}
+\`\`\`
+
+---
+
+## Esempio con cURL
+
+### ⚠️ Attenzione all'escaping delle virgolette
+
+Se il messaggio contiene apostrofi (come in "l'argomento"), usa le **doppie virgolette** e scappa i caratteri speciali:
+
+\`\`\`bash
+${curlCommand1Fixed}
+\`\`\`
+
+### Messaggio senza apostrofi (più semplice)
+
+Se il messaggio NON contiene apostrofi, puoi usare le virgolette singole:
+
+\`\`\`bash
+${curlCommand2}
+\`\`\`
+
+### Soluzione alternativa: Salva il JSON in un file
+
+Per evitare problemi di quoting, crea un file \`request.json\`:
+
+\`\`\`json
+{
+  "message": "Qual è l'argomento principale?"
+}
+\`\`\`
+
+Poi invialo con:
+
+\`\`\`bash
+curl -X POST "${apiUrl}" \\
+  -H "Content-Type: application/json" \\
+  -d @request.json
+\`\`\`
+
+---
+
+## Usare con Postman
+
+1. **Crea una nuova Request**
+   - Method: \`POST\`
+   - URL: \`${apiUrl}\`
+
+2. **Configura Headers**
+   - Key: \`Content-Type\`
+   - Value: \`application/json\`
+
+3. **Configura Body**
+   - Seleziona tab \`raw\`
+   - Assicurati che il formato sia \`JSON\`
+   - Incolla il seguente corpo:
+   
+   \`\`\`json
+   {
+     "message": "La tua domanda qui"
+   }
+   \`\`\`
+
+4. **Invia la richiesta** cliccando \`Send\`
+
+---
+
+## Note Importanti
+
+- L'indirizzo API può cambiare in base all'ambiente. Usa sempre l'URL mostrato sopra.
+- Il server chat deve essere in esecuzione (**Stato: ● Attivo**)
+- Le risposte includono le fonti utilizzate per la risposta (campo \`sources\`)
+- Le richieste timeout dopo 30 secondi
+- Se il messaggio contiene caractteri speciali (apostrofi, virgolette), usa il metodo con file JSON
+`;
+
+  _setModalShell('📡 Guida API Chat', '');
+  document.getElementById('previewBody').innerHTML = '<div class="modal-md-rendered">' + DOMPurify.sanitize(marked.parse(content)) + '</div>';
+  document.getElementById('previewModal').classList.add('open');
+  modal = { filename: 'API Guide', content: content, isDirty: false, mode: 'view' };
+}
 </script>
 </body>
 </html>
