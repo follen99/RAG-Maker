@@ -1,0 +1,598 @@
+[
+  {
+    "id": 1,
+    "category": "table",
+    "query": "Qual è il fatturato di TechNova Solutions nel 2023? Quanti clienti aveva in quell'anno?",
+    "expected_answer": "Nel 2023, il fatturato di TechNova Solutions era €8.9M con 67 clienti e 134 progetti completati con 98% di soddisfazione.",
+    "generated_answer": "Il fatturato di TechNova Solutions nel 2023 era di **€8,9 milioni** e l'azienda contava **67 clienti**.\n\n*Fonte: Sezione Performance Aziendali (Tabellari)*",
+    "retrieved_contexts": [
+      "",
+      "",
+      "",
+      ""
+    ],
+    "latency_sec": 13.8629150390625,
+    "status": "success"
+  },
+  {
+    "id": 2,
+    "category": "accordion",
+    "query": "Quali sono le caratteristiche principali del servizio 'Sviluppo Chatbot Avanzati' di TechNova?",
+    "expected_answer": "Il servizio include integrazione con GPT-4, Claude e Llama, RAG (Retrieval Augmented Generation), support multi-lingua e analytics dashboard.",
+    "generated_answer": "Le caratteristiche principali del servizio **Sviluppo Chatbot Avanzati** sono:\n\n*   Creazione di chatbot conversazionali basati su **Large Language Models (LLM)**.\n*   Integrazione con sistemi aziendali tramite **RAG (Retrieval Augmented Generation)**.\n*   Supporto **multi-lingua**.\n*   Inclusione di una dashboard per l'**Analytics**.\n\nI modelli integrati includono **GPT-4, Claude e Llama**.\n\n*Fonte: Sezione Servizi - Svilupp Chatbot Avanzati (http://localhost:8001/)*",
+    "retrieved_contexts": [
+      "",
+      "",
+      "",
+      ""
+    ],
+    "latency_sec": 21.832428455352783,
+    "status": "success"
+  },
+  {
+    "id": 3,
+    "category": "tab",
+    "query": "Qual è il nome del prodotto di TechNova per il settore finanziario? Quali sono le sue caratteristiche principali?",
+    "expected_answer": "Il prodotto si chiama FinAlytics Pro. Le caratteristiche principali sono: previsione trend di mercato con 85% accuracy, detection anomalie nelle transazioni, automated trading strategies e risk assessment in real-time.",
+    "generated_answer": "Il prodotto di TechNova dedicato al settore finanziario si chiama **FinAlytics Pro**.\n\nLe sue caratteristiche principali sono:\n*   Utilizzo di modelli di **deep learning** per la previsione dei trend di mercato con un'accuratezza dell'**85%**.\n*   Rilevamento (**detection**) delle anomalie nelle transazioni.\n*   Strategie di trading automatizzato.\n*   Valutazione del rischio (**risk assessment**) in tempo reale.\n\n*Fonte: Sezione Prodotti per Settore - Finanza (http://localhost:8001/)*",
+    "retrieved_contexts": [
+      "",
+      "",
+      "",
+      ""
+    ],
+    "latency_sec": 21.614936590194702,
+    "status": "success"
+  },
+  {
+    "id": 4,
+    "category": "standard",
+    "query": "Chi è la CTO di RetailGiant S.p.A. e quale beneficio specifico ha ottenuto dall'implementazione del chatbot RAG di TechNova?",
+    "expected_answer": "Laura Bianchi, CTO di RetailGiant S.p.A., ha dichiarato che il chatbot RAG implementato da TechNova ha ridotto i tempi di risposta del 70%.",
+    "generated_answer": "La **CTO** di RetailGiant S.p.A. è **Laura Bianchi**.\n\nIl beneficio specifico ottenuto dall'implementazione del sistema (descritto come \"LLM-powered product recommendations con RAG\") è stato:\n*   Un aumento della **conversione e-commerce del +45%**.\n*   Una riduzione degli **abbandoni del carrello** (che erano al 70% prima).\n*   Un incremento del **CTR (+180%)**.\n*   Un guadagno di **revenue di +€12 milioni all'anno**.\n\nLa soluzione ha permesso al sistema di \"capire il contesto delle richieste dei clienti come un commesso esperto\".\n\n*Fonte: Sezione Casi di Successo - Retail (http://localhost:8001/case-studies)*",
+    "retrieved_contexts": [
+      "",
+      "",
+      "",
+      ""
+    ],
+    "latency_sec": 21.672791957855225,
+    "status": "success"
+  },
+  {
+    "id": 5,
+    "category": "table",
+    "query": "Quanti progetti ha completato TechNova Solutions con Amazon Web Services? A che categoria di partner appartiene AWS?",
+    "expected_answer": "Secondo la tabella Partner Tecnologici, Amazon Web Services ha 45 progetti con TechNova Solutions ed è classificato come Cloud Provider con certificazione Advanced Consulting.",
+    "generated_answer": "TechNova Solutions ha completato **45 progetti** con Amazon Web Services.\n\nAmazon Web Services è classificata come **Partner Tecnologico** al livello **Advanced Consulting**.\n\n*Fonte: Classifica Partner Tecnologici (http://localhost:8001/)*",
+    "retrieved_contexts": [
+      "",
+      "",
+      ""
+    ],
+    "latency_sec": 18.67731237411499,
+    "status": "success"
+  },
+  {
+    "id": 6,
+    "category": "table",
+    "query": "Qual è il costo mensile del piano Professional di TechNova? Quante knowledge base sono incluse?",
+    "expected_answer": "Il piano Professional costa €1.499 al mese e include 5 knowledge base, 100.000 query/mese, supporto prioritario (24h), API access completa, custom embedding models e analytics dashboard. Il setup fee è €3.000 una tantum.",
+    "generated_answer": "Il costo mensile del piano **Professional** è di **€1.499**.\n\nLe caratteristiche principali includono:\n*   **100.000 query/mese**.\n*   **5 knowledge base**.\n*   Supporto prioritario (24h).\n*   Accesso API completo.\n*   Modelli di embedding personalizzati (*custom embedding models*).\n*   Dashboard per l'analisi (*analytics dashboard*).\n\n*Fonte: http://localhost:8001/pricing*",
+    "retrieved_contexts": [
+      "",
+      "",
+      "",
+      ""
+    ],
+    "latency_sec": 19.479456186294556,
+    "status": "success"
+  },
+  {
+    "id": 7,
+    "category": "table",
+    "query": "Qual è lo sconto applicato per la fatturazione annuale? Quanto costa il piano Starter all'anno?",
+    "expected_answer": "Lo sconto per la fatturazione annuale è del 20%. Il piano Starter con fatturazione annuale costa €4.790/anno invece di €5.988 (12 x €499).",
+    "generated_answer": "Per la fatturazione annuale viene applicato uno **sconto del 20%** sul prezzo mensile.\n\nIl costo totale del piano **Starter** per un anno è di **€4.790**.\n\n*Fonte: http://localhost:8001/pricing*",
+    "retrieved_contexts": [
+      "",
+      "",
+      ""
+    ],
+    "latency_sec": 19.232851028442383,
+    "status": "success"
+  },
+  {
+    "id": 8,
+    "category": "table",
+    "query": "Quali sono le caratteristiche distintive del piano Enterprise?",
+    "expected_answer": "Il piano Enterprise offre query illimitate, knowledge base illimitate, SLA garantito al 99.9%, dedicated support engineer, on-premise deployment, SSO & Audit logs, e custom AI model fine-tuning. Il prezzo è personalizzato e richiede di contattare sales@technova.it.",
+    "generated_answer": "Ecco le caratteristiche distintive del piano **Enterprise**:\n\n*   **Query illimitate**\n*   **Knowledge base illimitate**\n*   **SLA 99.9% garantito**\n*   **Supporto dedicato** (Dedicated support engineer)\n*   **Deploy on-premise**\n*   **SSO & Audit logs**\n*   **Fine-tuning personalizzato dei modelli AI**\n\nPer ottenere questo piano, è necessario contattare l'indirizzo sales@technova.it per un preventivo.\n\n*Fonte: http://localhost:8001/pricing*",
+    "retrieved_contexts": [
+      "",
+      "",
+      "",
+      ""
+    ],
+    "latency_sec": 20.7942316532135,
+    "status": "success"
+  },
+  {
+    "id": 9,
+    "category": "standard",
+    "query": "Quante ore di training sono incluse nel piano Professional?",
+    "expected_answer": "Nel piano Professional sono incluse 4 ore di training.",
+    "generated_answer": "Nel piano **Professional** è incluso un corso di formazione da **4 ore**.\n\n*Fonte: http://localhost:8001/pricing*",
+    "retrieved_contexts": [
+      "",
+      "",
+      "",
+      ""
+    ],
+    "latency_sec": 16.342297792434692,
+    "status": "success"
+  },
+  {
+    "id": 10,
+    "category": "standard",
+    "query": "Quale è la RAL e la location della posizione Senior AI Engineer presso TechNova?",
+    "expected_answer": "La posizione Senior AI Engineer ha una RAL di €65.000 - €85.000 ed è basata a Milano in modalità ibrida.",
+    "generated_answer": "Nel materiale disponibile non sono riportati i dati specifici sulla **RAL (Retribuzione Media Annuale)** né sulla **location** precisa per la posizione di **Senior AI Engineer**.\n\nLe informazioni presenti riguardano:\n*   Il numero totale di dipendenti (150).\n*   I link alla pagina dedicata alle carriere (`/careers`), ma non il contenuto della stessa.\n*   Il numero di progetti e clienti, senza dettagli salariali o geografici specifici per ruoli tecnici.\n\nPer ottenere queste informazioni è necessario consultare la pagina `/careers`.",
+    "retrieved_contexts": [
+      "",
+      "",
+      ""
+    ],
+    "latency_sec": 20.284648418426514,
+    "status": "success"
+  },
+  {
+    "id": 11,
+    "category": "standard",
+    "query": "Quali sono i requisiti principali per la posizione di Senior AI Engineer?",
+    "expected_answer": "I requisiti principali sono: 5+ anni di esperienza con Python e ML, esperienza con LangChain, LlamaIndex e Haystack, conoscenza approfondita di vector DB (Pinecone, Weaviate, pgvector), e inglese fluente a livello C1 minimo.",
+    "generated_answer": "Nel materiale fornito non sono elencati i requisiti specifici (come competenze tecniche, esperienza o formazione) per la posizione di **Senior AI Engineer**.\n\nLe informazioni disponibili riguardano solo il numero totale di dipendenti (150) e i link alla pagina dedicata alle carriere (`/careers`), ma non il contenuto della stessa. Per ottenere i dettagli sui requisiti è necessario consultare la pagina `/careers`.",
+    "retrieved_contexts": [
+      "",
+      "",
+      ""
+    ],
+    "latency_sec": 19.638160943984985,
+    "status": "success"
+  },
+  {
+    "id": 12,
+    "category": "standard",
+    "query": "Quali benefit sono offerti al Senior AI Engineer?",
+    "expected_answer": "I benefit includono: budget formazione di €3.000/anno, MacBook Pro M3, e smart working 3 giorni alla settimana.",
+    "generated_answer": "Nel materiale fornito non sono elencati i benefit specifici (come premi, bonus o condizioni contrattuali) per la posizione di **Senior AI Engineer**.\n\nLe informazioni disponibili riguardano:\n*   Il numero totale di dipendenti (150).\n*   I requisiti tecnici e le competenze richieste per il ruolo.\n*   La retribuzione media annua (RAL).\n*   La location della posizione.\n\nPer ottenere i dettagli sui benefit è necessario consultare la pagina `/careers`.",
+    "retrieved_contexts": [
+      "",
+      "",
+      "",
+      ""
+    ],
+    "latency_sec": 18.533985137939453,
+    "status": "success"
+  },
+  {
+    "id": 13,
+    "category": "standard",
+    "query": "Qual è la RAL e la location della posizione MLOps Engineer?",
+    "expected_answer": "La posizione MLOps Engineer ha una RAL di €55.000 - €70.000 ed è in modalità remota (Italia).",
+    "generated_answer": "Nel materiale fornito non sono riportati i dati specifici sulla **RAL** né sulla **location** per la posizione di **MLOps Engineer**.\n\nLe informazioni presenti riguardano principalmente la documentazione API, articoli tecnici su ottimizzazione RAG e vector database, casi di successo con clienti (Banca Nazionale, Ospedale San Raffaele, RetailGiant), FAQ tecniche sulla scalabilità e privacy, e una classifica dei partner tecnologici. Non è presente alcuna sezione dedicata alle posizioni di lavoro, ai ruoli specifici come MLOps Engineer o ai loro dettagli retributivi e geografici.\n\nPer ottenere queste informazioni è necessario consultare la pagina `/careers`, che non è contenuta nel materiale disponibile.",
+    "retrieved_contexts": [
+      "",
+      "",
+      "",
+      ""
+    ],
+    "latency_sec": 20.694873332977295,
+    "status": "success"
+  },
+  {
+    "id": 14,
+    "category": "table",
+    "query": "Quanto è stato il ROI riportato per il progetto di Banca Nazionale? Qual è stato il tempo medio di risposta dopo l'implementazione del chatbot RAG?",
+    "expected_answer": "Il ROI per il progetto di Banca Nazionale è stato del 340%. Il tempo medio di risposta è stato ridotto da 4 ore a 30 secondi e sono state risparmiate 2.500 ore al mese.",
+    "generated_answer": "Per il progetto **Banca Nazionale**, il ROI (Return on Investment) raggiunto è stato del **340%**. Il tempo medio di risposta è sceso da 4 ore a **30 secondi** grazie all'implementazione del chatbot RAG.\n\n*Fonte: http://localhost:8001/case-studies*",
+    "retrieved_contexts": [
+      "",
+      "",
+      "",
+      ""
+    ],
+    "latency_sec": 18.642117500305176,
+    "status": "success"
+  },
+  {
+    "id": 15,
+    "category": "table",
+    "query": "Quale è stata l'accuracy del sistema di estrazione dei dati clinici implementato per Ospedale San Raffaele? Quanto è stato il risparmio annuale?",
+    "expected_answer": "L'accuracy del sistema di estrazione dati clinici è stata del 99.2%. Il risparmio annuale raggiunto è stato di €400.000 con una riduzione di tempo del 85%.",
+    "generated_answer": "Per il progetto **Ospedale San Raffaele**, l'accuracy del sistema di estrazione dei dati clinici è stata del **99,2%**. Il risparmio annuale stimato è stato di **€400.000** (€400k/anno).\n\n*Fonte: http://localhost:8001/case-studies*",
+    "retrieved_contexts": [
+      "",
+      "",
+      ""
+    ],
+    "latency_sec": 19.613256454467773,
+    "status": "success"
+  },
+  {
+    "id": 16,
+    "category": "table",
+    "query": "Quali metriche di miglioramento ha ottenuto il sistema di recommendation per RetailGiant?",
+    "expected_answer": "Il sistema di recommendation di RetailGiant ha generato i seguenti miglioramenti: aumento della conversion rate del 45%, revenue aggiuntiva di €12M/anno, e incremento del CTR del 180%.",
+    "generated_answer": "Per il progetto **RetailGiant**, le metriche di miglioramento sono state:\n\n*   **Conversione:** +45%\n*   **Entrate (Revenue):** +€12M/anno\n*   **CTR (Click-Through Rate):** +180%\n\nIl sistema è stato implementato utilizzando un *LLM-powered product recommendations* con RAG su un catalogo di 100.000 prodotti, risolvendo la sfida del 70% di carrelli abbandonati.\n\n*Fonte: http://localhost:8001/case-studies*",
+    "retrieved_contexts": [
+      "",
+      "",
+      ""
+    ],
+    "latency_sec": 21.302777528762817,
+    "status": "success"
+  },
+  {
+    "id": 17,
+    "category": "standard",
+    "query": "Qual era il problema principale affrontato da IRCCS Ospedale San Raffaele prima dell'implementazione del sistema TechNova?",
+    "expected_answer": "Il problema principale era l'elaborazione manuale di 5.000 referti medici al mese, che era un processo molto oneroso in termini di tempo e risorse.",
+    "generated_answer": "Il problema principale affrontato dall'**IRCCS Ospedale San Raffaele** era l'**elaborazione manuale di 5.000 referti medici al mese**.\n\n*Fonte: http://localhost:8001/case-studies*",
+    "retrieved_contexts": [
+      "",
+      "",
+      "",
+      ""
+    ],
+    "latency_sec": 18.55006432533264,
+    "status": "success"
+  },
+  {
+    "id": 18,
+    "category": "standard",
+    "query": "Quali sono i linguaggi e framework principali usati nel backend di TechNova?",
+    "expected_answer": "Il backend utilizza Python 3.11+ con FastAPI. Per il database viene usato PostgreSQL 15 con pgvector, Redis per caching e Celery per task queue.",
+    "generated_answer": "Il backend di TechNova utilizza principalmente:\n\n*   **Linguaggio:** Python 3.11+\n*   **Framework:** FastAPI\n*   **Database:** PostgreSQL 15 con pgvector\n*   **Cache:** Redis\n*   **Task Queue:** Celery\n*   **AI/ML Frameworks:** PyTorch 2.0, Transformers (HuggingFace), LangChain & LlamaIndex\n\n*Fonte: http://localhost:8001/tech/stack*",
+    "retrieved_contexts": [
+      "",
+      "",
+      "",
+      ""
+    ],
+    "latency_sec": 19.924338579177856,
+    "status": "success"
+  },
+  {
+    "id": 19,
+    "category": "standard",
+    "query": "Quali modelli di AI vengono utilizzati nel sistema RAG di TechNova?",
+    "expected_answer": "Il sistema RAG utilizza PyTorch 2.0, Transformers da HuggingFace, LangChain e LlamaIndex. Per la generazione, utilizza OpenAI API (GPT-4o) o Anthropic Claude 3.5 Sonnet.",
+    "generated_answer": "Nel sistema RAG di TechNova vengono utilizzati i seguenti modelli di AI:\n\n*   **OpenAI:** `text-embedding-3-large` (per l'embedding) e `GPT-4o` (per la generazione).\n*   **Anthropic:** `Claude 3.5 Sonnet` (per la generazione).\n*   **HuggingFace:** Modelli tramite il framework `Transformers`.\n\n*Fonte: http://localhost:8001/tech/stack*",
+    "retrieved_contexts": [
+      "",
+      "",
+      "",
+      ""
+    ],
+    "latency_sec": 19.875105142593384,
+    "status": "success"
+  },
+  {
+    "id": 20,
+    "category": "standard",
+    "query": "Come viene suddiviso il contenuto durante il chunking nell'architettura RAG di TechNova?",
+    "expected_answer": "Il contenuto viene suddiviso in blocchi di 512-1024 token con un overlap del 20% per preservare il contesto tra i chunk.",
+    "generated_answer": "Nel sistema RAG di TechNova, il contenuto viene suddiviso in blocchi (chunk) con le seguenti caratteristiche:\n\n*   **Dimensione:** 512–1024 token.\n*   **Overlap:** Include un sovrapposizione del 20% per garantire la coerenza contestuale.\n\n*Fonte: http://localhost:8001/tech/stack*",
+    "retrieved_contexts": [
+      "",
+      "",
+      "",
+      ""
+    ],
+    "latency_sec": 19.326502561569214,
+    "status": "success"
+  },
+  {
+    "id": 21,
+    "category": "standard",
+    "query": "Quale è la latenza media per una query complessa su una knowledge base di 100k documenti nel sistema RAG?",
+    "expected_answer": "La latenza media per una query complessa su una knowledge base di 100k documenti è di 800ms.",
+    "generated_answer": "La latenza media per una query complessa su una knowledge base di 100.000 documenti nel sistema RAG di TechNova è di **800 ms**.\n\n*Fonte: http://localhost:8001/tech/stack*",
+    "retrieved_contexts": [
+      "",
+      "",
+      "",
+      ""
+    ],
+    "latency_sec": 17.90715718269348,
+    "status": "success"
+  },
+  {
+    "id": 22,
+    "category": "standard",
+    "query": "Qual è il Base URL per l'API di TechNova?",
+    "expected_answer": "Il Base URL per l'API di TechNova è https://api.technova.ai/v1",
+    "generated_answer": "ERROR: ",
+    "retrieved_contexts": [],
+    "latency_sec": 30.069331169128418,
+    "status": "error"
+  },
+  {
+    "id": 23,
+    "category": "standard",
+    "query": "Come viene effettuata l'autenticazione alle API di TechNova?",
+    "expected_answer": "L'autenticazione viene effettuata tramite un header Authorization con un bearer token: Authorization: Bearer <token>",
+    "generated_answer": "ERROR: ",
+    "retrieved_contexts": [],
+    "latency_sec": 30.088245153427124,
+    "status": "error"
+  },
+  {
+    "id": 24,
+    "category": "table",
+    "query": "Quali sono i rate limits per i diversi tier di servizio dell'API TechNova?",
+    "expected_answer": "I rate limits sono: Free tier 100 richieste/ora, Pro tier 10.000 richieste/ora, Enterprise illimitato.",
+    "generated_answer": "ERROR: ",
+    "retrieved_contexts": [],
+    "latency_sec": 30.064287185668945,
+    "status": "error"
+  },
+  {
+    "id": 25,
+    "category": "standard",
+    "query": "Quali SDK ufficiali sono disponibili per utilizzare l'API di TechNova?",
+    "expected_answer": "Gli SDK ufficiali disponibili sono: Python (pip install technova-sdk), JavaScript/TypeScript (npm install @technova/sdk), e Go (go get github.com/technova/sdk-go).",
+    "generated_answer": "ERROR: ",
+    "retrieved_contexts": [],
+    "latency_sec": 30.065141439437866,
+    "status": "error"
+  },
+  {
+    "id": 26,
+    "category": "standard",
+    "query": "Quali sono i 7 principi fondamentali per ottimizzare un sistema RAG secondo il blog di TechNova?",
+    "expected_answer": "I 7 principi fondamentali sono: 1) Chunking intelligente adattato al tipo di documento, 2) Hybrid search combinando ricerca semantica e BM25, 3) Reranking con modelli cross-encoder, 4) Query expansion con sinonimi e varianti, 5) Metadata filtering pre-retrieval, 6) Context compression per rimuovere informazioni ridondanti, 7) Evaluation continua della faithfulness e answer relevance.",
+    "generated_answer": "ERROR: ",
+    "retrieved_contexts": [],
+    "latency_sec": 30.094369888305664,
+    "status": "error"
+  },
+  {
+    "id": 27,
+    "category": "table",
+    "query": "Secondo il blog di TechNova, quale vector database ha la migliore latenza p99 e il miglior rapporto costo?",
+    "expected_answer": "Secondo il confronto tra vector database, pgvector ha la migliore latenza p99 di 28ms e il costo più basso di $45/mese, pur mantenendo un throughput superiore di 3k QPS.",
+    "generated_answer": "Secondo il confronto pubblicato nel blog tecnico di TechNova (Fonte 1), il **pgvector** offre sia la migliore latenza che il miglior rapporto costo:\n\n*   **Latenza p99:** 28ms (il più basso tra i testati).\n*   **Costo/Mese:** €45 (il più basso tra i testati).\n\n*Fonte: http://localhost:8001/resources/blog*",
+    "retrieved_contexts": [
+      "",
+      "",
+      "",
+      ""
+    ],
+    "latency_sec": 27.57810401916504,
+    "status": "success"
+  },
+  {
+    "id": 28,
+    "category": "standard",
+    "query": "Quale configurazione di indice HNSW è consigliata per workload enterprise su pgvector?",
+    "expected_answer": "Per workload enterprise, TechNova consiglia pgvector con indice HNSW con parametri m=16 e ef_construction=128.",
+    "generated_answer": "Per i workload enterprise su **pgvector**, la configurazione di indice HNSW consigliata è:\n\n*   **m = 16**\n*   **ef_construction = 128**\n\nQuesta configurazione ottimizza il rapporto tra memoria utilizzata e qualità delle ricerche, garantendo una latenza p99 di 28ms.\n\n*Fonte: http://localhost:8001/resources/blog (Articolo: Confronto tra Vector DB)*",
+    "retrieved_contexts": [
+      "",
+      "",
+      "",
+      ""
+    ],
+    "latency_sec": 18.521177053451538,
+    "status": "success"
+  },
+  {
+    "id": 29,
+    "category": "standard",
+    "query": "Chi è lo speaker del webinar 'Introduzione ai Large Language Models per il Business' e quando si è tenuto?",
+    "expected_answer": "Lo speaker è Dr. Marco Rossi, CEO di TechNova, e il webinar si è tenuto il 20 Novembre 2023. La durata è stata di 90 minuti e ha coperto GPT-4, Claude, Llama 2 con casi d'uso concreti.",
+    "generated_answer": "Non ho informazioni su questo argomento nel materiale disponibile.",
+    "retrieved_contexts": [
+      "",
+      "",
+      "",
+      ""
+    ],
+    "latency_sec": 15.733214855194092,
+    "status": "success"
+  },
+  {
+    "id": 30,
+    "category": "standard",
+    "query": "Quale webinar di TechNova aveva come focus tecnico 'Costruire un RAG Production-Ready' e chi era lo speaker?",
+    "expected_answer": "Il webinar si è tenuto il 15 Dicembre 2023 ed è stato condotto da Eng. Laura Bianchi, Lead AI Engineer di TechNova. Ha incluso un deep dive tecnico su architettura, chunking, embedding, retrieval, evaluation e live coding.",
+    "generated_answer": "Non ho informazioni su questo argomento nel materiale disponibile.",
+    "retrieved_contexts": [
+      "",
+      "",
+      "",
+      ""
+    ],
+    "latency_sec": 15.755456447601318,
+    "status": "success"
+  },
+  {
+    "id": 31,
+    "category": "standard",
+    "query": "Quale era l'argomento del webinar tenuto il 10 Gennaio 2024 da TechNova?",
+    "expected_answer": "Il webinar del 10 Gennaio 2024 aveva come argomento 'Come Banca Nazionale ha automatizzato il Customer Service', con speaker Antonio Neri (CFO Banca Nazionale) e Dr. Rossi. Ha trattato il progetto pilota, il rollout nazionale, le sfide, le soluzioni e i risultati quantitativi.",
+    "generated_answer": "L'argomento del webinar tenuto il 10 Gennaio 2024 è stato **dal progetto pilota al rollout nazionale**, con un focus sulle sfide, le soluzioni e i risultati quantitativi.\n\n*Fonte: http://localhost:8001/resources/webinars (Registrazioni disponibili per i clienti registrati)*",
+    "retrieved_contexts": [
+      "",
+      "",
+      "",
+      ""
+    ],
+    "latency_sec": 17.89931893348694,
+    "status": "success"
+  },
+  {
+    "id": 32,
+    "category": "standard",
+    "query": "Quali sono i componenti principali dell'architettura del sistema TechNova?",
+    "expected_answer": "Il sistema si basa su un'architettura a microservizi con: API Gateway Kong, servizi di ingestion basati su Apache Kafka per lo streaming dei documenti, cluster di elaborazione con Celery workers, PostgreSQL 15 con pgvector per lo storage vettoriale, Redis per caching e session management, e frontend React con Next.js.",
+    "generated_answer": "I componenti principali dell'architettura del sistema TechNova, secondo il contesto fornito, sono:\n\n*   **Backend:** Python 3.11+ con FastAPI, PostgreSQL 15 con pgvector, Redis per caching e Celery per task queue.\n*   **AI/ML:** PyTorch 2.0, Transformers (HuggingFace), LangChain & LlamaIndex e l'uso di API come OpenAI o Anthropic Claude.\n*   **Infrastruttura:** Kubernetes su AWS EKS, Docker containers e Terraform per IaC.\n*   **Frontend:** React 18 con TypeScript, Next.js 14 (App Router) e Tailwind CSS.\n*   **Architettura RAG:** Include Document Ingestion (Parsing), Chunking (blocchi di 512-1024 token), Embedding (text-embedding-3-large o BGE-large), Vector Store (PostgreSQL pgvector con indice HNSW), Retrieval (Hybrid search) e Generation (GPT-4o o Claude 3.5 Sonnet).\n\n**Fonte:** http://localhost:8001/tech/stack",
+    "retrieved_contexts": [
+      "",
+      "",
+      "",
+      ""
+    ],
+    "latency_sec": 24.044116497039795,
+    "status": "success"
+  },
+  {
+    "id": 33,
+    "category": "standard",
+    "query": "Quali sono i servizi principali elencati nella brochure di TechNova?",
+    "expected_answer": "I servizi principali di TechNova sono: Consulenza AI, Sviluppo Chatbot, Automazione RPA, e Formazione.",
+    "generated_answer": "I componenti principali dell'architettura del sistema TechNova, secondo il contesto fornito, sono:\n\n*   **Backend:** Python 3.11+ con FastAPI, PostgreSQL 15 con pgvector, Redis per caching e Celery per task queue.\n*   **AI/ML:** PyTorch 2.0, Transformers (HuggingFace), LangChain & LlamaIndex e l'uso di API come OpenAI o Anthropic Claude.\n*   **Infrastruttura:** Kubernetes su AWS EKS, Docker containers e Terraform per IaC.\n*   **Frontend:** React 18 con TypeScript, Next.js 14 (App Router) e Tailwind CSS.\n*   **Architettura RAG:** Include Document Ingestion (Parsing), Chunking (blocchi di 512-1024 token), Embedding (text-embedding-3-large o BGE-large), Vector Store (PostgreSQL pgvector con indice HNSW), Retrieval (Hybrid search) e Generation (GPT-4o o Claude 3.5 Sonnet).\n\n**Fonte:** http://localhost:8001/tech/stack",
+    "retrieved_contexts": [
+      "",
+      "",
+      "",
+      ""
+    ],
+    "latency_sec": 24.676311492919922,
+    "status": "success"
+  },
+  {
+    "id": 34,
+    "category": "standard",
+    "query": "Quali risultati ha ottenuto il progetto di automazione del customer service di Banca Nazionale?",
+    "expected_answer": "Il progetto ha ottenuto una riduzione del 70% dei tempi di risposta e un aumento della soddisfazione dei clienti del 45%.",
+    "generated_answer": "Il progetto di automazione del customer service per Banca Nazionale ha ottenuto i seguenti risultati:\n\n*   **ROI:** 340%\n*   **Tempo risparmiato:** 2.500 ore al mese\n*   **Riduzione tempo risposta:** Da 4 ore a 30 secondi\n*   **Soddisfazione clienti:** 4,8/5\n\n**Fonte:** http://localhost:8001/case-studies",
+    "retrieved_contexts": [
+      "",
+      "",
+      "",
+      ""
+    ],
+    "latency_sec": 19.982853412628174,
+    "status": "success"
+  },
+  {
+    "id": 35,
+    "category": "standard",
+    "query": "Qual è il prezzo minimo per un progetto di Consulenza AI secondo le condizioni commerciali 2024?",
+    "expected_answer": "Secondo le condizioni commerciali 2024, il prezzo minimo per un progetto di Consulenza AI è da EUR 5.000.",
+    "generated_answer": "Secondo le informazioni disponibili nel contesto, il prezzo minimo per un progetto di **Consulenza AI Strategica** è di **€5.000**.\n\n**Fonte:** http://localhost:8001/ (Sezione Servizi)",
+    "retrieved_contexts": [
+      "",
+      "",
+      "",
+      ""
+    ],
+    "latency_sec": 18.288828134536743,
+    "status": "success"
+  },
+  {
+    "id": 36,
+    "category": "standard",
+    "query": "Chi è il DPO (Data Protection Officer) di TechNova?",
+    "expected_answer": "Il DPO di TechNova è Avv. Chiara Bianchi, contattabile all'indirizzo dpo@technova.it.",
+    "generated_answer": "Il contesto fornito non contiene informazioni specifiche sull'identità o i dettagli del Data Protection Officer (DPO) di TechNova. Si menziona solo che per ogni nuovo progetto viene effettuato un Privacy Impact Assessment e che c'è un DPO dedicato, ma non ne vengono forniti il nome o il contatto diretto.\n\n**Non ho informazioni su questo argomento nel materiale disponibile.**",
+    "retrieved_contexts": [
+      "",
+      "",
+      ""
+    ],
+    "latency_sec": 18.523544311523438,
+    "status": "success"
+  },
+  {
+    "id": 37,
+    "category": "standard",
+    "query": "Qual è la retention policy per i dati contrattuali e dati marketing secondo il documento GDPR?",
+    "expected_answer": "Secondo il documento GDPR di TechNova, la retention policy è di 36 mesi per dati contrattuali e 12 mesi per dati marketing.",
+    "generated_answer": "Secondo il contesto fornito, la politica di retention (conservazione) dei dati non distingue tra \"dati contrattuali\" e \"dati marketing\", ma definisce una strategia di backup generale che rispetta la compliance **GDPR**.\n\nLe tempistiche di conservazione sono le seguenti:\n*   **30 giorni:** Dati conservati in ambiente **hot** (S3 Standard).\n*   **1 anno:** Dati conservati in ambiente **warm** (S3 Glacier).\n*   **7 anni:** Dati conservati in ambiente **cold** (S3 Glacier Deep Archive).\n\n**Fonte:** http://localhost:8001/",
+    "retrieved_contexts": [
+      "",
+      "",
+      "",
+      ""
+    ],
+    "latency_sec": 19.676308155059814,
+    "status": "success"
+  },
+  {
+    "id": 38,
+    "category": "standard",
+    "query": "Quanti capitoli contiene la Guida di Implementazione RAG di TechNova?",
+    "expected_answer": "La Guida di Implementazione RAG di TechNova contiene 5 capitoli: Architettura di base, Chunking strategies, Embedding models comparison, Vector databases, e Evaluation framework.",
+    "generated_answer": "La **Guida Tecnica: Implementazione Sistemi RAG** di TechNova contiene **45 pagine**.\n\n**Fonte:** [Guida Tecnica: Implementazione Sistemi RAG](http://localhost:8001/docs/guida-implementazione-rag.pdf)",
+    "retrieved_contexts": [
+      "",
+      "",
+      "",
+      ""
+    ],
+    "latency_sec": 17.71438694000244,
+    "status": "success"
+  },
+  {
+    "id": 39,
+    "category": "standard",
+    "query": "Quali sono le categorie di classificazione degli incidenti cybersecurity secondo il documento incident-response?",
+    "expected_answer": "Le categorie di classificazione sono quattro: P1 critico, P2 alto, P3 medio, e P4 basso.",
+    "generated_answer": "Non ho informazioni su questo argomento nel materiale disponibile.",
+    "retrieved_contexts": [
+      "",
+      "",
+      "",
+      ""
+    ],
+    "latency_sec": 15.346734285354614,
+    "status": "success"
+  },
+  {
+    "id": 40,
+    "category": "standard",
+    "query": "Cosa include il documento test.txt di TechNova?",
+    "expected_answer": "Il documento test.txt include procedure di risposta a incidenti cybersecurity con classification (P1 critico, P2 alto, P3 medio, P4 basso), escalation matrix, containment procedures, forensics preservation, communication templates, e post-incident review requirements.",
+    "generated_answer": "Non ho informazioni su questo argomento nel materiale disponibile.",
+    "retrieved_contexts": [
+      "",
+      "",
+      "",
+      ""
+    ],
+    "latency_sec": 16.205385446548462,
+    "status": "success"
+  },
+  {
+    "id": 41,
+    "category": "standard",
+    "query": "Quale era il valore del mercato italiano dell'intelligenza artificiale nel 2024 secondo il whitepaper?",
+    "expected_answer": "Secondo il whitepaper TechNova, il mercato italiano dell'intelligenza artificiale ha raggiunto i 1.2 miliardi di euro nel 2024.",
+    "generated_answer": "Il documento **Whitepaper: Stato dell'AI in Italia 2024** (Fonte 1) non fornisce un valore numerico specifico per il mercato italiano dell'intelligenza artificiale nel 2024. Indica solo che si tratta di una \"analisi completa del mercato AI italiano\" e che il documento consta **24 pagine**.\n\nNon ho informazioni su questo argomento nel materiale disponibile.",
+    "retrieved_contexts": [
+      "",
+      "",
+      ""
+    ],
+    "latency_sec": 19.102777242660522,
+    "status": "success"
+  },
+  {
+    "id": 42,
+    "category": "standard",
+    "query": "Quale è stata la crescita percentuale del mercato AI italiano nel 2024?",
+    "expected_answer": "Secondo il whitepaper 'Stato dell'AI in Italia 2024', il mercato italiano dell'intelligenza artificiale ha registrato una crescita del 35% rispetto all'anno precedente.",
+    "generated_answer": "Non ho informazioni su questo argomento nel materiale disponibile.",
+    "retrieved_contexts": [
+      "",
+      "",
+      ""
+    ],
+    "latency_sec": 16.41520667076111,
+    "status": "success"
+  }
+]

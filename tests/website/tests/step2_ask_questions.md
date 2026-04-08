@@ -35,8 +35,15 @@ Creare uno script Python `tests/website/tests/test_runner.py` che funga da utent
 5. **Gestione Errori:**
    - Inserisci un blocco `try-except` intorno alla chiamata RAG. Se fallisce o va in timeout, salva "ERROR" in `generated_answer` per non bloccare l'intero ciclo.
 
+6. **Esempio di richiesta curl:**
+```bash
+curl -X POST "http://127.0.0.1:8080/api/chat" \
+  -H "Content-Type: application/json" \
+  -d '{"message": "Dammi un riassunto dei principali argomenti"}'
+```
+
+**Attenzione**: tieni presente che ogni domanda richiede un tempo di risposta di circa 4-5 secondi, quindi eseguire l'intero dataset potrebbe richiedere tempo. Per testare rapidamente, puoi limitarti ai primi 2 elementi del dataset. Implementa dei meccanismi adeguati nello script finale per gestire questo aspetto, e salva i risultati man mano che vengono generati, in modo da non perdere dati in caso di interruzioni. Tieni traccia delle domande già processate e di quelle in sospeso, magari con un file di log o un checkpointing periodico.
+Fai in modo che lo script sia generico e riutilizzabile anche per futuri dataset o modifiche alla pipeline RAG, mantenendo una buona organizzazione del codice e una chiara separazione delle responsabilità tra le funzioni.
+
 ## Output Atteso
 Scrivi il codice di `tests/test_runner.py`. Dopo averlo scritto, esegui un test con i primi 2 elementi del dataset per verificare che l'integrazione con il modulo RAG funzioni correttamente.
-
-
-// leggi il file #file:step2_ask_questions.md e esegui tutti gli steps richiesti.
