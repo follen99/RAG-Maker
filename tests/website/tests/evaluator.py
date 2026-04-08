@@ -1,0 +1,329 @@
+#!/usr/bin/env python3
+"""
+evaluator.py — LLM-as-a-Judge Evaluator per RAG Results
+
+Questo script legge i risultati del test runner (run_latest.json) e usa Google Gemini
+per valutare la qualità delle risposte del RAG con metriche LLM-as-a-Judge.
+
+Usa la configurazione da .env per la chiave API e il modello.
+
+Uso:
+    python evaluator.py [--limit N] [--resume]
+
+Opzioni:
+    --limit N      Valuta solo i primi N risultati (default: tutti)
+    --resume       Riprendi da un checkpoint precedente
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import re
+import sys
+from dataclasses import dataclass, field, asdict
+from pathlib import Path
+from typing import Any, Optional
+from collections import defaultdict
+
+import google.generativeai as genai
+from dotenv import load_dotenv
+import os
+from tqdm import tqdm
+
+# ─────────────────────────────────────────────────────────────────────────────
+# CONFIGURAZIONE
+# ─────────────────────────────────────────────────────────────────────────────
+
+logger = logging.getLogger(__name__)
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s - %(levelname)s - %(message)s"
+)
+
+SCRIPT_DIR = Path(__file__).parent
+RESULTS_DIR = SCRIPT_DIR / "results"
+RESULTS_FILE = RESULTS_DIR / "run_latest.json"
+EVALUATED_FILE = RESULTS_DIR / "run_latest_evaluated.json"
+CHECKPOINT_FILE = RESULTS_DIR / ".checkpoint_eval.json"
+
+# Load environment variables
+load_dotenv(SCRIPT_DIR / ".env")
+
+GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY", "").strip()
+LLM_MODEL = os.getenv("LLM_MODEL", "gemini-2.0-flash").strip()
+EVALUATION_TEMPERATURE = float(os.getenv("EVALUATION_TEMPERATURE", "0.7"))
+EVALUATION_TOP_P = float(os.getenv("EVALUATION_TOP_P", "0.95"))
+
+if not GOOGLE_API_KEY or GOOGLE_API_KEY == "your_google_api_key_here":
+    logger.error("❌ GOOGLE_API_KEY non configurata in .env!")
+    logger.error("   Per ottenere una chiave: https://ai.google.dev/")
+    sys.exit(1)
+
+# Configure Google Generative AI
+genai.configure(api_key=GOOGLE_API_KEY)
+logger.info(f"✓ Google API configurata con modello: {LLM_MODEL}")
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# DATA CLASSES
+# ─────────────────────────────────────────────────────────────────────────────
+
+@dataclass
+class EvaluationScore:
+    answer_correctness: int
+    context_relevance: int
+
+
+@dataclass
+class CheckpointData:
+    evaluated_indices: list[int] = field(default_factory=list)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# EVALUATION FUNCTIONS
+# ─────────────────────────────────────────────────────────────────────────────
+
+def extract_json_from_text(text: str) -> dict | None:
+    """
+    Estrae il primo JSON valido da un testo, gestendo extra text dal modello.
+    Usa regex per trovare pattern {...} e JSON decode per validare.
+    """
+    # Prova a trovare blocchi JSON con regex
+    json_pattern = r'\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}'
+    matches = re.findall(json_pattern, text)
+    
+    for match in matches:
+        try:
+            return json.loads(match)
+        except json.JSONDecodeError:
+            continue
+    
+    return None
+
+
+def evaluate_result(item: dict) -> EvaluationScore | None:
+    """
+    Valuta un singolo risultato usando Google Gemini.
+    
+    Restituisce EvaluationScore con:
+    - answer_correctness (1-5): accuratezza della risposta
+    - context_relevance (1-5): rilevanza dei contesti recuperati
+    """
+    query = item.get("query", "")
+    expected_answer = item.get("expected_answer", "")
+    generated_answer = item.get("generated_answer", "")
+    retrieved_contexts = item.get("retrieved_contexts", [])
+    
+    contexts_text = "\n".join(retrieved_contexts) if retrieved_contexts else "Nessun contesto recuperato"
+    
+    prompt = f"""Sei un valutatore esperto di qualità per sistemi RAG (Retrieval-Augmented Generation).
+
+Valuta la seguente risposta generata da un sistema RAG.
+
+=== QUERY ORIGINALE ===
+{query}
+
+=== RISPOSTA ATTESA (GOLDEN STANDARD) ===
+{expected_answer}
+
+=== RISPOSTA GENERATA DAL RAG ===
+{generated_answer}
+
+=== CONTESTI RECUPERATI ===
+{contexts_text}
+
+=== TASK DI VALUTAZIONE ===
+Valuta la qualità della risposta generata su due dimensioni:
+
+1. **answer_correctness** (1-5): Quanto la risposta generata è accurata e completa rispetto alla risposta attesa?
+   - 5: Completamente accurata e comprensiva
+   - 4: Molto accurata con informazioni corrette
+   - 3: Parzialmente accurata con alcune lacune
+   - 2: Parzialmente accurata ma con imprecisioni significative
+   - 1: Completamente inaccurata o irrilevante
+
+2. **context_relevance** (1-5): Quanto i contesti recuperati contengono le informazioni necessarie per rispondere?
+   - 5: Tutti i contesti sono altamente rilevanti e sufficienti
+   - 4: Contesti principalmente rilevanti con informazioni utili
+   - 3: Alcuni contesti rilevanti ma incompleti
+   - 2: Contesti parzialmente rilevanti con rumore
+   - 1: Contesti irrilevanti o assenti
+
+=== OUTPUT ===
+Rispondi ESCLUSIVAMENTE con un JSON valido (senza testo aggiuntivo):
+{{"answer_correctness": <numero>, "context_relevance": <numero>}}
+"""
+    
+    try:
+        model = genai.GenerativeModel(LLM_MODEL)
+        response = model.generate_content(
+            prompt,
+            generation_config=genai.types.GenerationConfig(
+                temperature=EVALUATION_TEMPERATURE,
+                top_p=EVALUATION_TOP_P,
+                max_output_tokens=200,
+            )
+        )
+        
+        response_text = response.text.strip()
+        
+        # Estrai JSON dalla risposta
+        parsed = extract_json_from_text(response_text)
+        
+        if not parsed:
+            logger.warning(f"⚠️ Non riuscito a parsare JSON: {response_text[:100]}")
+            return None
+        
+        score = EvaluationScore(
+            answer_correctness=int(parsed.get("answer_correctness", 0)),
+            context_relevance=int(parsed.get("context_relevance", 0))
+        )
+        
+        # Valida range
+        if not (1 <= score.answer_correctness <= 5 and 1 <= score.context_relevance <= 5):
+            logger.warning(f"⚠️ Score fuori range: {score}")
+            return None
+        
+        return score
+        
+    except Exception as e:
+        logger.error(f"❌ Errore nella valutazione: {e}")
+        return None
+
+
+def load_checkpoint() -> CheckpointData:
+    """Carica il checkpoint di valutazione precedente."""
+    if CHECKPOINT_FILE.exists():
+        try:
+            with open(CHECKPOINT_FILE, "r") as f:
+                data = json.load(f)
+                return CheckpointData(evaluated_indices=data.get("evaluated_indices", []))
+        except Exception as e:
+            logger.warning(f"⚠️ Impossibile caricare checkpoint: {e}")
+    return CheckpointData()
+
+
+def save_checkpoint(checkpoint: CheckpointData):
+    """Salva il checkpoint di valutazione."""
+    with open(CHECKPOINT_FILE, "w") as f:
+        json.dump(asdict(checkpoint), f, indent=2)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# MAIN
+# ─────────────────────────────────────────────────────────────────────────────
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--limit", type=int, default=None, help="Valuta solo i primi N risultati")
+    parser.add_argument("--resume", action="store_true", help="Riprendi da un checkpoint precedente")
+    args = parser.parse_args()
+    
+    # Carica dati originali
+    if not RESULTS_FILE.exists():
+        logger.error(f"❌ File non trovato: {RESULTS_FILE}")
+        sys.exit(1)
+    
+    with open(RESULTS_FILE, "r", encoding="utf-8") as f:
+        results = json.load(f)
+    
+    logger.info(f"📊 Caricati {len(results)} risultati da valutare")
+    
+    # Carica checkpoint se richiesto
+    checkpoint = CheckpointData()
+    if args.resume:
+        checkpoint = load_checkpoint()
+        logger.info(f"✓ Ripresa da checkpoint: {len(checkpoint.evaluated_indices)} già valutati")
+    
+    # Limita se richiesto
+    if args.limit:
+        results = results[:args.limit]
+        logger.info(f"📍 Limitato a {args.limit} risultati")
+    
+    # Valuta risultati
+    evaluated_indices = set(checkpoint.evaluated_indices)
+    
+    for idx, item in enumerate(tqdm(results, desc="Valutazione in corso")):
+        if idx in evaluated_indices:
+            logger.debug(f"⊘ Item {idx} già valutato, saltato")
+            continue
+        
+        score = evaluate_result(item)
+        
+        if score:
+            item["evaluation"] = {
+                "answer_correctness": score.answer_correctness,
+                "context_relevance": score.context_relevance
+            }
+            evaluated_indices.add(idx)
+            checkpoint.evaluated_indices = list(evaluated_indices)
+            save_checkpoint(checkpoint)
+        else:
+            logger.warning(f"⚠️ Valutazione fallita per item {idx}")
+            item["evaluation"] = None
+    
+    # Salva risultati valutati
+    with open(EVALUATED_FILE, "w", encoding="utf-8") as f:
+        json.dump(results, f, indent=2, ensure_ascii=False)
+    
+    logger.info(f"✓ Risultati salvati in {EVALUATED_FILE}")
+    
+    # Calcola e stampa statistiche
+    print_statistics(results)
+
+
+def print_statistics(results: list[dict]):
+    """Calcola e stampa statistiche di valutazione."""
+    print("\n" + "="*70)
+    print("📈 RAPPORTO DI VALUTAZIONE")
+    print("="*70)
+    
+    # Filtra solo risultati valutati
+    evaluated = [r for r in results if r.get("evaluation")]
+    
+    if not evaluated:
+        print("❌ Nessun risultato valutato")
+        return
+    
+    print(f"\n✓ Risultati valutati: {len(evaluated)}/{len(results)}")
+    
+    # Metriche globali
+    correctness_scores = [r["evaluation"]["answer_correctness"] for r in evaluated]
+    relevance_scores = [r["evaluation"]["context_relevance"] for r in evaluated]
+    latencies = [r.get("latency_sec", 0) for r in evaluated]
+    
+    avg_correctness = sum(correctness_scores) / len(correctness_scores)
+    avg_relevance = sum(relevance_scores) / len(relevance_scores)
+    avg_latency = sum(latencies) / len(latencies) if latencies else 0
+    
+    print(f"\n📊 MEDIE COMPLESSIVI:")
+    print(f"   Answer Correctness: {avg_correctness:.2f}/5.0")
+    print(f"   Context Relevance:  {avg_relevance:.2f}/5.0")
+    print(f"   Latenza media:      {avg_latency:.2f}s")
+    
+    # Medie per categoria
+    categories = defaultdict(list)
+    for item in evaluated:
+        category = item.get("category", "unknown")
+        categories[category].append(item)
+    
+    if len(categories) > 1:
+        print(f"\n📊 MEDIE PER CATEGORIA:")
+        for category, items in sorted(categories.items()):
+            cat_correctness = [i["evaluation"]["answer_correctness"] for i in items]
+            cat_relevance = [i["evaluation"]["context_relevance"] for i in items]
+            
+            avg_cat_correctness = sum(cat_correctness) / len(cat_correctness)
+            avg_cat_relevance = sum(cat_relevance) / len(cat_relevance)
+            
+            print(f"   {category.upper()} (n={len(items)}):")
+            print(f"      Correctness: {avg_cat_correctness:.2f}/5.0")
+            print(f"      Relevance:   {avg_cat_relevance:.2f}/5.0")
+    
+    print("\n" + "="*70 + "\n")
+
+
+if __name__ == "__main__":
+    main()
