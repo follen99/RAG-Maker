@@ -1,0 +1,21 @@
+\section{Introduzione e Obiettivi del Progetto}
+
+Il presente progetto si pone l'obiettivo di ingegnerizzare un sistema di \textbf{Retrieval-Augmented Generation (RAG)} "end-to-end", capace di trasformare un qualsiasi dominio web in una base di conoscenza interrogabile tramite modelli di linguaggio di grandi dimensioni (LLM).
+
+\subsection{Il Problema}
+L'estrazione di informazioni utili dal Web presenta diverse criticità tecniche:
+\begin{itemize}
+    \item \textbf{Eterogeneità dei dati:} Presenza di contenuti dinamici (Single Page Applications), documenti non testuali (PDF) e strutture di navigazione complesse.
+    \item \textbf{Rumore informativo:} Header, footer e menu che inquinano la qualità del contesto fornito all'IA.
+    \item \textbf{Complessità di setup:} La creazione di un sistema RAG richiede solitamente un intervento manuale significativo per le fasi di crawling e indicizzazione.
+\end{itemize}
+
+\subsection{La Soluzione Proposta}
+Il sistema sviluppato automatizza l'intero ciclo di vita della conoscenza, partendo da un URL sorgente fino alla messa in produzione di un chatbot specializzato. I punti di forza del progetto sono:
+\begin{enumerate}
+    \item \textbf{Modularità:} Una pipeline suddivisa in step indipendenti (Crawl, Extraction, Embedding, Retrieval).
+    \item \textbf{Versatilità di estrazione:} Una strategia ibrida di scraping per catturare anche contenuti dinamici e file allegati.
+    \item \textbf{Efficienza:} Utilizzo di modelli locali tramite Ollama e database vettoriali per garantire la privacy e ridurre la latenza.
+\end{enumerate}
+
+L'obiettivo finale è fornire uno strumento che permetta, anche a utenti non tecnici tramite un'interfaccia grafica intuitiva, di generare assistenti virtuali esperti su domini specifici in pochi minuti.

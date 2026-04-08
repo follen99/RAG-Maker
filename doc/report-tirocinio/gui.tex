@@ -1,0 +1,37 @@
+\section{Interfaccia Grafica e Orchestrazione}
+
+L'interfaccia grafica (GUI) funge da strato di astrazione sopra il modulo CORE, permettendo la gestione completa del ciclo di vita dei dati senza la necessità di interagire direttamente con la riga di comando.
+
+\subsection{Stack Tecnologico e Design}
+Sviluppata utilizzando il framework \textbf{FastAPI} per il backend e \textbf{Jinja2} con \textbf{Tailwind CSS} per il frontend, la GUI adotta un design moderno e reattivo. L'obiettivo è fornire un'esperienza utente fluida, con aggiornamenti in tempo reale sullo stato dei task di indicizzazione.
+
+\subsection{Funzionalità di Orchestrazione}
+La GUI non è un semplice visualizzatore, ma un vero e proprio orchestratore di processi:
+\begin{itemize}
+    \item \textbf{Configurazione Siti:} Permette di definire l'URL sorgente (Sitemap o URL singolo) e i parametri di crawling (profondità BFS, download file).
+    \item \textbf{Esecuzione Task:} Gestisce l'avvio sequenziale degli step della pipeline, catturando i log del CORE e mostrandoli all'utente.
+    \item \textbf{Gestione Documentale:} Consente di visualizzare i file estratti, i chunk generati e lo stato del database vettoriale.
+\end{itemize}
+
+% Placeholder per screenshot della Dashboard di configurazione
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{assets/crawl_step.png}
+    %\fbox{Screenshot: Dashboard di configurazione e monitoraggio pipeline}
+    \caption{Interfaccia di avvio dei task con feedback visivo sullo stato di avanzamento.}
+\end{figure}
+
+\subsection{Interfaccia di Chat RAG}
+Una volta completata l'indicizzazione, la GUI espone una chat interattiva. Questa componente comunica con il backend del CORE via HTTP, inviando le query dell'utente e visualizzando le risposte dell'assistente.
+\begin{itemize}
+    \item \textbf{Trasparenza delle fonti:} Per ogni risposta generata, la GUI visualizza i documenti sorgente utilizzati dal RAG, permettendo all'utente di verificare l'affidabilità delle informazioni.
+    \item \textbf{Persistenza della sessione:} Gestione della cronologia locale per mantenere il contesto della conversazione.
+\end{itemize}
+
+% Placeholder per screenshot della Chat con le fonti
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1\textwidth]{assets/inference_step.png}
+    %\fbox{Screenshot: Interfaccia di conversazione con evidenza dei link sorgente}
+    \caption{Dettaglio della UI di chat: integrazione tra risposta generativa e riferimenti web.}
+\end{figure}

@@ -1,0 +1,48 @@
+\section{Il CORE: Pipeline RAG Multi-Stadio}
+
+Il modulo di basso livello rappresenta il motore computazionale del progetto. È strutturato come una pipeline sequenziale in quattro step, ognuno progettato per risolvere una specifica criticità legata al trattamento dei dati non strutturati.
+
+\subsection{Step 1: Smart Crawling (Discovery \& Extraction)}
+Il problema principale dello scraping è la perdita di dati in siti moderni (SPA) o documenti allegati. 
+\begin{itemize}
+    \item \textbf{Soluzione:} Una strategia a due livelli. Il sistema utilizza \textit{Trafilatura} per la velocità su pagine statiche, ma effettua un'\textbf{escalation automatica} a \textit{Crawl4AI} (basato su Playwright) se rileva contenuti dinamici o tabelle complesse.
+    \item \textbf{Intercettazione File:} Un modulo dedicato scarica e processa file PDF, DOCX e XLSX, integrandoli nella base di conoscenza.
+\end{itemize}
+
+% Placeholder per diagramma flusso crawling
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.9\textwidth]{assets/logic_escalation.png}
+    %\fbox{Diagramma di flusso: Logic Escalation (Statico $\to$ Dinamico)}
+    \caption{Logica di decisione per l'attivazione del browser headless.}
+\end{figure}
+
+
+\subsection{Step 2: Estrazione Semantica e Deduplicazione}
+Il testo grezzo è spesso sporco di boilerplate (menu, header). Inoltre, dividere il testo in modo casuale spezza il contesto.
+\begin{itemize}
+    \item \textbf{Chunking Semantico:} Il testo viene suddiviso seguendo la gerarchia del documento (Titoli $\to$ Paragrafi $\to$ Q\&A), garantendo che ogni frammento sia autosufficiente.
+    \item \textbf{Deduplicazione:} Algoritmi basati su \textit{Jaccard Similarity} rimuovono chunk duplicati o quasi identici, riducendo il rumore e i costi computazionali.
+\end{itemize}
+
+\subsection{Step 3: Embedding e Hybrid Search}
+Il semplice recupero vettoriale può fallire su termini tecnici o keyword specifiche.
+\begin{itemize}
+    \item \textbf{Qdrant Hybrid Search:} Il sistema indicizza i dati su \textit{Qdrant} utilizzando un approccio ibrido. Combina il \textbf{Dense Embedding} (per il significato semantico) con lo \textbf{Sparse Embedding} (BM25, per la corrispondenza esatta dei termini).
+    \item \textbf{Pipeline Registry:} Uno stato persistente in SQLite traccia ogni file, permettendo l'aggiornamento incrementale del database senza dover riprocessare l'intero sito.
+\end{itemize}
+
+\subsection{Step 4: Retrieval e Interfaccia Chatbot}
+L'ultimo stadio trasforma i frammenti recuperati in risposte coerenti.
+\begin{itemize}
+    \item \textbf{Prompt Engineering:} Un sistema di istruzioni rigorose obbliga il modello a rispondere \textit{esclusivamente} sulla base del contesto fornito, citando le fonti (URL e titoli).
+    \item \textbf{Thinking Mode:} Supporto per modelli che espongono il processo di ragionamento (Chain of Thought), migliorando la qualità delle risposte su query complesse.
+\end{itemize}
+
+% Placeholder per screenshot risposta chatbot con fonti
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.7\textwidth]{assets/scraped_sources.png}
+    %\fbox{Screenshot: Risposta del Chatbot con evidenza delle fonti recuperate}
+    \caption{Esempio di interazione RAG con citazione automatica dei documenti sorgente.}
+\end{figure}

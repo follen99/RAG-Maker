@@ -1,0 +1,35 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[italian]{babel}
+\usepackage[T1]{fontenc}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{geometry}
+\usepackage{float}
+
+% per i grafici
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+
+
+\geometry{margin=1in}
+
+\title{Report di Avanzamento Progetto Tesi: \\ \textbf{Sistema RAG Modulare per l'Analisi di Domini Web}}
+\author{Giuliano Ranauro}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\tableofcontents
+\newpage
+
+% Inclusione dei capitoli
+\input{introduzione}
+\input{architettura}
+\input{core}
+\input{gui}
+\input{sviluppi}
+
+\end{document}

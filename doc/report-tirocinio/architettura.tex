@@ -1,0 +1,36 @@
+\section{Architettura del Sistema}
+
+Il sistema è progettato con un'architettura modulare e disaccoppiata, pensata per essere eseguita interamente in locale. Questa scelta garantisce la massima privacy dei dati e l'abbattimento dei costi di gestione legati alle API di terze parti.
+
+\subsection{Moduli Principali: GUI e CORE}
+L'applicazione è suddivisa in due componenti logiche distinte:
+\begin{itemize}
+    \item \textbf{CORE (rag\_pipeline):} Il motore del sistema. Gestisce le operazioni di basso livello: il crawling dinamico, la pulizia dei dati tramite algoritmi di similarità e l'indicizzazione vettoriale. È progettato per essere richiamato come processo indipendente o tramite API.
+    \item \textbf{GUI (Interfaccia Utente):} Un modulo ad alto livello sviluppato in Python (FastAPI/Jinja2) che orchestra l'esecuzione della pipeline. Permette all'utente di configurare i parametri, monitorare l'avanzamento dei task e interagire con il chatbot finale.
+\end{itemize}
+
+% Placeholder per il diagramma dell'architettura
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.8\textwidth]{assets/diagramma_concettuale_gui_core.png}
+    %\fbox{Diagramma concettuale: GUI $\leftrightarrow$ CORE $\leftrightarrow$ Vector Store}
+    \caption{Relazione tra i moduli del sistema e il flusso dei dati.}
+\end{figure}
+
+\subsection{Infrastruttura e Dockerizzazione}
+Per garantire la portabilità e la facilità di deployment, l'intero sistema è containerizzato tramite \textbf{Docker}. Il file \textit{docker-compose.yml} orchestra i servizi necessari:
+\begin{itemize}
+    \item \textbf{rag-app:} Il container principale che ospita sia la GUI che il CORE.
+    \item \textbf{Ollama (Servizio Esterno):} Il sistema comunica con un'istanza di Ollama eseguita sull'host o in un container separato. La comunicazione avviene tramite il gateway \texttt{host.docker.internal}, permettendo al CORE di inviare richieste di embedding e generazione testuale in modo trasparente.
+\end{itemize}
+
+% Placeholder per lo screenshot del terminale o docker compose
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1\textwidth]{assets/diagramma_concettuale_docker.png}
+    %\fbox{Screenshot: Orchestrazione dei container tramite Docker Compose}
+    \caption{Visualizzazione dei servizi attivi e comunicazione tramite rete virtuale.}
+\end{figure}
+
+\subsection{Utilizzo di Small Language Models (SLM)}
+Una scelta tecnica caratterizzante del progetto è l'ottimizzazione per gli \textbf{Small Language Models (SLM)}. Il sistema è testato con modelli di dimensioni contenute (da 0.8B a 8B parametri, come Qwen o Llama 3), rendendo possibile l'esecuzione su hardware consumer. Questa impostazione apre un'importante linea di ricerca per la tesi: valutare quanto l'accuratezza della pipeline RAG possa compensare le minori capacità di ragionamento di un modello "piccolo" rispetto a giganti del settore (come GPT-4).

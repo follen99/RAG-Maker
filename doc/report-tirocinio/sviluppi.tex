@@ -1,0 +1,56 @@
+\section{Analisi Proposta e Sviluppi per la Tesi}
+
+Il sistema sviluppato costituisce una solida base ingegneristica per l'esplorazione di tematiche di ricerca avanzate nel campo dell'Intelligenza Artificiale Generativa locale. Di seguito vengono delineati i tre pilastri su cui si concentrerà l'attività di tesi.
+
+\subsection{Efficacia degli Small Language Models (SLM)}
+Una delle sfide centrali della ricerca attuale è l'impiego di modelli con un numero ridotto di parametri (da 0.5B a 8B) in scenari di produzione. 
+\begin{itemize}
+    \item \textbf{Obiettivo:} Analizzare quanto una pipeline RAG di alta qualità (contesto preciso e pulito) possa compensare le limitate capacità di ragionamento intrinseco degli SLM rispetto ai Large Language Models (LLM).
+    \item \textbf{Metodologia:} Verrà effettuato un confronto prestazionale tra diversi modelli (es. Qwen 1.5B, Llama 3 8B, Phi-3) misurando l'accuratezza delle risposte e la latenza di generazione su hardware consumer.
+\end{itemize}
+
+\subsection{Sicurezza del RAG e Protezione dai Dati Malevoli}
+L'indicizzazione automatica di contenuti web espone il sistema a vulnerabilità di sicurezza critiche, spesso trascurate nei framework standard.
+\begin{itemize}
+    \item \textbf{Indirect Prompt Injection:} Investigare il rischio di attacchi in cui istruzioni malevole vengono nascoste nelle pagine web (es. tramite testo invisibile o metadati HTML) per deviare il comportamento dell'assistente durante la fase di retrieval.
+    \item \textbf{Sanitizzazione del Contesto:} Sviluppo di moduli di filtraggio che analizzino i chunk recuperati prima che vengano inseriti nel prompt del modello, garantendo l'integrità del sistema.
+\end{itemize}
+
+
+
+\begin{figure}[htbp] % [htbp] suggerisce a LaTeX dove metterlo (Here, Top, Bottom, Page)
+    \centering % Questo comando centra il grafico orizzontalmente
+    \begin{tikzpicture}
+        \begin{axis}[
+            ybar,
+            enlarge x limits=0.25,
+            legend style={at={(0.5,-0.2)}, anchor=north, legend columns=-1},
+            ylabel={Accuratezza (\%)},
+            symbolic x coords={Base, Attacco, Protettore},
+            xtick=data,
+            nodes near coords,
+            ymin=0, ymax=110,
+            title={Resilienza del sistema RAG},
+            % Se il grafico è troppo largo, potete aggiungere: 
+            % width=0.8\textwidth 
+        ]
+        \addplot[fill=blue!30] coordinates {(Base,88) (Attacco,22) (Protettore,85)};
+        \addplot[fill=gray!60] coordinates {(Base,92) (Attacco,28) (Protettore,89)};
+        \legend{SLM 1B, SLM 8B}
+        \end{axis}
+    \end{tikzpicture}
+    \caption{Esempio di confronto dell'accuratezza tra diversi modelli SLM in presenza di Prompt Injection.} % La vostra caption
+    \label{fig:grafico_sicurezza} % Un'etichetta per citarlo nel testo con \ref{fig:grafico_sicurezza}
+\end{figure}
+
+
+\subsection{Valutazione e Bilanciamento della Retrieval Ibrida}
+Il sistema integra attualmente una strategia di ricerca ibrida che combina vettori semantici e indici testuali. Uno degli obiettivi della tesi sarà l'analisi critica di questo connubio.
+\begin{itemize}
+    \item \textbf{Ottimizzazione dei Pesi:} Investigare come il bilanciamento tra ricerca semantica (Dense) e ricerca per parole chiave (Sparse) influenzi la qualità del recupero in base alla tipologia di sito web (es. documentazione tecnica vs. blog informativo).
+    \item \textbf{Definizione di Metriche di Qualità:} Identificare e applicare metriche oggettive per misurare la pertinenza dei frammenti recuperati e la loro effettiva utilità per la generazione della risposta da parte del modello SLM.
+    \item \textbf{Riduzione delle Allucinazioni:} Valutare come un recupero più preciso possa minimizzare la tendenza dei modelli di piccola taglia a generare informazioni non presenti nel contesto originale.
+\end{itemize}
+
+\section{Conclusioni}
+Al momento, il sistema ha completato con successo la fase di implementazione del CORE e della GUI. I test preliminari confermano la validità dell'approccio modulare e della strategia di crawling dinamico. I prossimi mesi saranno dedicati alla fase sperimentale di analisi dei modelli SLM e alla messa in sicurezza della pipeline, con l'obiettivo di produrre uno studio comparativo dettagliato sull'affidabilità dei sistemi RAG locali in ambito accademico e professionale.
