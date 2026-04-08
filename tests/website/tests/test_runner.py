@@ -122,7 +122,7 @@ class CheckpointManager:
 class RAGQueryer:
     """Interfaccia per interrogare il backend RAG."""
 
-    def __init__(self, endpoint: str = "http://127.0.0.1:5000", timeout: int = 30):
+    def __init__(self, endpoint: str = "http://127.0.0.1:5000", timeout: int = 60):
         self.endpoint = endpoint
         self.timeout = timeout
         self.chat_url = f"{endpoint}/api/chat"
@@ -155,7 +155,16 @@ class RAGQueryer:
 
                 answer = data.get("answer", "")
                 sources = data.get("sources", [])
-                contexts = [s.get("text", "") for s in sources if isinstance(s, dict)]
+                
+                # Estrai contesti dai sources (formato: {title, url, score})
+                contexts = []
+                for s in sources:
+                    if isinstance(s, dict):
+                        title = s.get("title", "Unnamed")
+                        url = s.get("url", "")
+                        score = s.get("score", 0.0)
+                        context_str = f"{title} (URL: {url}, Score: {score})"
+                        contexts.append(context_str)
 
                 latency = time.time() - start_time
                 return answer, contexts, latency
@@ -221,10 +230,10 @@ async def run_tests(
         )
     logger.info("Health check OK")
 
-    # Carica checkpoint se resume=True (o sempre se limit è specificato)
+    # Carica checkpoint se esiste (per continuare da dove era rimasto)
     processed_ids = set()
     existing_results = []
-    if (resume or limit) and RESULTS_FILE.exists():
+    if RESULTS_FILE.exists():
         processed_ids = CheckpointManager.load_checkpoint()
         with open(RESULTS_FILE) as f:
             existing_results = [
