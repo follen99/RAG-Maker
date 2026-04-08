@@ -10,6 +10,7 @@ Uso:
 
 import argparse
 import asyncio
+import os
 import sys
 from urllib.parse import urlparse
 
@@ -19,13 +20,17 @@ from steps.step3_embed.embedder import EmbeddingStep
 from steps.step4_retrieve import RetrievalStep
 from utils.chunk_loader import ChunkLoader
 
+# Rileva se siamo dentro un container Docker
+_IN_CONTAINER = os.path.exists("/.dockerenv") or os.getenv("RUN_IN_CONTAINER", "").lower() == "true"
+_LOCALHOST_HOST = "host.docker.internal" if _IN_CONTAINER else "localhost"
+
 # Mappa dei siti conosciuti (nome breve → URL sitemap)
 KNOWN_SITES: dict[str, str] = {
     "pydantic-ai":            "https://ai.pydantic.dev/sitemap.xml",
     "fastapi":                "https://fastapi.tiangolo.com/sitemap.xml",
     "cagliari-porta-a-porta": "https://cagliariportaaporta.it/wp-sitemap.xml",
     "arera":                  "https://www.arera.it/sitemap.xml",
-    "localhost":                "http://localhost:8001",
+    "localhost":                f"http://{_LOCALHOST_HOST}:8001",
     "personal-website":"https://follen99.github.io/ranauro.giuliano/",
 }
 

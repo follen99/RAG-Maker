@@ -7,17 +7,23 @@ in particolare per sistemi RAG (Retrieval Augmented Generation).
 
 ### Pagine Web (8 totali)
 1. **index.html** - Homepage con contenuti dinamici
-2. **tech/stack.html** - Stack tecnologico (Livello 2)
-3. **tech/api.html** - Documentazione API (Livello 2)
-4. **resources/blog.html** - Blog tecnico (Livello 2)
-5. **resources/webinars.html** - Webinar passati (Livello 2)
+2. **company/careers.html** - Pagina carriere (Livello 2)
+3. **company/case-studies.html** - Case studies aziendali (Livello 2)
+4. **company/pricing.html** - Pagina prezzi (Livello 2)
+5. **tech/stack.html** - Stack tecnologico (Livello 2)
+6. **tech/api.html** - Documentazione API (Livello 2)
+7. **resources/blog.html** - Blog tecnico (Livello 2)
+8. **resources/webinars.html** - Webinar passati (Livello 2)
 
-### Documenti PDF (5 totali)
-1. `whitepaper-ai-2024.pdf` - Whitepaper 24 pagine
-2. `case-study-finance.pdf` - Case study 12 pagine
-3. `guida-implementazione-rag.pdf` - Guida tecnica 45 pagine
-4. `brochure-servizi.pdf` - Brochure 8 pagine
-5. `condizioni-commerciali.pdf` - Listino prezzi 6 pagine
+### Documenti PDF (8 totali)
+1. `whitepaper-ai-2024.pdf` - Whitepaper AI 2024
+2. `case-study-finance.pdf` - Case study settore finanza
+3. `guida-implementazione-rag.pdf` - Guida implementazione RAG
+4. `brochure-servizi.pdf` - Brochure servizi aziendali
+5. `condizioni-commerciali.pdf` - Condizioni commerciali e listino
+6. `architettura-sistema.pdf` - Architettura tecnica del sistema
+7. `gdpr-compliance.pdf` - Documentazione compliance GDPR
+8. `incident-response.pdf` - Incident response procedures
 
 ### Elementi Dinamici da Testare
 
@@ -53,47 +59,66 @@ in particolare per sistemi RAG (Retrieval Augmented Generation).
 
 ## 🚀 Come Usare
 
+### 0. Genera Ground Truth Affidabile (consigliato)
+Per creare il dataset di controllo completo e ripetibile:
+
+```bash
+cd tests/website
+python tests/build_ground_truth_index.py
+```
+
+Output generato in `tests/website/ground_truth_index/`:
+- `pages/*.visible.txt` testo visibile renderizzato
+- `pages/*.dom.txt` testo completo DOM (inclusi contenuti dinamici)
+- `documents/*.txt` testo estratto dai documenti in `/docs`
+- `all_text_canonical.txt` baseline aggregata per confronti
+- `manifest.json` metadati, conteggi e hash SHA-256
+
 ### 1. Avvia il Server di Test
 ```bash
-cd test_website
+cd tests/website
 python server.py
 ```
 
-Il sito sarà disponibile su `http://localhost:8000`
+Il sito sarà disponibile su `http://localhost:8001`
 
 ### 2. Configura lo Scraper
-Modifica `src/config.py`:
+Modifica `rag_pipeline/config.py`:
 ```python
-START_URL = "http://localhost:8000"
+START_URL = "http://localhost:8001"
 MAX_DEPTH = 2
 ```
 
 ### 3. Esegui lo Scraper
 ```bash
+cd rag_pipeline
 python main.py
 ```
 
 ### 4. Valida i Risultati
-Controlla la cartella `knowledge_base/`:
+Controlla la cartella `rag_pipeline/data/raw/localhost_8001/`:
 
 ```bash
 # Conta i file markdown generati
-ls -la knowledge_base/markdown/ | wc -l
-# Atteso: 5 file
+ls -la '/home/follen/Desktop/test-scraperv2/rag_pipeline/data/raw/localhost_8001' | grep "\.md$" | wc -l
+# Atteso: 8 file
 
 # Conta i PDF scaricati
-ls -la knowledge_base/docs/ | wc -l
-# Atteso: 5 file
+ls -la '/home/follen/Desktop/test-scraperv2/rag_pipeline/data/raw/localhost_8001/downloads/' | wc -l
+# Atteso: 8 file
 
-# Verifica contenuto
-head -50 knowledge_base/markdown/openandeat_on_render_com_index.md
+# Verifica contenuto della homepage
+head -50 '/home/follen/Desktop/test-scraperv2/rag_pipeline/data/raw/localhost_8001/http___localhost_8001_.md'
+
+# Verifica PDF scaricato
+ls -lh '/home/follen/Desktop/test-scraperv2/rag_pipeline/data/raw/localhost_8001/downloads/brochure-servizi.pdf'
 ```
 
 ## ✅ Checklist di Validazione Completa
 
 ### Quantitativo
-- [ ] 5 file markdown generati (una per pagina)
-- [ ] 5 PDF scaricati in `docs/`
+- [ ] 8 file markdown generati (una per pagina)
+- [ ] 8 PDF scaricati in `downloads/`
 - [ ] Nessun errore nel log
 - [ ] Crawling completato senza timeout
 
