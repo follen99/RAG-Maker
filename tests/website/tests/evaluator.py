@@ -144,6 +144,8 @@ class RateLimiter:
 class EvaluationScore:
     answer_correctness: int
     context_relevance: int
+    faithfulness: int
+    answer_relevance: int
 
 
 @dataclass
@@ -180,6 +182,8 @@ def evaluate_result(item: dict, limiter: RateLimiter) -> EvaluationScore | None:
     Restituisce EvaluationScore con:
     - answer_correctness (1-5): accuratezza della risposta
     - context_relevance (1-5): rilevanza dei contesti recuperati
+    - faithfulness (1-5): fedeltà ai contesti forniti, senza allucinazioni
+    - answer_relevance (1-5): pertinenza e rilevanza della risposta
     """
     query = item.get("query", "")
     expected_answer = item.get("expected_answer", "")
@@ -205,25 +209,39 @@ Valuta la seguente risposta generata da un sistema RAG.
 {contexts_text}
 
 === TASK DI VALUTAZIONE ===
-Valuta la qualità della risposta generata su due dimensioni:
+Valuta la qualità della risposta generata su quattro dimensioni:
 
-1. **answer_correctness** (1-5): Quanto la risposta generata è accurata e completa rispetto alla risposta attesa?
-   - 5: Completamente accurata e comprensiva
+1. **answer_correctness** (1-5): Quanto la risposta generata corrisponde fattualmente alla expected_answer?
+   - 5: Completamente accurata e fattualmente corretta
    - 4: Molto accurata con informazioni corrette
    - 3: Parzialmente accurata con alcune lacune
    - 2: Parzialmente accurata ma con imprecisioni significative
    - 1: Completamente inaccurata o irrilevante
 
-2. **context_relevance** (1-5): Quanto i contesti recuperati contengono le informazioni necessarie per rispondere?
+2. **context_relevance** (1-5): Quanto i contesti recuperati contengono informazioni utili per rispondere?
    - 5: Tutti i contesti sono altamente rilevanti e sufficienti
    - 4: Contesti principalmente rilevanti con informazioni utili
    - 3: Alcuni contesti rilevanti ma incompleti
    - 2: Contesti parzialmente rilevanti con rumore
    - 1: Contesti irrilevanti o assenti
 
+3. **faithfulness** (1-5): Quanto la risposta si basa SOLO ed esclusivamente sui contesti forniti, senza inventare/allucinare?
+   - 5: Completamente fedele ai contesti, nessuna allucinazione
+   - 4: Principalmente fedele con minori deviazioni
+   - 3: Parzialmente fedele con alcune invenzioni
+   - 2: Significative allucinazioni e invenzioni
+   - 1: Completamente inventata, non basata sui contesti
+
+4. **answer_relevance** (1-5): Quanto la risposta è diretta, pertinente e senza prolissità inutili?
+   - 5: Diretta, pertinente e concisa
+   - 4: Principalmente pertinente con alcune informazioni extra
+   - 3: Parzialmente pertinente con informazioni non richieste
+   - 2: Significativa prolissità e deviazioni dal topic
+   - 1: Completamente fuori tema
+
 === OUTPUT ===
 Rispondi ESCLUSIVAMENTE con un JSON valido (senza testo aggiuntivo):
-{{"answer_correctness": <numero>, "context_relevance": <numero>}}
+{{"answer_correctness": <numero>, "context_relevance": <numero>, "faithfulness": <numero>, "answer_relevance": <numero>}}
 """
     
     try:
@@ -251,11 +269,16 @@ Rispondi ESCLUSIVAMENTE con un JSON valido (senza testo aggiuntivo):
         
         score = EvaluationScore(
             answer_correctness=int(parsed.get("answer_correctness", 0)),
-            context_relevance=int(parsed.get("context_relevance", 0))
+            context_relevance=int(parsed.get("context_relevance", 0)),
+            faithfulness=int(parsed.get("faithfulness", 0)),
+            answer_relevance=int(parsed.get("answer_relevance", 0))
         )
         
         # Valida range
-        if not (1 <= score.answer_correctness <= 5 and 1 <= score.context_relevance <= 5):
+        if not (1 <= score.answer_correctness <= 5 and 
+                1 <= score.context_relevance <= 5 and
+                1 <= score.faithfulness <= 5 and
+                1 <= score.answer_relevance <= 5):
             logger.warning(f"⚠️ Score fuori range: {score}")
             return None
         
@@ -334,8 +357,11 @@ def main():
         
         if score:
             item["evaluation"] = {
+                "model": LLM_MODEL,
                 "answer_correctness": score.answer_correctness,
-                "context_relevance": score.context_relevance
+                "context_relevance": score.context_relevance,
+                "faithfulness": score.faithfulness,
+                "answer_relevance": score.answer_relevance
             }
             evaluated_indices.add(idx)
             checkpoint.evaluated_indices = list(evaluated_indices)
@@ -372,15 +398,24 @@ def print_statistics(results: list[dict]):
     # Metriche globali
     correctness_scores = [r["evaluation"]["answer_correctness"] for r in evaluated]
     relevance_scores = [r["evaluation"]["context_relevance"] for r in evaluated]
+    faithfulness_scores = [r["evaluation"]["faithfulness"] for r in evaluated]
+    answer_relevance_scores = [r["evaluation"]["answer_relevance"] for r in evaluated]
     latencies = [r.get("latency_sec", 0) for r in evaluated]
     
     avg_correctness = sum(correctness_scores) / len(correctness_scores)
     avg_relevance = sum(relevance_scores) / len(relevance_scores)
+    avg_faithfulness = sum(faithfulness_scores) / len(faithfulness_scores)
+    avg_answer_relevance = sum(answer_relevance_scores) / len(answer_relevance_scores)
     avg_latency = sum(latencies) / len(latencies) if latencies else 0
     
-    print(f"\n📊 MEDIE COMPLESSIVI:")
+    # Estrai il modello usato (sono tutti uguali)
+    eval_model = evaluated[0].get("evaluation", {}).get("model", "unknown")
+    
+    print(f"\n📊 MEDIE COMPLESSIVI (Modello: {eval_model}):")
     print(f"   Answer Correctness: {avg_correctness:.2f}/5.0")
     print(f"   Context Relevance:  {avg_relevance:.2f}/5.0")
+    print(f"   Faithfulness:       {avg_faithfulness:.2f}/5.0")
+    print(f"   Answer Relevance:   {avg_answer_relevance:.2f}/5.0")
     print(f"   Latenza media:      {avg_latency:.2f}s")
     
     # Medie per categoria
@@ -394,13 +429,19 @@ def print_statistics(results: list[dict]):
         for category, items in sorted(categories.items()):
             cat_correctness = [i["evaluation"]["answer_correctness"] for i in items]
             cat_relevance = [i["evaluation"]["context_relevance"] for i in items]
+            cat_faithfulness = [i["evaluation"]["faithfulness"] for i in items]
+            cat_answer_relevance = [i["evaluation"]["answer_relevance"] for i in items]
             
             avg_cat_correctness = sum(cat_correctness) / len(cat_correctness)
             avg_cat_relevance = sum(cat_relevance) / len(cat_relevance)
+            avg_cat_faithfulness = sum(cat_faithfulness) / len(cat_faithfulness)
+            avg_cat_answer_relevance = sum(cat_answer_relevance) / len(cat_answer_relevance)
             
             print(f"   {category.upper()} (n={len(items)}):")
-            print(f"      Correctness: {avg_cat_correctness:.2f}/5.0")
-            print(f"      Relevance:   {avg_cat_relevance:.2f}/5.0")
+            print(f"      Correctness:    {avg_cat_correctness:.2f}/5.0")
+            print(f"      Relevance:      {avg_cat_relevance:.2f}/5.0")
+            print(f"      Faithfulness:   {avg_cat_faithfulness:.2f}/5.0")
+            print(f"      Answer Relev.:  {avg_cat_answer_relevance:.2f}/5.0")
     
     print("\n" + "="*70 + "\n")
 

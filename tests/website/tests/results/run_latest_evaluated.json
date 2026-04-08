@@ -14,8 +14,11 @@
     "latency_sec": 38.946186780929565,
     "status": "success",
     "evaluation": {
-      "answer_correctness": 4,
-      "context_relevance": 5
+      "model": "models/gemini-3.1-flash-lite-preview",
+      "answer_correctness": 5,
+      "context_relevance": 5,
+      "faithfulness": 5,
+      "answer_relevance": 5
     }
   }
 ]
