@@ -1,0 +1,13 @@
+{
+  "kind": "page",
+  "source": "http://localhost:8001/case-studies",
+  "output_base": "pages/case-studies",
+  "title": "Case Studies - TechNova Solutions",
+  "visible_text_sha256": "cf66302fc2bf395a703d9f5d507b9f47a509bd739de2d42bc84453cb1d496ee1",
+  "dom_text_sha256": "271ee9f1fd5d5053d44c6274d813afabf603b1a5c0c6c0c7fbc04408dadf6ad7",
+  "visible_text_len": 1317,
+  "dom_text_len": 1339,
+  "discovered_links": [
+    "http://localhost:8001/"
+  ]
+}

@@ -1,0 +1,643 @@
+=== PAGE: http://localhost:8001/ ===
+
+TestSite Pro - Piattaforma di Test per Web Scraper
+Home
+Documentazione
+Prodotti
+Sezione Profonda
+🔬 TestSite Pro
+Piattaforma di riferimento per testare l'efficacia di web scraper su contenuti dinamici, documenti e strutture complesse.
+Ground Truth:
+Questo sito contiene esattamente 15 sezioni informative, 5 PDF scaricabili, 3 livelli di profondità di link, contenuti in accordion, tab dinamici, e dati caricati via JavaScript.
+📄 Informazioni Aziendali (Statico)
+Nome Azienda:
+TechNova Solutions S.p.A.
+Fondazione:
+15 Marzo 2018
+Sede:
+Via dell'Innovazione 42, 20134 Milano, Italia
+Partita IVA:
+IT12345678901
+Dipendenti:
+150
+Settore:
+Intelligenza Artificiale e Automazione
+TechNova Solutions è un'azienda leader nello sviluppo di soluzioni AI per l'automazione dei processi aziendali. Fondata da un team di ingegneri del Politecnico di Milano, l'azienda ha rapidamente scalato posizioni nel mercato italiano ed europeo, ottenendo riconoscimenti internazionali per le sue piattaforme di machine learning.
+📋 Servizi (Accordion Dinamico)
+Consulenza AI Strategica
+▼
+Il nostro team di esperti analizza i processi aziendali per identificare opportunità di automazione tramite intelligenza artificiale. Offriamo:
+Audit completo dei processi esistenti
+roadmap di implementazione AI
+ROI analysis e business case
+Formazione del management
+Prezzo:
+Da €5.000
+Sviluppo Chatbot Avanzati
+▼
+Creiamo chatbot conversazionali basati su Large Language Models (LLM) integrati con i vostri sistemi aziendali. Caratteristiche:
+Integrazione con GPT-4, Claude, Llama
+RAG (Retrieval Augmented Generation)
+Multi-lingua support
+Analytics dashboard
+Automazione Processi (RPA)
+▼
+Implementiamo soluzioni Robotic Process Automation per eliminare task ripetitivi. Include:
+Data entry automation
+Report generation automatica
+Integrazione API legacy
+Monitoraggio 24/7
+🗂️ Prodotti per Settore (Tab Dinamici)
+Finanza
+Sanità
+Retail
+FinAlytics Pro
+Piattaforma di analisi predittiva per il settore finanziario. Utilizza modelli di deep learning per:
+Previsione trend di mercato con 85% accuracy
+Detection anomalie nelle transazioni
+Automated trading strategies
+Risk assessment in real-time
+Clienti:
+Banche, assicurazioni, hedge funds
+MediScan AI
+Sistema di analisi diagnostica assistita per immagini mediche. Approvato CE come dispositivo medico classe IIa.
+Analisi radiografie e TAC
+Segmentazione automatica tumori
+Report generation per radiologi
+Integrazione con PACS
+Clienti:
+Ospedali, cliniche private, centri diagnostici
+RetailMind
+Ottimizzazione inventory e pricing dinamico per il retail fisico e online.
+Demand forecasting
+Dynamic pricing engine
+Customer segmentation
+Churn prediction
+Clienti:
+Catene di negozi, e-commerce, franchising
+📥 Documenti Scaricabili (PDF)
+Questi documenti devono essere scaricati e indicizzati dal sistema RAG:
+📄 Whitepaper: Stato dell'AI in Italia 2024
+- 24 pagine, analisi completa del mercato AI italiano
+📄 Case Study: Automazione Banca Nazionale
+- 12 pagine, risultati concreti di implementazione RPA
+📄 Guida Tecnica: Implementazione Sistemi RAG
+- 45 pagine, best practices e architetture
+📄 Brochure Servizi TechNova
+- 8 pagine, overview servizi aziendali
+📄 Condizioni Commerciali e Listino Prezzi
+- 6 pagine, pricing dettagliato
+⏳ Contenuto Caricato Dinamicamente
+Questi dati vengono caricati via JavaScript dopo 2 secondi dal load della pagina:
+🌟 Testimonial Clienti
+"TechNova ha rivoluzionato i nostri processi di customer service. Il chatbot RAG implementato ha ridotto i tempi di risposta del 70%."
+— Laura Bianchi, CTO di RetailGiant S.p.A.
+"L'accuratezza del sistema di analisi documentale è impressionante. Abbiamo automatizzato l'elaborazione di 10.000 documenti/mese."
+— Dr. Giuseppe Verdi, Direttore Sanitario Ospedale San Raffaele
+"Il ROI è stato evidente dopo solo 6 mesi. Consigliatissimi per progetti di digital transformation."
+— Antonio Neri, CFO Banca Nazionale
+Carica Altri Testimonial
+"Abbiamo confrontato 5 vendor diversi. TechNova è risultata l'unica in grado di gestire la complessità dei nostri documenti tecnici."
+— Eng. Sofia Marino, Technical Director EngineeringCorp
+📊 Performance Aziendali (Dati Tabellari)
+Anno
+Fatturato
+Clienti
+Progetti
+Soddisfazione
+2020
+€1.2M
+12
+24
+94%
+2021
+€2.8M
+28
+56
+96%
+2022
+€5.4M
+45
+89
+97%
+2023
+€8.9M
+67
+134
+98%
+2024
+€12.5M
+89
+178
+98%
+Nota:
+Dati certificati da Deloitte. CAGR 2020-2024: 103%
+🔐 Contenuto Interattivo (Modal)
+Questo contenuto richiede interazione utente per essere rivelato:
+Mostra Informazioni Riservate
+🔒 Dati Sensibili Aziendali
+Contatto Diretto CEO:
+marco.rossi@technova.it
+Numero Diretto:
++39 02 1234 5678
+Indirizzo Sede Legale:
+Corso Italia 100, 20122 Milano
+Capitale Sociale:
+€500.000 i.v.
+Certificazioni:
+ISO 27001, ISO 9001, GDPR Compliant
+🔗 Navigazione Sito
+Esplora tutte le sezioni del sito per testare il crawling:
+🏢 Area Aziendale
+💰 Pricing
+🎯 Carriere
+🏆 Casi di Successo
+🔧 Area Tecnica
+Stack Tecnologico
+Documentazione API
+📚 Risorse
+Blog Tecnico
+Webinar Passati
+👻 Web Component (Shadow DOM)
+Questo contenuto è incapsulato in un Web Component:
+📈 Performance Metrics (Canvas)
+Grafico renderizzato su Canvas HTML5:
+Dati Q1 2024: Latenza media 45ms, Throughput 12k req/s, Error rate 0.02% Dati Q2 2024: Latenza media 38ms, Throughput 15k req/s, Error rate 0.01% Dati Q3 2024: Latenza media 32ms, Throughput 18k req/s, Error rate 0.008%
+🎨 Infografica Tecnologia (SVG)
+Architettura Data Flow
+Ingestion
+Processing
+Storage
+Throughput: 50MB/s | Latency: <100ms
+🔒 Security Status (Iframe)
+Stato sicurezza caricato da sorgente esterna simulata:
+📋 FAQ Tecniche (Details Element)
+Come gestite la scalabilità orizzontale?
+Utilizziamo Kubernetes con HPA (Horizontal Pod Autoscaler) basato su metriche custom (GPU utilization per inference, queue depth per ingestion). Cluster multi-region su AWS (eu-west-1, eu-central-1) con Global Accelerator per routing ottimale.
+Qual è la strategia di backup?
+Backup incrementali ogni 6 ore, full backup giornaliero. Retention: 30 giorni hot (S3 Standard), 1 anno warm (S3 Glacier), 7 anni cold (S3 Glacier Deep Archive) per compliance GDPR. RTO: 4 ore, RPO: 15 minuti.
+Come garantite la privacy dei dati?
+Data anonymization pre-ingestion, PII detection con Presidio, field-level encryption per dati sensibili. Audit log immutabili su blockchain interna. DPO dedicato e Privacy Impact Assessment per ogni nuovo progetto.
+🏅 Classifica Partner Tecnologici (Sortable Table)
+Partner ↕
+Tipo ↕
+Certificazione ↕
+Progetti ↕
+Amazon Web Services
+Cloud Provider
+Advanced Consulting
+45
+NVIDIA
+Hardware/AI
+Inception Premier
+23
+Snowflake
+Data Warehouse
+Elite Partner
+18
+Microsoft Azure
+Cloud Provider
+Gold Partner
+34
+Databricks
+Analytics
+Consulting Partner
+12
+🎯 Checklist di Validazione per lo Scraper
+Per verificare che lo scraper abbia catturato tutto correttamente, controllare:
+✅
+Metadati:
+URL e Title correttamente estratti per ogni pagina
+✅
+Contenuto Statico:
+Info aziendali complete (nome, PIVA, sede, dipendenti)
+✅
+Accordion:
+Tutti e 3 i servizi espansi con dettagli completi
+✅
+Tab:
+Contenuto di tutti e 3 i settori (Finanza, Sanità, Retail)
+✅
+PDF:
+Tutti e 5 i documenti scaricati in /knowledge_base/docs/
+✅
+Dati Dinamici:
+Testimonial caricati dopo 2s presenti nel markdown
+✅
+Tabelle:
+Dati 2020-2024 preservati in formato leggibile
+✅
+Contenuto Nascosto:
+Info modal presenti (se interazione simulata)
+✅
+Link Profondi:
+Pagine /tech/* e /resources/* raggiunte
+✅
+Noise Rimosso:
+Nessun "Menu", "Cerca", "Torna su" nel testo
+© 2024 TestSite Pro - Creato per testing di Web Scraper RAG
+Questo footer dovrebbe essere rimosso dal processor (REMOVE_NAV_FOOTER = True)
+Modelli deployati:
+47
+Token processati/giorno:
+2.3B
+Accuracy media:
+94.7%
+Uptime SLA:
+99.97%
+Dati aggiornati in tempo reale dal monitoring system
+🔒
+Sistema Sicuro
+Ultimo scan: 2 ore fa
+Vulnerabilità: 0 critiche, 2 minori
+Penetration test: Superato (ISO 27001)
+Encryption: AES-256 at rest, TLS 1.3 in transit
+
+=== PAGE: http://localhost:8001/careers ===
+
+Carriere - TechNova Solutions
+🏠 Home
+/
+Pagina Corrente
+🎯 Lavora con Noi
+TechNova cerca talenti appassionati di AI.
+Senior AI Engineer
+Location:
+Milano (Ibrido)
+RAL:
+€65.000 - €85.000
+Vedi Dettagli
+Responsabilità:
+Progettazione architetture RAG su larga scala
+Ottimizzazione modelli LLM per produzione
+Mentoring team junior
+Requisiti:
+5+ anni esperienza Python e ML
+Esperienza con LangChain, LlamaIndex, Haystack
+Conoscenza approfondita di vector DB (Pinecone, Weaviate, pgvector)
+Inglese fluente (C1 minimo)
+Benefit:
+Budget formazione €3.000/anno, MacBook Pro M3, Smart working 3gg/settimana
+MLOps Engineer
+Location:
+Remoto (Italia)
+RAL:
+€55.000 - €70.000
+Vedi Dettagli
+Stack Tecnico:
+Kubernetes, Kubeflow, MLflow, Terraform, AWS/GCP, Prometheus, Grafana
+Progetto Attuale:
+Migrazione infrastruttura on-premise a GCP per sistema di recommendation con 10M utenti attivi
+
+=== PAGE: http://localhost:8001/case-studies ===
+
+Case Studies - TechNova Solutions
+🏠 Home
+/
+Pagina Corrente
+🏆 Casi di Successo
+Tutti
+Finanza
+Sanità
+Retail
+Manifatturiero
+Banking
+Banca Nazionale - Automazione Customer Service
+Cliente:
+Banca Nazionale S.p.A.
+Sfida:
+10.000 ticket di supporto al giorno, tempi di risposta medi 4 ore
+Soluzione:
+Implementazione chatbot RAG su knowledge base di 50.000 documenti normativi
+roi:
+340%
+time_saved:
+2.500h/mese
+satisfaction:
+4.8/5
+"Abbiamo ridotto il tempo medio di risposta da 4 ore a 30 secondi"
+— Antonio Neri, CFO
+Healthcare
+Ospedale San Raffaele - Analisi Documentale
+Cliente:
+IRCCS Ospedale San Raffaele
+Sfida:
+Elaborazione manuale di 5.000 referti medici al mese
+Soluzione:
+Sistema RAG per estrazione automatica dati da referti e integrazione con HL7 FHIR
+accuracy:
+99.2%
+time_reduction:
+85%
+cost_saving:
+€400k/anno
+"La precisione nell'estrazione dei dati clinici ha superato le nostre aspettative"
+— Dr. Giuseppe Verdi, Direttore Sanitario
+Retail
+RetailGiant - Recommendation Engine
+Cliente:
+RetailGiant S.p.A.
+Sfida:
+Tasso di conversione e-commerce al 1.2%, carrelli abbandonati al 70%
+Soluzione:
+LLM-powered product recommendations con RAG su catalogo 100k prodotti
+conversion:
++45%
+revenue:
++€12M/anno
+ctr:
++180%
+"Il sistema capisce il contesto delle richieste dei clienti come un commesso esperto"
+— Laura Bianchi, CTO
+Carica Altri Casi
+
+=== PAGE: http://localhost:8001/pricing ===
+
+Pricing - TechNova Solutions
+🏠 Home
+/
+Pagina Corrente
+💰 Listino Prezzi
+Fatturazione:
+Mensile
+Annuale (-20%)
+Starter
+€499
+/mese
+€4.790
+/anno
+Per piccoli team e startup
+10.000 query/mese
+?
+1 knowledge base
+Supporto email (48h)
+API access
+Custom embedding
+Setup fee:
+€1.500 una tantum
+PIÙ POPOLARE
+Professional
+€1.499
+/mese
+€14.390
+/anno
+Per aziende in crescita
+100.000 query/mese
+?
+5 knowledge base
+Supporto prioritario (24h)
+API access completa
+Custom embedding models
+Analytics dashboard
+Setup fee:
+€3.000 una tantum
+Training:
+4h incluso
+Enterprise
+Custom
+Soluzioni su misura
+Query illimitate
+Knowledge base illimitate
+SLA 99.9% garantito
+Dedicated support engineer
+On-premise deployment
+SSO & Audit logs
+Custom AI model fine-tuning
+Contatta sales@technova.it per preventivo
+📊 Calcolatore ROI
+Inserisci i tuoi dati per stimare il risparmio:
+Ticket di supporto/mese:
+Costo medio per ticket (€):
+Calcola Risparmio
+
+=== PAGE: http://localhost:8001/resources/blog ===
+
+Blog Tecnico - TechNova Solutions
+🏠 Home
+/
+Area Tecnica
+Stack
+API
+📝 Blog Tecnico
+Come ottimizzare un sistema RAG: lezioni apprese da 50+ deployment
+15 Gennaio 2024
+Dopo aver implementato sistemi RAG per decine di clienti, abbiamo identificato pattern ricorrenti di successo e fallimento. Ecco i 7 principi fondamentali:
+Chunking intelligente:
+Non usare sempre la stessa dimensione. Adatta lo splitter al tipo di documento.
+Hybrid search è obbligatoria:
+La ricerca semantica da sola non basta. Combina con BM25.
+Reranking:
+Usa un modello cross-encoder per riordinare i top-k risultati.
+Query expansion:
+Genera sinonimi e varianti della query per migliorare il recall.
+Metadata filtering:
+Permetti filtri pre-retrieval per ridurre lo spazio di ricerca.
+Context compression:
+Rimuovi informazioni ridondanti prima di inviare al LLM.
+Evaluation continua:
+Monitora faithfulness e answer relevance in produzione.
+Confronto tra Vector DB: Pinecone vs Weaviate vs pgvector
+3 Dicembre 2023
+Abbiamo stress-testato le principali soluzioni di vector database con 1M di vettori 1536-dimensionali:
+Database
+Latency p99
+Throughput
+Costo/Mese
+Pinecone (Serverless)
+45ms
+2k QPS
+$70
+Weaviate Cloud
+62ms
+1.5k QPS
+$120
+pgvector (RDS)
+28ms
+3k QPS
+$45
+Per workload enterprise consigliamo pgvector con indice HNSW (m=16, ef_construction=128).
+
+=== PAGE: http://localhost:8001/resources/webinars ===
+
+Webinar Passati - TechNova Solutions
+🏠 Home
+/
+Area Tecnica
+Stack
+API
+🎥 Webinar Passati
+Registrazioni disponibili per i clienti registrati.
+AI Generativa
+Introduzione ai Large Language Models per il Business
+Data:
+20 Novembre 2023
+Speaker:
+Dr. Marco Rossi, CEO TechNova
+Panoramica su GPT-4, Claude, Llama 2: capacità, limiti, casi d'uso concreti. Durata: 90 minuti.
+Tecnico
+Costruire un RAG Production-Ready
+Data:
+15 Dicembre 2023
+Speaker:
+Eng. Laura Bianchi, Lead AI Engineer
+Deep dive tecnico su architettura, chunking, embedding, retrieval e evaluation. Live coding incluso.
+Case Study
+Come Banca Nazionale ha automatizzato il Customer Service
+Data:
+10 Gennaio 2024
+Speaker:
+Antonio Neri (CFO Banca Nazionale) + Dr. Rossi
+Dal progetto pilota al rollout nazionale: sfide, soluzioni, risultati quantitativi.
+
+=== PAGE: http://localhost:8001/tech/api ===
+
+API Documentation - TechNova Solutions
+🏠 Home
+/
+Area Tecnica
+Stack
+API
+📚 API Documentation
+Base URL:
+https://api.technova.ai/v1
+Autenticazione
+Tutte le richieste richiedono un header
+Authorization: Bearer <token>
+POST /chat
+Invia una query al chatbot RAG
+{ "query": "Quali servizi offrite?", "session_id": "optional-session-id", "context_filter": {"source": "website"} }
+Response:
+{ "answer": "Offriamo consulenza AI, sviluppo chatbot e automazione RPA...", "sources": [ {"url": "https://...", "title": "Servizi", "score": 0.95} ], "tokens_used": 342 }
+POST /documents/upload
+Carica documenti per indicizzazione
+Content-Type: multipart/form-data file: <binary> metadata: {"client_id": "123", "project": "RAG"}
+GET /documents/{id}
+Recupera informazioni su un documento indicizzato
+Rate Limiting
+Free tier: 100 richieste/ora
+Pro tier: 10,000 richieste/ora
+Enterprise: illimitato
+SDK Ufficiali
+Python:
+pip install technova-sdk
+JavaScript/TypeScript:
+npm install @technova/sdk
+Go:
+go get github.com/technova/sdk-go
+
+=== PAGE: http://localhost:8001/tech/stack ===
+
+Stack Tecnologico - TechNova Solutions
+🏠 Home
+/
+Area Tecnica
+Stack
+API
+🔧 Stack Tecnologico
+TechNova utilizza tecnologie cutting-edge per garantire performance e scalabilità:
+Backend
+Python 3.11+ con FastAPI
+PostgreSQL 15 con pgvector
+Redis per caching
+Celery per task queue
+AI/ML
+PyTorch 2.0
+Transformers (HuggingFace)
+LangChain & LlamaIndex
+OpenAI API / Anthropic Claude
+Infrastruttura
+Kubernetes su AWS EKS
+Docker containers
+Terraform per IaC
+GitHub Actions CI/CD
+Frontend
+React 18 con TypeScript
+Next.js 14 (App Router)
+Tailwind CSS
+WebSocket per real-time
+Architettura RAG
+Il nostro sistema RAG (Retrieval Augmented Generation) segue questa architettura:
+Document Ingestion:
+Parsing di PDF, DOCX, TXT con estrazione strutturata
+Chunking:
+Suddivisione in blocchi di 512-1024 token con overlap del 20%
+Embedding:
+Vectorizzazione con text-embedding-3-large (OpenAI) o BGE-large
+Vector Store:
+Storage in PostgreSQL pgvector con indice HNSW
+Retrieval:
+Hybrid search (semantico + BM25) con reranking
+Generation:
+Context injection in GPT-4o o Claude 3.5 Sonnet
+Performance:
+Latenza media di 800ms per query complesse su knowledge base di 100k documenti.
+
+=== DOCUMENT: docs/architettura-sistema.pdf ===
+
+architettura-sistema
+ 
+Il sistema si basa su una architettura a microservizi con API Gateway Kong, 
+servizi di ingestion basati su Apache Kafka per lo streaming dei documenti, 
+cluster di elaborazione con Celery workers, PostgreSQL 15 con pgvector per lo 
+storage vettoriale, Redis per caching e session management, e frontend React con 
+Next.js.
+
+=== DOCUMENT: docs/brochure-servizi.pdf ===
+
+Brochure Servizi TechNova
+Servizi:
+- Consulenza AI
+- Sviluppo Chatbot
+- Automazione RPA
+- Formazione
+
+=== DOCUMENT: docs/case-study-finance.pdf ===
+
+Case Study: Automazione Banca Nazionale
+Cliente: Banca Nazionale S.p.A.
+Progetto: Automatizzazione customer service con RAG
+Risultati: -70% tempi risposta, +45% soddisfazione clienti
+
+=== DOCUMENT: docs/condizioni-commerciali.pdf ===
+
+Condizioni Commerciali 2024
+Listino Prezzi:
+Consulenza AI: da EUR 5.000
+Chatbot Base: da EUR 15.000
+RPA Project: da EUR 25.000
+Enterprise RAG: su preventivo
+
+=== DOCUMENT: docs/gdpr-compliance.pdf ===
+
+Informativa trattamento dati ai sensi GDPR, DPO: Avv. Chiara Bianchi 
+(dpo@technova.it), base giuridica art. 6(1)(b) e (f), trasferimenti extra-UE con SCC 
+standard, retention policy: 36 mesi per dati contrattuali, 12 mesi per dati 
+marketing.
+
+=== DOCUMENT: docs/guida-implementazione-rag.pdf ===
+
+Guida Implementazione RAG
+Capitolo 1: Architettura di base
+Capitolo 2: Chunking strategies
+Capitolo 3: Embedding models comparison
+Capitolo 4: Vector databases
+Capitolo 5: Evaluation framework
+
+=== DOCUMENT: docs/incident-response.pdf ===
+
+Procedure risposta incidenti cybersecurity: classification (P1 critico, P2 alto, P3 
+medio, P4 basso), escalation matrix, containment procedures, forensics 
+preservation, communication templates, post-incident review requirements
+
+=== DOCUMENT: docs/test.md ===
+
+Procedure risposta incidenti cybersecurity: classification (P1 critico, P2 alto, P3 medio, P4 basso), escalation matrix, containment procedures, forensics preservation, communication templates, post-incident review requirements
+
+=== DOCUMENT: docs/whitepaper-ai-2024.pdf ===
+
+Whitepaper: Stato dell’AI in Italia 2024
+TechNova Solutions
+Executive Summary
+Il mercato italiano dell’intelligenza artificiale ha raggiunto i 1.2 miliardi di euro nel 2024,
+con una crescita del 35% rispetto all’anno precedente. Questo whitepaper analizza
+le tendenze, le sfide e le opportunita per le aziende italiane.

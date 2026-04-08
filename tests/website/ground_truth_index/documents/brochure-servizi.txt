@@ -1,0 +1,6 @@
+Brochure Servizi TechNova
+Servizi:
+- Consulenza AI
+- Sviluppo Chatbot
+- Automazione RPA
+- Formazione

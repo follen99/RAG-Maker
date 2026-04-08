@@ -1,0 +1,13 @@
+{
+  "kind": "page",
+  "source": "http://localhost:8001/pricing",
+  "output_base": "pages/pricing",
+  "title": "Pricing - TechNova Solutions",
+  "visible_text_sha256": "9c32c1efe7405bd6d6794659d8ac19d8e8da2c3754b75042a76a19269ebce2cf",
+  "dom_text_sha256": "034404df5c2304c3f76808c61275086fa7acb7f294946ebca5fbae429bf750ab",
+  "visible_text_len": 873,
+  "dom_text_len": 911,
+  "discovered_links": [
+    "http://localhost:8001/"
+  ]
+}

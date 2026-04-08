@@ -1,0 +1,7 @@
+architettura-sistema
+ 
+Il sistema si basa su una architettura a microservizi con API Gateway Kong, 
+servizi di ingestion basati su Apache Kafka per lo streaming dei documenti, 
+cluster di elaborazione con Celery workers, PostgreSQL 15 con pgvector per lo 
+storage vettoriale, Redis per caching e session management, e frontend React con 
+Next.js.

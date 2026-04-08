@@ -92,7 +92,7 @@ MAX_DEPTH = 2
 ### 3. Esegui lo Scraper
 ```bash
 cd rag_pipeline
-python main.py
+python main.py localhost --steps 1
 ```
 
 ### 4. Valida i Risultati

@@ -1,0 +1,15 @@
+{
+  "kind": "page",
+  "source": "http://localhost:8001/tech/stack",
+  "output_base": "pages/tech_stack",
+  "title": "Stack Tecnologico - TechNova Solutions",
+  "visible_text_sha256": "adc312d2747bee7b17ba1f08b71ee2cfb2e4cdee0c2de921c1f7ff9651237d68",
+  "dom_text_sha256": "cf5caef7a06c0cdf63d513d4156438b78cd97306e976d55071e3782edc91d42a",
+  "visible_text_len": 1116,
+  "dom_text_len": 1150,
+  "discovered_links": [
+    "http://localhost:8001/",
+    "http://localhost:8001/tech/api",
+    "http://localhost:8001/tech/stack"
+  ]
+}

@@ -1,0 +1,6 @@
+Guida Implementazione RAG
+Capitolo 1: Architettura di base
+Capitolo 2: Chunking strategies
+Capitolo 3: Embedding models comparison
+Capitolo 4: Vector databases
+Capitolo 5: Evaluation framework

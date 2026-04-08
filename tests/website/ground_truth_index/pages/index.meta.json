@@ -1,0 +1,28 @@
+{
+  "kind": "page",
+  "source": "http://localhost:8001/",
+  "output_base": "pages/index",
+  "title": "TestSite Pro - Piattaforma di Test per Web Scraper",
+  "visible_text_sha256": "ead11b4059e2afebe1517d0c1e946c0f59d3d77ac5dd73faeb8b2685d036ab60",
+  "dom_text_sha256": "9b63d406cf72df41106409dc1656ffd465d8bc56638b73f7191e04695121e523",
+  "visible_text_len": 6007,
+  "dom_text_len": 7862,
+  "discovered_links": [
+    "http://localhost:8001/#deep",
+    "http://localhost:8001/#docs",
+    "http://localhost:8001/#home",
+    "http://localhost:8001/#products",
+    "http://localhost:8001/careers",
+    "http://localhost:8001/case-studies",
+    "http://localhost:8001/docs/brochure-servizi.pdf",
+    "http://localhost:8001/docs/case-study-finance.pdf",
+    "http://localhost:8001/docs/condizioni-commerciali.pdf",
+    "http://localhost:8001/docs/guida-implementazione-rag.pdf",
+    "http://localhost:8001/docs/whitepaper-ai-2024.pdf",
+    "http://localhost:8001/pricing",
+    "http://localhost:8001/resources/blog",
+    "http://localhost:8001/resources/webinars",
+    "http://localhost:8001/tech/api",
+    "http://localhost:8001/tech/stack"
+  ]
+}

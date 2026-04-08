@@ -1,0 +1,225 @@
+{
+  "generated_at_utc": "2026-04-08T09:53:56.800056+00:00",
+  "source_root": "/home/follen/Desktop/test-scraperv2/tests/website",
+  "output_root": "/home/follen/Desktop/test-scraperv2/tests/website/ground_truth_index",
+  "routes": [
+    "/",
+    "/pricing",
+    "/careers",
+    "/case-studies",
+    "/tech/stack",
+    "/tech/api",
+    "/resources/blog",
+    "/resources/webinars"
+  ],
+  "page_count": 8,
+  "document_count": 9,
+  "page_records": [
+    {
+      "kind": "page",
+      "source": "http://localhost:8001/",
+      "output_base": "pages/index",
+      "title": "TestSite Pro - Piattaforma di Test per Web Scraper",
+      "visible_text_sha256": "ead11b4059e2afebe1517d0c1e946c0f59d3d77ac5dd73faeb8b2685d036ab60",
+      "dom_text_sha256": "9b63d406cf72df41106409dc1656ffd465d8bc56638b73f7191e04695121e523",
+      "visible_text_len": 6007,
+      "dom_text_len": 7862,
+      "discovered_links": [
+        "http://localhost:8001/#deep",
+        "http://localhost:8001/#docs",
+        "http://localhost:8001/#home",
+        "http://localhost:8001/#products",
+        "http://localhost:8001/careers",
+        "http://localhost:8001/case-studies",
+        "http://localhost:8001/docs/brochure-servizi.pdf",
+        "http://localhost:8001/docs/case-study-finance.pdf",
+        "http://localhost:8001/docs/condizioni-commerciali.pdf",
+        "http://localhost:8001/docs/guida-implementazione-rag.pdf",
+        "http://localhost:8001/docs/whitepaper-ai-2024.pdf",
+        "http://localhost:8001/pricing",
+        "http://localhost:8001/resources/blog",
+        "http://localhost:8001/resources/webinars",
+        "http://localhost:8001/tech/api",
+        "http://localhost:8001/tech/stack"
+      ]
+    },
+    {
+      "kind": "page",
+      "source": "http://localhost:8001/pricing",
+      "output_base": "pages/pricing",
+      "title": "Pricing - TechNova Solutions",
+      "visible_text_sha256": "9c32c1efe7405bd6d6794659d8ac19d8e8da2c3754b75042a76a19269ebce2cf",
+      "dom_text_sha256": "034404df5c2304c3f76808c61275086fa7acb7f294946ebca5fbae429bf750ab",
+      "visible_text_len": 873,
+      "dom_text_len": 911,
+      "discovered_links": [
+        "http://localhost:8001/"
+      ]
+    },
+    {
+      "kind": "page",
+      "source": "http://localhost:8001/careers",
+      "output_base": "pages/careers",
+      "title": "Carriere - TechNova Solutions",
+      "visible_text_sha256": "457614600cde6aa4b5702b4d02d8a314a7384ee7daecd0bd56b2c81347a57de7",
+      "dom_text_sha256": "3eb84fa065c0550c93a1deee72a950b5bab74f5badb443480e87c02a33e31e72",
+      "visible_text_len": 252,
+      "dom_text_len": 867,
+      "discovered_links": [
+        "http://localhost:8001/"
+      ]
+    },
+    {
+      "kind": "page",
+      "source": "http://localhost:8001/case-studies",
+      "output_base": "pages/case-studies",
+      "title": "Case Studies - TechNova Solutions",
+      "visible_text_sha256": "cf66302fc2bf395a703d9f5d507b9f47a509bd739de2d42bc84453cb1d496ee1",
+      "dom_text_sha256": "271ee9f1fd5d5053d44c6274d813afabf603b1a5c0c6c0c7fbc04408dadf6ad7",
+      "visible_text_len": 1317,
+      "dom_text_len": 1339,
+      "discovered_links": [
+        "http://localhost:8001/"
+      ]
+    },
+    {
+      "kind": "page",
+      "source": "http://localhost:8001/tech/stack",
+      "output_base": "pages/tech_stack",
+      "title": "Stack Tecnologico - TechNova Solutions",
+      "visible_text_sha256": "adc312d2747bee7b17ba1f08b71ee2cfb2e4cdee0c2de921c1f7ff9651237d68",
+      "dom_text_sha256": "cf5caef7a06c0cdf63d513d4156438b78cd97306e976d55071e3782edc91d42a",
+      "visible_text_len": 1116,
+      "dom_text_len": 1150,
+      "discovered_links": [
+        "http://localhost:8001/",
+        "http://localhost:8001/tech/api",
+        "http://localhost:8001/tech/stack"
+      ]
+    },
+    {
+      "kind": "page",
+      "source": "http://localhost:8001/tech/api",
+      "output_base": "pages/tech_api",
+      "title": "API Documentation - TechNova Solutions",
+      "visible_text_sha256": "28846a9e0a0b98fc7b0810b35e432727b58e33183a963b2f91d674b164e4fa09",
+      "dom_text_sha256": "8fc7b4a8a94927fdd6c4ab587d3ea7d547260f31f31c1f2deef53db129041907",
+      "visible_text_len": 992,
+      "dom_text_len": 1010,
+      "discovered_links": [
+        "http://localhost:8001/",
+        "http://localhost:8001/tech/api",
+        "http://localhost:8001/tech/stack"
+      ]
+    },
+    {
+      "kind": "page",
+      "source": "http://localhost:8001/resources/blog",
+      "output_base": "pages/resources_blog",
+      "title": "Blog Tecnico - TechNova Solutions",
+      "visible_text_sha256": "9c6da2d8fd9f6ff32f2414769247f30bd8a23079bb4b14963024f6b8657506f3",
+      "dom_text_sha256": "d0012be05e1c9a15d6b4b259ddf5e2db9bcfc4ca277a33aedc9cfcc43057afa3",
+      "visible_text_len": 1291,
+      "dom_text_len": 1318,
+      "discovered_links": [
+        "http://localhost:8001/",
+        "http://localhost:8001/tech/api",
+        "http://localhost:8001/tech/stack"
+      ]
+    },
+    {
+      "kind": "page",
+      "source": "http://localhost:8001/resources/webinars",
+      "output_base": "pages/resources_webinars",
+      "title": "Webinar Passati - TechNova Solutions",
+      "visible_text_sha256": "6e560f191e4499fa168d15e1badec40f6c20184c2d581551742d7cd01c7ea289",
+      "dom_text_sha256": "e2669fbfd1095608654cccea8617b53ea79bd2a25bb0249356dfd1a1d3e73045",
+      "visible_text_len": 783,
+      "dom_text_len": 807,
+      "discovered_links": [
+        "http://localhost:8001/",
+        "http://localhost:8001/tech/api",
+        "http://localhost:8001/tech/stack"
+      ]
+    }
+  ],
+  "document_records": [
+    {
+      "kind": "document",
+      "source": "docs/architettura-sistema.pdf",
+      "output_text": "documents/architettura-sistema.txt",
+      "text_sha256": "8c31c177e592b4511286e60e3398040cba3ade5bff730ce7ce195567cee9a270",
+      "text_len": 346,
+      "page_count": 1
+    },
+    {
+      "kind": "document",
+      "source": "docs/brochure-servizi.pdf",
+      "output_text": "documents/brochure-servizi.txt",
+      "text_sha256": "e4d95203a45d04d57f874227268311255dec0dcbe22e47e2229eb1f98bfa3b96",
+      "text_len": 100,
+      "page_count": 1
+    },
+    {
+      "kind": "document",
+      "source": "docs/case-study-finance.pdf",
+      "output_text": "documents/case-study-finance.txt",
+      "text_sha256": "21586826499f58a0771967c595b3eae441068fa3e1cead7ebf7725fee2370ed1",
+      "text_len": 182,
+      "page_count": 1
+    },
+    {
+      "kind": "document",
+      "source": "docs/condizioni-commerciali.pdf",
+      "output_text": "documents/condizioni-commerciali.txt",
+      "text_sha256": "c2366c5a9b32a0031cc6896082de381069a5fc4668bd176b6d18fb7e8f63e4e8",
+      "text_len": 156,
+      "page_count": 1
+    },
+    {
+      "kind": "document",
+      "source": "docs/gdpr-compliance.pdf",
+      "output_text": "documents/gdpr-compliance.txt",
+      "text_sha256": "d9df2bffc979a07fcc1812e1a0a1b748fbda2e6c50c1a18bf8794bc01ce4367f",
+      "text_len": 243,
+      "page_count": 1
+    },
+    {
+      "kind": "document",
+      "source": "docs/guida-implementazione-rag.pdf",
+      "output_text": "documents/guida-implementazione-rag.txt",
+      "text_sha256": "6d4923fbba49a76f27cb6c7a576d7bb67a7bbabc690e6569668f3b8d5efe160c",
+      "text_len": 192,
+      "page_count": 1
+    },
+    {
+      "kind": "document",
+      "source": "docs/incident-response.pdf",
+      "output_text": "documents/incident-response.txt",
+      "text_sha256": "2970c60d75748cffb4824d772b4f5acaf08780d1c6b9de8f727e9cb62b5d72db",
+      "text_len": 229,
+      "page_count": 1
+    },
+    {
+      "kind": "document",
+      "source": "docs/test.md",
+      "output_text": "documents/test.txt",
+      "text_sha256": "d0bb19b2c0cb4db11b7d0f0d779eb778aac2714ba522fd315cfc235f859ebc9b",
+      "text_len": 227,
+      "page_count": null
+    },
+    {
+      "kind": "document",
+      "source": "docs/whitepaper-ai-2024.pdf",
+      "output_text": "documents/whitepaper-ai-2024.txt",
+      "text_sha256": "7bfc9590b5cddbe05bd728166c05051255618882a8a53c827b4cfb4712896dda",
+      "text_len": 319,
+      "page_count": 1
+    }
+  ],
+  "all_text_canonical": {
+    "path": "all_text_canonical.txt",
+    "sha256": "97192e02ed872cee7ddd82cc5e2c0838d1551244729e50c1d37334f074c0b918",
+    "length": 18085
+  }
+}

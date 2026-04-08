@@ -1,0 +1,13 @@
+{
+  "kind": "page",
+  "source": "http://localhost:8001/careers",
+  "output_base": "pages/careers",
+  "title": "Carriere - TechNova Solutions",
+  "visible_text_sha256": "457614600cde6aa4b5702b4d02d8a314a7384ee7daecd0bd56b2c81347a57de7",
+  "dom_text_sha256": "3eb84fa065c0550c93a1deee72a950b5bab74f5badb443480e87c02a33e31e72",
+  "visible_text_len": 252,
+  "dom_text_len": 867,
+  "discovered_links": [
+    "http://localhost:8001/"
+  ]
+}

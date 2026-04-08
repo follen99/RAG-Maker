@@ -1,0 +1,59 @@
+Case Studies - TechNova Solutions
+🏠 Home
+/
+Pagina Corrente
+🏆 Casi di Successo
+Tutti
+Finanza
+Sanità
+Retail
+Manifatturiero
+Banking
+Banca Nazionale - Automazione Customer Service
+Cliente:
+Banca Nazionale S.p.A.
+Sfida:
+10.000 ticket di supporto al giorno, tempi di risposta medi 4 ore
+Soluzione:
+Implementazione chatbot RAG su knowledge base di 50.000 documenti normativi
+roi:
+340%
+time_saved:
+2.500h/mese
+satisfaction:
+4.8/5
+"Abbiamo ridotto il tempo medio di risposta da 4 ore a 30 secondi"
+— Antonio Neri, CFO
+Healthcare
+Ospedale San Raffaele - Analisi Documentale
+Cliente:
+IRCCS Ospedale San Raffaele
+Sfida:
+Elaborazione manuale di 5.000 referti medici al mese
+Soluzione:
+Sistema RAG per estrazione automatica dati da referti e integrazione con HL7 FHIR
+accuracy:
+99.2%
+time_reduction:
+85%
+cost_saving:
+€400k/anno
+"La precisione nell'estrazione dei dati clinici ha superato le nostre aspettative"
+— Dr. Giuseppe Verdi, Direttore Sanitario
+Retail
+RetailGiant - Recommendation Engine
+Cliente:
+RetailGiant S.p.A.
+Sfida:
+Tasso di conversione e-commerce al 1.2%, carrelli abbandonati al 70%
+Soluzione:
+LLM-powered product recommendations con RAG su catalogo 100k prodotti
+conversion:
++45%
+revenue:
++€12M/anno
+ctr:
++180%
+"Il sistema capisce il contesto delle richieste dei clienti come un commesso esperto"
+— Laura Bianchi, CTO
+Carica Altri Casi

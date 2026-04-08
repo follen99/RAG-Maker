@@ -1,0 +1,4 @@
+Case Study: Automazione Banca Nazionale
+Cliente: Banca Nazionale S.p.A.
+Progetto: Automatizzazione customer service con RAG
+Risultati: -70% tempi risposta, +45% soddisfazione clienti
