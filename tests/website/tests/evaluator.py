@@ -6,6 +6,7 @@ Questo script legge i risultati del test runner (run_latest.json) e usa Google G
 per valutare la qualità delle risposte del RAG con metriche LLM-as-a-Judge.
 
 Usa la configurazione da .env per la chiave API e il modello.
+Implementa rate limiting per rispettare i limiti dell'API Google.
 
 Uso:
     python evaluator.py [--limit N] [--resume]
@@ -22,6 +23,7 @@ import json
 import logging
 import re
 import sys
+import time
 from dataclasses import dataclass, field, asdict
 from pathlib import Path
 from typing import Any, Optional
@@ -49,12 +51,26 @@ EVALUATED_FILE = RESULTS_DIR / "run_latest_evaluated.json"
 CHECKPOINT_FILE = RESULTS_DIR / ".checkpoint_eval.json"
 
 # Load environment variables
-load_dotenv(SCRIPT_DIR / ".env")
+env_path = SCRIPT_DIR / ".env"
+if env_path.exists():
+    load_dotenv(env_path, override=True)
+    logger.debug(f"✓ Caricato .env da: {env_path}")
+else:
+    logger.warning(f"⚠️ File .env non trovato in: {env_path}")
 
 GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY", "").strip()
 LLM_MODEL = os.getenv("LLM_MODEL", "gemini-2.0-flash").strip()
 EVALUATION_TEMPERATURE = float(os.getenv("EVALUATION_TEMPERATURE", "0.7"))
 EVALUATION_TOP_P = float(os.getenv("EVALUATION_TOP_P", "0.95"))
+
+# Rate limiting configuration
+RATE_LIMIT_RPM = int(os.getenv("RATE_LIMIT_RPM", "15"))  # Requests Per Minute
+RATE_LIMIT_TPM = int(os.getenv("RATE_LIMIT_TPM", "250000"))  # Tokens Per Minute
+RATE_LIMIT_RPD = int(os.getenv("RATE_LIMIT_RPD", "500"))  # Requests Per Day
+
+logger.debug(f"📋 Configurazione caricata:")
+logger.debug(f"   LLM_MODEL: {LLM_MODEL}")
+logger.debug(f"   RATE_LIMIT_RPM: {RATE_LIMIT_RPM}")
 
 if not GOOGLE_API_KEY or GOOGLE_API_KEY == "your_google_api_key_here":
     logger.error("❌ GOOGLE_API_KEY non configurata in .env!")
@@ -63,12 +79,66 @@ if not GOOGLE_API_KEY or GOOGLE_API_KEY == "your_google_api_key_here":
 
 # Configure Google Generative AI
 genai.configure(api_key=GOOGLE_API_KEY)
-logger.info(f"✓ Google API configurata con modello: {LLM_MODEL}")
+logger.info(f"✓ Google Genai configurata con modello: {LLM_MODEL}")
+logger.info(f"✓ Rate limiting: {RATE_LIMIT_RPM} RPM, {RATE_LIMIT_TPM} TPM, {RATE_LIMIT_RPD} RPD")
 
 
 # ─────────────────────────────────────────────────────────────────────────────
 # DATA CLASSES
 # ─────────────────────────────────────────────────────────────────────────────
+
+@dataclass
+class RateLimiter:
+    """Gestisce il rate limiting per le API Google."""
+    rpm_limit: int
+    tpm_limit: int
+    rpd_limit: int
+    
+    request_times: list[float] = field(default_factory=list)
+    token_count: int = 0
+    daily_requests: int = 0
+    day_start: float = field(default_factory=time.time)
+    
+    def wait_if_needed(self, estimated_tokens: int = 100):
+        """Attende se necessario per rispettare i limiti."""
+        current_time = time.time()
+        
+        # Reset giornaliero
+        if current_time - self.day_start > 86400:
+            self.day_start = current_time
+            self.daily_requests = 0
+            self.token_count = 0
+        
+        # Check RPD (Requests Per Day)
+        if self.daily_requests >= self.rpd_limit:
+            wait_time = 86400 - (current_time - self.day_start)
+            logger.warning(f"⚠️ Limite RPD raggiunto ({self.rpd_limit}/giorno). Attendere {wait_time:.0f}s")
+            time.sleep(wait_time)
+            self.day_start = time.time()
+            self.daily_requests = 0
+        
+        # Check TPM (Tokens Per Minute)
+        if self.token_count + estimated_tokens > self.tpm_limit:
+            wait_time = 60 - (current_time - self.day_start if current_time - self.day_start < 60 else 0)
+            if wait_time > 0:
+                logger.debug(f"⏳ Rate limit TPM: attendere {wait_time:.1f}s")
+                time.sleep(wait_time)
+                self.token_count = 0
+        
+        # Check RPM (Requests Per Minute)
+        minute_ago = current_time - 60
+        self.request_times = [t for t in self.request_times if t > minute_ago]
+        
+        if len(self.request_times) >= self.rpm_limit:
+            wait_time = 60 - (current_time - self.request_times[0]) + 1
+            logger.debug(f"⏳ Rate limit RPM: attendere {wait_time:.1f}s")
+            time.sleep(wait_time)
+            self.request_times = []
+        
+        self.request_times.append(current_time)
+        self.daily_requests += 1
+        self.token_count += estimated_tokens
+
 
 @dataclass
 class EvaluationScore:
@@ -103,7 +173,7 @@ def extract_json_from_text(text: str) -> dict | None:
     return None
 
 
-def evaluate_result(item: dict) -> EvaluationScore | None:
+def evaluate_result(item: dict, limiter: RateLimiter) -> EvaluationScore | None:
     """
     Valuta un singolo risultato usando Google Gemini.
     
@@ -157,6 +227,9 @@ Rispondi ESCLUSIVAMENTE con un JSON valido (senza testo aggiuntivo):
 """
     
     try:
+        # Rate limiting
+        limiter.wait_if_needed(estimated_tokens=len(prompt.split()) + 100)
+        
         model = genai.GenerativeModel(LLM_MODEL)
         response = model.generate_content(
             prompt,
@@ -242,6 +315,13 @@ def main():
         results = results[:args.limit]
         logger.info(f"📍 Limitato a {args.limit} risultati")
     
+    # Inizializza rate limiter
+    limiter = RateLimiter(
+        rpm_limit=RATE_LIMIT_RPM,
+        tpm_limit=RATE_LIMIT_TPM,
+        rpd_limit=RATE_LIMIT_RPD
+    )
+    
     # Valuta risultati
     evaluated_indices = set(checkpoint.evaluated_indices)
     
@@ -250,7 +330,7 @@ def main():
             logger.debug(f"⊘ Item {idx} già valutato, saltato")
             continue
         
-        score = evaluate_result(item)
+        score = evaluate_result(item, limiter)
         
         if score:
             item["evaluation"] = {

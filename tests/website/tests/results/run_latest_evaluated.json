@@ -1,0 +1,21 @@
+[
+  {
+    "id": 1,
+    "category": "table",
+    "query": "Qual è il fatturato di TechNova Solutions nel 2023? Quanti clienti aveva in quell'anno?",
+    "expected_answer": "Nel 2023, il fatturato di TechNova Solutions era €8.9M con 67 clienti e 134 progetti completati con 98% di soddisfazione.",
+    "generated_answer": "Il fatturato di TechNova Solutions nel 2023 era di **€8.9M** e l'azienda contava **67 clienti**.\n\nQuesta informazione proviene dalla sezione **Performance Aziendali (Dati Tabellari)** nel documento [Informazioni Aziendali (Statico)](http://localhost:8001/).",
+    "retrieved_contexts": [
+      "Documento (URL: http://localhost:8001/, Score: 100.0)",
+      "Documento (URL: http://localhost:8001/pricing, Score: 45.8)",
+      "Documento (URL: http://localhost:8001/resources/blog, Score: 44.4)",
+      "Documento (URL: http://localhost:8001/resources/webinars, Score: 41.7)"
+    ],
+    "latency_sec": 38.946186780929565,
+    "status": "success",
+    "evaluation": {
+      "answer_correctness": 4,
+      "context_relevance": 5
+    }
+  }
+]

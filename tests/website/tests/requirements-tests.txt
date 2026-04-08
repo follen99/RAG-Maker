@@ -1,0 +1,4 @@
+# Dipendenze per gli script di test (evaluator.py, etc.)
+google-genai>=0.1.0
+python-dotenv
+tqdm
