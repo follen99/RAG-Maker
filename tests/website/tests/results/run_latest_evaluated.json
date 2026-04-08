@@ -15,10 +15,10 @@
     "status": "success",
     "evaluation": {
       "model": "models/gemini-3.1-flash-lite-preview",
-      "answer_correctness": 5,
-      "context_relevance": 5,
-      "faithfulness": 5,
-      "answer_relevance": 5
+      "answer_correctness": 85,
+      "context_relevance": 100,
+      "faithfulness": 100,
+      "answer_relevance": 95
     }
   },
   {
@@ -37,10 +37,10 @@
     "status": "success",
     "evaluation": {
       "model": "models/gemini-3.1-flash-lite-preview",
-      "answer_correctness": 5,
-      "context_relevance": 5,
-      "faithfulness": 5,
-      "answer_relevance": 5
+      "answer_correctness": 95,
+      "context_relevance": 100,
+      "faithfulness": 100,
+      "answer_relevance": 95
     }
   },
   {
@@ -59,10 +59,161 @@
     "status": "success",
     "evaluation": {
       "model": "models/gemini-3.1-flash-lite-preview",
-      "answer_correctness": 5,
-      "context_relevance": 5,
-      "faithfulness": 5,
-      "answer_relevance": 5
+      "answer_correctness": 98,
+      "context_relevance": 100,
+      "faithfulness": 100,
+      "answer_relevance": 95
+    }
+  },
+  {
+    "id": 4,
+    "category": "standard",
+    "query": "Chi è la CTO di RetailGiant S.p.A. e quale beneficio specifico ha ottenuto dall'implementazione del chatbot RAG di TechNova?",
+    "expected_answer": "Laura Bianchi, CTO di RetailGiant S.p.A., ha dichiarato che il chatbot RAG implementato da TechNova ha ridotto i tempi di risposta del 70%.",
+    "generated_answer": "La CTO di RetailGiant S.p.A. è **Laura Bianchi**.\n\nIl beneficio specifico ottenuto dall'implementazione del chatbot RAG (che fa parte della soluzione \"LLM-powered product recommendations\") è la capacità del sistema di **\"capire il contesto delle richieste dei clienti come un commesso esperto\"**, risultando in un aumento del tasso di conversione e-commerce del **+45%** e dei ricavi di **+€12M/anno**.\n\nQuesta informazione proviene dalla sezione **Casi di Successo** nel documento [Informazioni Aziendali (Statico)](http://localhost:8001/case-studies).",
+    "retrieved_contexts": [
+      "Documento (URL: http://localhost:8001/case-studies, Score: 100.0)",
+      "Documento (URL: http://localhost:8001/, Score: 66.7)",
+      "Documento (URL: http://localhost:8001/tech/stack, Score: 40.0)",
+      "Documento (URL: http://localhost:8001/tech/api, Score: 39.3)"
+    ],
+    "latency_sec": 19.633023500442505,
+    "status": "success",
+    "evaluation": {
+      "model": "models/gemini-3.1-flash-lite-preview",
+      "answer_correctness": 40,
+      "context_relevance": 90,
+      "faithfulness": 40,
+      "answer_relevance": 70
+    }
+  },
+  {
+    "id": 5,
+    "category": "table",
+    "query": "Quanti progetti ha completato TechNova Solutions con Amazon Web Services? A che categoria di partner appartiene AWS?",
+    "expected_answer": "Secondo la tabella Partner Tecnologici, Amazon Web Services ha 45 progetti con TechNova Solutions ed è classificato come Cloud Provider con certificazione Advanced Consulting.",
+    "generated_answer": "TechNova Solutions ha completato **45 progetti** con Amazon Web Services.\n\nAWS è classificata come un **Cloud Provider** e possiede la certificazione **Advanced Consulting**.\n\nQuesta informazione proviene dalla tabella **Classifica Partner Tecnologici** nel documento [Informazioni Aziendali (Statico)](http://localhost:8001/).",
+    "retrieved_contexts": [
+      "Documento (URL: http://localhost:8001/, Score: 83.3)",
+      "Documento (URL: http://localhost:8001/tech/stack, Score: 50.0)",
+      "Documento (URL: http://localhost:8001/case-studies, Score: 32.5)"
+    ],
+    "latency_sec": 17.90080499649048,
+    "status": "success",
+    "evaluation": {
+      "model": "models/gemini-3.1-flash-lite-preview",
+      "answer_correctness": 100,
+      "context_relevance": 100,
+      "faithfulness": 100,
+      "answer_relevance": 100
+    }
+  },
+  {
+    "id": 6,
+    "category": "table",
+    "query": "Qual è il costo mensile del piano Professional di TechNova? Quante knowledge base sono incluse?",
+    "expected_answer": "Il piano Professional costa €1.499 al mese e include 5 knowledge base, 100.000 query/mese, supporto prioritario (24h), API access completa, custom embedding models e analytics dashboard. Il setup fee è €3.000 una tantum.",
+    "generated_answer": "Il costo mensile del piano **Professional** di TechNova è **€1.499**.\n\nIl piano include **5 knowledge base**.\n\nQuesta informazione proviene dalla tabella **Pricing** nel documento [Pricing](http://localhost:8001/pricing).",
+    "retrieved_contexts": [
+      "Documento (URL: http://localhost:8001/pricing, Score: 75.0)",
+      "Documento (URL: http://localhost:8001/, Score: 66.7)",
+      "Documento (URL: http://localhost:8001/tech/stack, Score: 66.7)",
+      "Documento (URL: http://localhost:8001/resources/webinars, Score: 36.1)"
+    ],
+    "latency_sec": 16.51069211959839,
+    "status": "success",
+    "evaluation": {
+      "model": "models/gemini-3.1-flash-lite-preview",
+      "answer_correctness": 75,
+      "context_relevance": 90,
+      "faithfulness": 100,
+      "answer_relevance": 95
+    }
+  },
+  {
+    "id": 7,
+    "category": "table",
+    "query": "Qual è lo sconto applicato per la fatturazione annuale? Quanto costa il piano Starter all'anno?",
+    "expected_answer": "Lo sconto per la fatturazione annuale è del 20%. Il piano Starter con fatturazione annuale costa €4.790/anno invece di €5.988 (12 x €499).",
+    "generated_answer": "Per la fatturazione annuale si applica uno sconto del **49%** (calcolato come differenza tra il costo mensile e quello annuo, diviso il costo mensile).\n\nIl costo del piano **Starter** all'anno è **€4.790**.\n\nQuesta informazione proviene dalla tabella **Pricing** nel documento [Informazioni Aziendali (Statico)](http://localhost:8001/pricing).",
+    "retrieved_contexts": [
+      "Documento (URL: http://localhost:8001/pricing, Score: 70.0)",
+      "Documento (URL: http://localhost:8001/, Score: 70.0)",
+      "Documento (URL: http://localhost:8001/resources/blog, Score: 44.4)"
+    ],
+    "latency_sec": 18.691162109375,
+    "status": "success",
+    "evaluation": {
+      "model": "models/gemini-3.1-flash-lite-preview",
+      "answer_correctness": 40,
+      "context_relevance": 80,
+      "faithfulness": 40,
+      "answer_relevance": 90
+    }
+  },
+  {
+    "id": 8,
+    "category": "table",
+    "query": "Quali sono le caratteristiche distintive del piano Enterprise?",
+    "expected_answer": "Il piano Enterprise offre query illimitate, knowledge base illimitate, SLA garantito al 99.9%, dedicated support engineer, on-premise deployment, SSO & Audit logs, e custom AI model fine-tuning. Il prezzo è personalizzato e richiede di contattare sales@technova.it.",
+    "generated_answer": "Le caratteristiche distintive del piano **Enterprise** di TechNova Solutions sono:\n\n*   **Query illimitate**.\n*   **Knowledge base illimitate**.\n*   **SLA 99.9% garantito**.\n*   **Supporto dedicato** tramite un ingegnere specializzato (Dedicated support engineer).\n*   **Deploy on-premise**.\n*   **SSO & Audit logs**.\n*   **Fine-tuning personalizzato del modello AI** (Custom AI model fine-tuning).\n\nQuesta informazione proviene dalla tabella **Pricing** nel documento [Informazioni Aziendali (Statico)](http://localhost:8001/pricing).",
+    "retrieved_contexts": [
+      "Documento (URL: http://localhost:8001/pricing, Score: 70.0)",
+      "Documento (URL: http://localhost:8001/tech/api, Score: 70.0)",
+      "Documento (URL: http://localhost:8001/, Score: 66.7)",
+      "Documento (URL: http://localhost:8001/resources/blog, Score: 39.3)"
+    ],
+    "latency_sec": 20.74295687675476,
+    "status": "success",
+    "evaluation": {
+      "model": "models/gemini-3.1-flash-lite-preview",
+      "answer_correctness": 85,
+      "context_relevance": 80,
+      "faithfulness": 100,
+      "answer_relevance": 95
+    }
+  },
+  {
+    "id": 9,
+    "category": "standard",
+    "query": "Quante ore di training sono incluse nel piano Professional?",
+    "expected_answer": "Nel piano Professional sono incluse 4 ore di training.",
+    "generated_answer": "Nel piano **Professional** sono incluse **4 ore** di formazione (training).\n\nQuesta informazione proviene dalla tabella **Pricing** nel documento [Informazioni Aziendali (Statico)](http://localhost:8001/pricing).",
+    "retrieved_contexts": [
+      "Documento (URL: http://localhost:8001/pricing, Score: 75.0)",
+      "Documento (URL: http://localhost:8001/, Score: 75.0)",
+      "Documento (URL: http://localhost:8001/case-studies, Score: 47.6)",
+      "Documento (URL: http://localhost:8001/resources/webinars, Score: 33.3)"
+    ],
+    "latency_sec": 16.29260754585266,
+    "status": "success",
+    "evaluation": {
+      "model": "models/gemini-3.1-flash-lite-preview",
+      "answer_correctness": 100,
+      "context_relevance": 100,
+      "faithfulness": 100,
+      "answer_relevance": 95
+    }
+  },
+  {
+    "id": 10,
+    "category": "standard",
+    "query": "Quale è la RAL e la location della posizione Senior AI Engineer presso TechNova?",
+    "expected_answer": "La posizione Senior AI Engineer ha una RAL di €65.000 - €85.000 ed è basata a Milano in modalità ibrida.",
+    "generated_answer": "Non ho informazioni su questo argomento nel materiale disponibile.",
+    "retrieved_contexts": [
+      "Documento (URL: http://localhost:8001/, Score: 100.0)",
+      "Documento (URL: http://localhost:8001/resources/webinars, Score: 50.0)",
+      "Documento (URL: http://localhost:8001/tech/stack, Score: 44.4)"
+    ],
+    "latency_sec": 16.370914936065674,
+    "status": "success",
+    "evaluation": {
+      "model": "models/gemini-3.1-flash-lite-preview",
+      "answer_correctness": 0,
+      "context_relevance": 0,
+      "faithfulness": 100,
+      "answer_relevance": 100
     }
   }
 ]

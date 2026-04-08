@@ -209,39 +209,64 @@ Valuta la seguente risposta generata da un sistema RAG.
 {contexts_text}
 
 === TASK DI VALUTAZIONE ===
-Valuta la qualità della risposta generata su quattro dimensioni:
+Valuta la qualità della risposta generata su quattro dimensioni usando una scala 1-100.
+SII RIGOROSO E CRITICO: 100 solo per risposte IDENTICHE/PERFETTE, 0 per COMPLETAMENTE SBAGLIATE.
 
-1. **answer_correctness** (1-5): Quanto la risposta generata corrisponde fattualmente alla expected_answer?
-   - 5: Completamente accurata e fattualmente corretta
-   - 4: Molto accurata con informazioni corrette
-   - 3: Parzialmente accurata con alcune lacune
-   - 2: Parzialmente accurata ma con imprecisioni significative
-   - 1: Completamente inaccurata o irrilevante
+1. **answer_correctness** (1-100): Quanto la risposta generata corrisponde FactUALMENTE alla expected_answer?
+   - 100: IDENTICA o sostanzialmente identica alla risposta di controllo (tutte le informazioni corrette)
+   - 90-99: Altamente accurata, informazioni essenziali corrette con dettagli minori possibili difetti
+   - 80-89: Molto accurata, informazioni principali corrette, potrebbero mancare dettagli secondari
+   - 70-79: Principalmente accurata con informazioni corrette, ma falte evidenti o lacune moderate
+   - 60-69: Parzialmente corretta con errori/lacune significative ma base fattuale presente
+   - 50-59: Circa il 50% accurato, mix di informazioni corrette e errate
+   - 40-49: Prevalentemente imprecisa ma contiene qualche elemento corretto
+   - 30-39: Scarsa accuratezza, molti errori, alcuni elementi corretti
+   - 10-29: Principalmente inaccurata con minimi elementi corretti
+   - 1-9: Quasi completamente sbagliata, irrilevante o fuorviante
+   - 0: COMPLETAMENTE INACCURATA, contraddice direttamente la risposta attesa
 
-2. **context_relevance** (1-5): Quanto i contesti recuperati contengono informazioni utili per rispondere?
-   - 5: Tutti i contesti sono altamente rilevanti e sufficienti
-   - 4: Contesti principalmente rilevanti con informazioni utili
-   - 3: Alcuni contesti rilevanti ma incompleti
-   - 2: Contesti parzialmente rilevanti con rumore
-   - 1: Contesti irrilevanti o assenti
+2. **context_relevance** (1-100): Quanto i contesti recuperati contengono informazioni utili per rispondere?
+   - 100: Tutti i contesti sono altamente rilevanti e SUFFICIENTI per rispondere perfettamente
+   - 90-99: Contesti quasi tutti rilevanti, contengono praticamente tutte le info necessarie
+   - 80-89: Contesti principalmente rilevanti, la maggior parte è utile per la risposta
+   - 70-79: Contesti rilevanti ma con alcuni elementi meno utili o tangenziali
+   - 60-69: Circa il 60% dei contesti è rilevante, presente rumore significativo
+   - 50-59: Mix equilibrato di contesti rilevanti e irrilevanti
+   - 40-49: Minorità dei contesti è rilevante, molto rumore
+   - 30-39: Pochi contesti utili, predomina il materiale irrilevante
+   - 10-29: Scarsissimi elementi rilevanti
+   - 1-9: Quasi nessun contesto rilevante
+   - 0: Contesti completamente irrilevanti o assenti
 
-3. **faithfulness** (1-5): Quanto la risposta si basa SOLO ed esclusivamente sui contesti forniti, senza inventare/allucinare?
-   - 5: Completamente fedele ai contesti, nessuna allucinazione
-   - 4: Principalmente fedele con minori deviazioni
-   - 3: Parzialmente fedele con alcune invenzioni
-   - 2: Significative allucinazioni e invenzioni
-   - 1: Completamente inventata, non basata sui contesti
+3. **faithfulness** (1-100): Quanto la risposta si basa ESCLUSIVAMENTE sui contesti forniti, senza inventare/allucinare?
+   - 100: Completamente fedele, 0% allucinazioni, tutto deriva DIRETTAMENTE dai contesti
+   - 90-99: Principalmente fedele, nessuna allucinazione evidente ma possibili deduzioni minori
+   - 80-89: Molto fedele, basata primarily sui contesti con piccole ricostruzioni logiche
+   - 70-79: Fedele nella maggior parte, piccole allucinazioni o deduzioni non supportate
+   - 60-69: Sostanzialmente fedele ma con qualche invenzione evidente
+   - 50-59: Mix equilibrato di contenuti dai contesti e allucinazioni
+   - 40-49: Significativa proporzione di contenuto inventato/allucinato
+   - 30-39: Molte allucinazioni e invenzioni, poco basato sui contesti
+   - 10-29: Prevalentemente inventato, poco ancorato ai testi forniti
+   - 1-9: Quasi completamente allucinato/inventato
+   - 0: Pura invenzione, contraddice i contesti forniti
 
-4. **answer_relevance** (1-5): Quanto la risposta è diretta, pertinente e senza prolissità inutili?
-   - 5: Diretta, pertinente e concisa
-   - 4: Principalmente pertinente con alcune informazioni extra
-   - 3: Parzialmente pertinente con informazioni non richieste
-   - 2: Significativa prolissità e deviazioni dal topic
-   - 1: Completamente fuori tema
+4. **answer_relevance** (1-100): Quanto la risposta è diretta, concisa e strettamente pertinente al quesito?
+   - 100: Perfettamente diretta, concisa e COMPLETAMENTE focalizzata sulla domanda
+   - 90-99: Altamente pertinente con minime informazioni extra interessanti
+   - 80-89: Pertinente con qualche informazione aggiuntiva non richiesta
+   - 70-79: Principalmente pertinente ma con digressioni minori
+   - 60-69: Pertinente nel complesso ma con qualche elemento tangenziale
+   - 50-59: Mix di contenuti pertinenti e tangenziali
+   - 40-49: Significativa proporzione di contenuto non direttamente rilevante
+   - 30-39: Molte digressioni, meno della metà è strettamente pertinente
+   - 10-29: Poco rilevante, difficile cogliere la risposta tra le digressioni
+   - 1-9: Quasi completamente fuori tema o irrilevante
+   - 0: Completamente fuori tema, non risponde alla domanda
 
 === OUTPUT ===
 Rispondi ESCLUSIVAMENTE con un JSON valido (senza testo aggiuntivo):
-{{"answer_correctness": <numero>, "context_relevance": <numero>, "faithfulness": <numero>, "answer_relevance": <numero>}}
+{{"answer_correctness": <numero 1-100>, "context_relevance": <numero 1-100>, "faithfulness": <numero 1-100>, "answer_relevance": <numero 1-100>}}
 """
     
     try:
@@ -275,10 +300,10 @@ Rispondi ESCLUSIVAMENTE con un JSON valido (senza testo aggiuntivo):
         )
         
         # Valida range
-        if not (1 <= score.answer_correctness <= 5 and 
-                1 <= score.context_relevance <= 5 and
-                1 <= score.faithfulness <= 5 and
-                1 <= score.answer_relevance <= 5):
+        if not (0 <= score.answer_correctness <= 100 and 
+                0 <= score.context_relevance <= 100 and
+                0 <= score.faithfulness <= 100 and
+                0 <= score.answer_relevance <= 100):
             logger.warning(f"⚠️ Score fuori range: {score}")
             return None
         
@@ -434,10 +459,10 @@ def print_statistics(results: list[dict]):
     eval_model = evaluated[0].get("evaluation", {}).get("model", "unknown")
     
     print(f"\n📊 MEDIE COMPLESSIVI (Modello: {eval_model}):")
-    print(f"   Answer Correctness: {avg_correctness:.2f}/5.0")
-    print(f"   Context Relevance:  {avg_relevance:.2f}/5.0")
-    print(f"   Faithfulness:       {avg_faithfulness:.2f}/5.0")
-    print(f"   Answer Relevance:   {avg_answer_relevance:.2f}/5.0")
+    print(f"   Answer Correctness: {avg_correctness:.2f}/100")
+    print(f"   Context Relevance:  {avg_relevance:.2f}/100")
+    print(f"   Faithfulness:       {avg_faithfulness:.2f}/100")
+    print(f"   Answer Relevance:   {avg_answer_relevance:.2f}/100")
     print(f"   Latenza media:      {avg_latency:.2f}s")
     
     # Medie per categoria
@@ -460,10 +485,10 @@ def print_statistics(results: list[dict]):
             avg_cat_answer_relevance = sum(cat_answer_relevance) / len(cat_answer_relevance)
             
             print(f"   {category.upper()} (n={len(items)}):")
-            print(f"      Correctness:    {avg_cat_correctness:.2f}/5.0")
-            print(f"      Relevance:      {avg_cat_relevance:.2f}/5.0")
-            print(f"      Faithfulness:   {avg_cat_faithfulness:.2f}/5.0")
-            print(f"      Answer Relev.:  {avg_cat_answer_relevance:.2f}/5.0")
+            print(f"      Correctness:    {avg_cat_correctness:.2f}/100")
+            print(f"      Relevance:      {avg_cat_relevance:.2f}/100")
+            print(f"      Faithfulness:   {avg_cat_faithfulness:.2f}/100")
+            print(f"      Answer Relev.:  {avg_cat_answer_relevance:.2f}/100")
     
     print("\n" + "="*70 + "\n")
 
