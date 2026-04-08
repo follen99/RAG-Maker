@@ -323,20 +323,30 @@ def main():
         sys.exit(1)
     
     with open(RESULTS_FILE, "r", encoding="utf-8") as f:
-        results = json.load(f)
+        all_results = json.load(f)
     
-    logger.info(f"📊 Caricati {len(results)} risultati da valutare")
+    logger.info(f"📊 Caricati {len(all_results)} risultati da valutare")
     
-    # Carica checkpoint se richiesto
-    checkpoint = CheckpointData()
-    if args.resume:
-        checkpoint = load_checkpoint()
-        logger.info(f"✓ Ripresa da checkpoint: {len(checkpoint.evaluated_indices)} già valutati")
+    # Carica checkpoint (SEMPRE, non solo con --resume)
+    checkpoint = load_checkpoint()
+    if checkpoint.evaluated_indices:
+        logger.info(f"✓ Checkpoint trovato: {len(checkpoint.evaluated_indices)} risultati già valutati")
     
-    # Limita se richiesto
+    # Filtra solo quelli da valutare
+    evaluated_indices = set(checkpoint.evaluated_indices)
+    
+    # Se limit è specificato, valuta solo tra i primi N
+    limit_range = range(len(all_results[:args.limit])) if args.limit else range(len(all_results))
+    items_to_evaluate = [(idx, all_results[idx]) for idx in limit_range if idx not in evaluated_indices]
+    
     if args.limit:
-        results = results[:args.limit]
-        logger.info(f"📍 Limitato a {args.limit} risultati")
+        logger.info(f"📍 Limitato a {args.limit} risultati (da valutare: {len(items_to_evaluate)})")
+    else:
+        logger.info(f"📍 Da valutare: {len(items_to_evaluate)} risultati")
+    
+    if not items_to_evaluate:
+        logger.info("✓ Tutti gli elementi richiesti sono già stati valutati!")
+        return
     
     # Inizializza rate limiter
     limiter = RateLimiter(
@@ -346,17 +356,11 @@ def main():
     )
     
     # Valuta risultati
-    evaluated_indices = set(checkpoint.evaluated_indices)
-    
-    for idx, item in enumerate(tqdm(results, desc="Valutazione in corso")):
-        if idx in evaluated_indices:
-            logger.debug(f"⊘ Item {idx} già valutato, saltato")
-            continue
-        
+    for idx, item in tqdm(items_to_evaluate, desc="Valutazione in corso"):
         score = evaluate_result(item, limiter)
         
         if score:
-            item["evaluation"] = {
+            all_results[idx]["evaluation"] = {
                 "model": LLM_MODEL,
                 "answer_correctness": score.answer_correctness,
                 "context_relevance": score.context_relevance,
@@ -364,20 +368,38 @@ def main():
                 "answer_relevance": score.answer_relevance
             }
             evaluated_indices.add(idx)
-            checkpoint.evaluated_indices = list(evaluated_indices)
+            checkpoint.evaluated_indices = list(sorted(evaluated_indices))
             save_checkpoint(checkpoint)
         else:
             logger.warning(f"⚠️ Valutazione fallita per item {idx}")
-            item["evaluation"] = None
+            # NON salvare elementi non valutati
     
-    # Salva risultati valutati
+    # Salva solo gli elementi che hanno una valutazione effettiva
+    evaluated_results = [r for r in all_results if r.get("evaluation") is not None]
+    
+    # Se il file esiste, carica i precedenti e fai un merge per non sovrascrivere
+    if EVALUATED_FILE.exists():
+        try:
+            with open(EVALUATED_FILE, "r", encoding="utf-8") as f:
+                previous_results = json.load(f)
+            # Mappa per evitare duplicati
+            prev_map = {r["id"]: r for r in previous_results}
+            # Aggiorna con i nuovi risultati
+            for item in evaluated_results:
+                prev_map[item["id"]] = item
+            evaluated_results = list(prev_map.values())
+            logger.info(f"✓ Merge con {len(previous_results)} risultati precedenti")
+        except Exception as e:
+            logger.warning(f"⚠️ Impossibile caricare file precedente: {e}")
+    
+    # Salva i risultati valutati (solo elementi con valutazione)
     with open(EVALUATED_FILE, "w", encoding="utf-8") as f:
-        json.dump(results, f, indent=2, ensure_ascii=False)
+        json.dump(evaluated_results, f, indent=2, ensure_ascii=False)
     
-    logger.info(f"✓ Risultati salvati in {EVALUATED_FILE}")
+    logger.info(f"✓ Risultati salvati in {EVALUATED_FILE} ({len(evaluated_results)} elementi valutati)")
     
-    # Calcola e stampa statistiche
-    print_statistics(results)
+    # Calcola e stampa statistiche solo sugli elementi valutati
+    print_statistics(evaluated_results)
 
 
 def print_statistics(results: list[dict]):

@@ -20,5 +20,49 @@
       "faithfulness": 5,
       "answer_relevance": 5
     }
+  },
+  {
+    "id": 2,
+    "category": "accordion",
+    "query": "Quali sono le caratteristiche principali del servizio 'Sviluppo Chatbot Avanzati' di TechNova?",
+    "expected_answer": "Il servizio include integrazione con GPT-4, Claude e Llama, RAG (Retrieval Augmented Generation), support multi-lingua e analytics dashboard.",
+    "generated_answer": "Le caratteristiche principali del servizio **Sviluppo Chatbot Avanzati** di TechNova sono:\n\n*   Creazione di chatbot conversazionali basati su Large Language Models (LLM).\n*   Integrazione con sistemi aziendali.\n*   Supporto per modelli specifici come GPT-4, Claude e Llama.\n*   Utilizzo della tecnologia RAG (Retrieval Augmented Generation).\n*   Supporto multi-lingua.\n*   Inclusione di una dashboard per gli analytics.\n\nQuesta informazione proviene dalla sezione **Servizi** del documento [Informazioni Aziendali (Statico)](http://localhost:8001/).",
+    "retrieved_contexts": [
+      "Documento (URL: http://localhost:8001/, Score: 100.0)",
+      "Documento (URL: http://localhost:8001/tech/api, Score: 66.7)",
+      "Documento (URL: http://localhost:8001/tech/stack, Score: 41.7)",
+      "Documento (URL: http://localhost:8001/resources/webinars, Score: 37.5)"
+    ],
+    "latency_sec": 19.90069842338562,
+    "status": "success",
+    "evaluation": {
+      "model": "models/gemini-3.1-flash-lite-preview",
+      "answer_correctness": 5,
+      "context_relevance": 5,
+      "faithfulness": 5,
+      "answer_relevance": 5
+    }
+  },
+  {
+    "id": 3,
+    "category": "tab",
+    "query": "Qual è il nome del prodotto di TechNova per il settore finanziario? Quali sono le sue caratteristiche principali?",
+    "expected_answer": "Il prodotto si chiama FinAlytics Pro. Le caratteristiche principali sono: previsione trend di mercato con 85% accuracy, detection anomalie nelle transazioni, automated trading strategies e risk assessment in real-time.",
+    "generated_answer": "Il prodotto di TechNova dedicato al settore finanziario si chiama **FinAlytics Pro**.\n\nLe sue caratteristiche principali sono:\n*   Utilizzo di modelli di deep learning per la previsione dei trend di mercato con un'accuratezza dell'**85%**.\n*   Rilevamento (**Detection**) di anomalie nelle transazioni.\n*   Strategie di trading automatizzate.\n*   Valutazione del rischio in tempo reale (**Risk assessment**).\n\nQuesta informazione proviene dalla sezione **Prodotti per Settore** nel documento [Informazioni Aziendali (Statico)](http://localhost:8001/).",
+    "retrieved_contexts": [
+      "Documento (URL: http://localhost:8001/, Score: 100.0)",
+      "Documento (URL: http://localhost:8001/tech/stack, Score: 58.3)",
+      "Documento (URL: http://localhost:8001/resources/blog, Score: 44.4)",
+      "Documento (URL: http://localhost:8001/tech/api, Score: 39.3)"
+    ],
+    "latency_sec": 20.039714813232422,
+    "status": "success",
+    "evaluation": {
+      "model": "models/gemini-3.1-flash-lite-preview",
+      "answer_correctness": 5,
+      "context_relevance": 5,
+      "faithfulness": 5,
+      "answer_relevance": 5
+    }
   }
 ]
