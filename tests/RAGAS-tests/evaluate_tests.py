@@ -14,9 +14,11 @@ import json
 import logging
 import os
 import re
+import shutil
 import sys
 import time
 from dataclasses import asdict, dataclass, field
+from datetime import datetime
 from pathlib import Path
 
 import google.generativeai as genai
@@ -28,6 +30,15 @@ logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 
 BASE_DIR = Path(__file__).parent
+RAG_PIPELINE_DIR = BASE_DIR.parent.parent / "rag_pipeline"
+
+# Carica .env da RAGAS-tests e rag_pipeline
+load_dotenv(BASE_DIR / ".env", override=False)
+load_dotenv(RAG_PIPELINE_DIR / ".env", override=False)
+
+# === CONFIGURAZIONE EVALUATION (da env) ===
+EVALUATOR_MODEL = os.getenv("LLM_MODEL", "models/gemini-2.0-flash")
+# ==========================================
 
 
 @dataclass
@@ -259,9 +270,41 @@ def main() -> None:
 
     domain_dir = resolve_domain_dir(args.domain)
     results_dir = domain_dir / "results"
-    input_file = Path(args.input_file).resolve() if args.input_file else (results_dir / "run_latest.json")
-    output_file = Path(args.output_file).resolve() if args.output_file else (results_dir / "run_latest_evaluated.json")
+    
+    # Se l'input file non è specificato, cerca il file run più recente NON valutato.
+    if args.input_file is None:
+        # Evita di selezionare file già valutati (run_*_evaluated.json),
+        # altrimenti --limit può risultare sempre "No pending items".
+        run_files = [
+            path
+            for path in results_dir.glob("run_*.json")
+            if not path.stem.endswith("_evaluated")
+        ]
+        if not run_files:
+            # Fallback: usa run_latest.json se esiste (retrocompatibilità)
+            input_file = results_dir / "run_latest.json"
+        else:
+            # Ordina per modifica e prendi il più recente
+            input_file = max(run_files, key=lambda f: f.stat().st_mtime)
+    else:
+        input_file = Path(args.input_file).resolve()
+    
+    # Se l'output file non è specificato, usa il filename del modello RAG
+    if args.output_file is None:
+        # Estrai il nome del file di input e aggiungi _evaluated
+        # Es: run_qwen3-5:4b-q4_K_M.json → run_qwen3-5:4b-q4_K_M_evaluated.json
+        input_basename = input_file.stem
+        if input_basename.endswith("_evaluated"):
+            input_basename = input_basename[: -len("_evaluated")]
+        output_file = results_dir / f"{input_basename}_evaluated.json"
+    else:
+        output_file = Path(args.output_file).resolve()
+    
     checkpoint_file = Path(args.checkpoint_file).resolve() if args.checkpoint_file else (results_dir / ".checkpoint_eval.json")
+
+    logger.info("Input file: %s", input_file)
+    logger.info("Output file: %s", output_file)
+    logger.info("Checkpoint file: %s", checkpoint_file)
 
     if not input_file.exists():
         logger.error("Input file not found: %s", input_file)
@@ -275,10 +318,17 @@ def main() -> None:
     genai.configure(api_key=api_key)
 
     with open(input_file, "r", encoding="utf-8") as file:
-        all_results = json.load(file)
+        raw_data = json.load(file)
 
-    if not isinstance(all_results, list):
-        logger.error("Input file must be a JSON array")
+    # Retrocompatibilità: supporta sia array puro che nuovo formato con run_metadata
+    run_metadata = {}
+    if isinstance(raw_data, dict) and "results" in raw_data:
+        run_metadata = raw_data.get("run_metadata", {})
+        all_results = raw_data["results"]
+    elif isinstance(raw_data, list):
+        all_results = raw_data
+    else:
+        logger.error("Input file must be a JSON array or object with 'results' key")
         sys.exit(1)
 
     checkpoint = load_checkpoint(checkpoint_file)
@@ -345,7 +395,14 @@ def main() -> None:
     if output_file.exists():
         try:
             with open(output_file, "r", encoding="utf-8") as file:
-                previous = json.load(file)
+                previous_data = json.load(file)
+            # Supporta sia array che nuovo formato con run_metadata
+            if isinstance(previous_data, dict) and "results" in previous_data:
+                previous = previous_data["results"]
+            elif isinstance(previous_data, list):
+                previous = previous_data
+            else:
+                previous = []
             merged: dict[str, dict] = {
                 str(row.get("id", f"idx-{i}")): row for i, row in enumerate(previous) if isinstance(row, dict)
             }
@@ -355,9 +412,19 @@ def main() -> None:
         except Exception as exc:
             logger.warning("Could not merge previous evaluated file: %s", exc)
 
+    # Aggiorna run_metadata con evaluator_model e timestamp
+    run_metadata["evaluator_model"] = args.judge_model
+    run_metadata["timestamp"] = datetime.utcnow().isoformat() + "Z"
+    
+    # Prepara output con nuovo formato
+    output = {
+        "run_metadata": run_metadata,
+        "results": evaluated_only
+    }
+
     output_file.parent.mkdir(parents=True, exist_ok=True)
     with open(output_file, "w", encoding="utf-8") as file:
-        json.dump(evaluated_only, file, indent=2, ensure_ascii=False)
+        json.dump(output, file, indent=2, ensure_ascii=False)
 
     logger.info("Saved evaluated results: %s (%s items)", output_file, len(evaluated_only))
     summarize(all_results)

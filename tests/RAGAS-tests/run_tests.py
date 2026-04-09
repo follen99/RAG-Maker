@@ -13,13 +13,17 @@ import argparse
 import asyncio
 import json
 import logging
+import os
+import shutil
 import sys
 import time
 from dataclasses import asdict, dataclass, field
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 import httpx
+from dotenv import load_dotenv
 from tqdm import tqdm
 
 
@@ -27,6 +31,33 @@ logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 
 BASE_DIR = Path(__file__).parent
+RAG_PIPELINE_DIR = BASE_DIR.parent.parent / "rag_pipeline"
+
+# Carica .env da RAGAS-tests e rag_pipeline
+load_dotenv(BASE_DIR / ".env", override=False)
+load_dotenv(RAG_PIPELINE_DIR / ".env", override=False)
+
+# Importa config della pipeline per i fallback
+_DEFAULT_RAG_MODEL = "qwen3.5:4b-q4_K_M"
+_DEFAULT_EMBEDDING_MODEL = "qwen3-embedding:0.6b-q8_0"
+_DEFAULT_TOP_K = 8
+
+try:
+    sys.path.insert(0, str(RAG_PIPELINE_DIR))
+    from config import OLLAMA_MODEL as _CFG_RAG_MODEL
+    from config import EMBEDDING_MODEL as _CFG_EMBEDDING_MODEL
+    from config import RAG_TOP_K as _CFG_TOP_K
+    _DEFAULT_RAG_MODEL = _CFG_RAG_MODEL
+    _DEFAULT_EMBEDDING_MODEL = _CFG_EMBEDDING_MODEL
+    _DEFAULT_TOP_K = _CFG_TOP_K
+except ImportError:
+    pass
+
+# === CONFIGURAZIONE RUN (da env con fallback a config.py) ===
+RAG_MODEL = os.getenv("OLLAMA_MODEL", _DEFAULT_RAG_MODEL)
+EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", _DEFAULT_EMBEDDING_MODEL)
+TOP_K = int(os.getenv("RAG_TOP_K", _DEFAULT_TOP_K))
+# ============================================================
 
 
 @dataclass
@@ -48,6 +79,9 @@ class TestResult:
     retrieved_contexts: list[str] = field(default_factory=list)
     latency_sec: float = 0.0
     status: str = "pending"
+    n_retrieved: int = 0
+    retrieval_scores: list[float] = field(default_factory=list)
+    output_token_count: int = 0
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -179,7 +213,10 @@ def load_existing_results(results_file: Path) -> list[TestResult]:
     with open(results_file, "r", encoding="utf-8") as file:
         data = json.load(file)
 
-    if not isinstance(data, list):
+    # Retrocompatibilità: supporta sia array puro che nuovo formato con run_metadata
+    if isinstance(data, dict) and "results" in data:
+        data = data["results"]
+    elif not isinstance(data, list):
         return []
 
     out: list[TestResult] = []
@@ -200,15 +237,24 @@ def load_existing_results(results_file: Path) -> list[TestResult]:
                     retrieved_contexts=row.get("retrieved_contexts", []) or [],
                     latency_sec=float(row.get("latency_sec", 0.0)),
                     status=str(row.get("status", "pending")),
+                    n_retrieved=int(row.get("n_retrieved", 0)),
+                    retrieval_scores=row.get("retrieval_scores", []) or [],
+                    output_token_count=int(row.get("output_token_count", 0)),
                 )
             )
     return out
 
 
-def save_results(results_file: Path, results: list[TestResult]) -> None:
+def save_results(results_file: Path, results: list[TestResult], run_metadata: dict | None = None) -> None:
     results_file.parent.mkdir(parents=True, exist_ok=True)
+    
+    output = {
+        "run_metadata": run_metadata or {},
+        "results": [r.to_dict() for r in results]
+    }
+    
     with open(results_file, "w", encoding="utf-8") as file:
-        json.dump([r.to_dict() for r in results], file, indent=2, ensure_ascii=False)
+        json.dump(output, file, indent=2, ensure_ascii=False)
 
 
 async def run_domain_tests(
@@ -220,8 +266,12 @@ async def run_domain_tests(
 ) -> None:
     dataset_file = detect_dataset_file(domain_dir)
     results_dir = domain_dir / "results"
-    results_file = results_dir / "run_latest.json"
     checkpoint_file = results_dir / ".checkpoint.json"
+    
+    # Usa un nome file fisso basato sul modello (non timestamp)
+    # Es: run_qwen3-5:4b-q4_K_M.json
+    model_slug = RAG_MODEL.replace("/", "-").replace(".", "-")
+    results_file = results_dir / f"run_{model_slug}.json"
 
     dataset = load_dataset(dataset_file)
     logger.info("Domain: %s", domain_dir.name)
@@ -244,10 +294,56 @@ async def run_domain_tests(
 
     logger.info("Pending items: %s", len(items_to_process))
 
+    # Carica run_metadata dal file precedente se esiste, altrimenti crea uno nuovo
+    old_run_metadata = None
+    if results_file.exists():
+        try:
+            with open(results_file, "r", encoding="utf-8") as f:
+                existing_data = json.load(f)
+            if isinstance(existing_data, dict) and "run_metadata" in existing_data:
+                old_run_metadata = existing_data.get("run_metadata", {})
+        except Exception as exc:
+            logger.warning("Could not read existing metadata: %s", exc)
+    
+    # Se è una continuazione di una run precedente, mantieni la prima timestamp
+    # Se è una nuova run (primo ID), crea nuovo metadata
+    is_continuation = old_run_metadata is not None and len(items_to_process) > 0
+    
+    # Prepara run_metadata (nuova o continuazione)
+    if is_continuation and old_run_metadata:
+        run_metadata = old_run_metadata
+        # Aggiorna solo il timestamp dell'ultima esecuzione
+        run_metadata["timestamp"] = datetime.utcnow().isoformat() + "Z"
+    else:
+        run_metadata = {
+            "timestamp": datetime.utcnow().isoformat() + "Z",
+            "rag_model": RAG_MODEL,
+            "embedding_model": EMBEDDING_MODEL,
+            "retriever_config": {
+                "top_k": TOP_K,
+            },
+            "evaluator_model": None
+        }
+
     new_results: list[TestResult] = []
     with tqdm(total=len(items_to_process), desc=f"{domain_dir.name}") as progress:
         for idx, item in enumerate(items_to_process, 1):
             answer, contexts, latency = await queryer.query(item.query)
+            
+            # Estrai scores dai contesti
+            retrieval_scores = []
+            for ctx in contexts:
+                # Formato: "Title (URL: url, Score: score)"
+                try:
+                    if "Score:" in ctx:
+                        score_str = ctx.split("Score: ")[1].rstrip(")")
+                        retrieval_scores.append(float(score_str))
+                except (IndexError, ValueError):
+                    pass
+            
+            # Stima token output (conteggio semplice)
+            output_token_count = len(answer.split())
+            
             result = TestResult(
                 id=item.id,
                 category=item.category,
@@ -257,6 +353,9 @@ async def run_domain_tests(
                 retrieved_contexts=contexts,
                 latency_sec=latency,
                 status="error" if answer.startswith("ERROR") else "success",
+                n_retrieved=len(contexts),
+                retrieval_scores=retrieval_scores,
+                output_token_count=output_token_count,
             )
             new_results.append(result)
             processed_ids.add(item.id)
@@ -264,11 +363,12 @@ async def run_domain_tests(
 
             if idx % checkpoint_interval == 0:
                 merged = existing_results + new_results
-                save_results(results_file, merged)
+                save_results(results_file, merged, run_metadata)
                 save_checkpoint(checkpoint_file, processed_ids)
 
     merged = existing_results + new_results
-    save_results(results_file, merged)
+    save_results(results_file, merged, run_metadata)
+    
     save_checkpoint(checkpoint_file, processed_ids)
 
     successes = sum(1 for r in new_results if r.status == "success")

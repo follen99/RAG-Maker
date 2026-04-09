@@ -1,0 +1,115 @@
+{
+  "run_metadata": {
+    "timestamp": "2026-04-09T14:28:42.842686Z",
+    "rag_model": "qwen3.5:4b-q4_K_M",
+    "embedding_model": "qwen3-embedding:0.6b-q8_0",
+    "retriever_config": {
+      "top_k": 8
+    },
+    "evaluator_model": null
+  },
+  "results": [
+    {
+      "id": 1,
+      "category": "standard",
+      "query": "Quali sono i colori corretti dei contenitori per la raccolta differenziata secondo l'Ecobolario?",
+      "expected_answer": "Giallo per la carta, blu per la plastica, verde per il vetro/lattine, marrone per l'umido organico, grigio per il secco indifferenziato",
+      "generated_answer": "Secondo l'Ecobolario, i colori corretti dei contenitori sono:\n\n*   **Giallo**: per la carta.\n*   **Blu**: per la plastica.\n*   **Verde**: per il vetro e le lattine.\n*   **Marrone**: per l'umido organico (scarti delle cucine).\n*   **Grigio**: per il secco indifferenziato.\n\nFonte: [Fonte 1]",
+      "retrieved_contexts": [
+        "Documento (URL: https://cagliariportaaporta.it/faq, Score: 100.0)"
+      ],
+      "latency_sec": 15.258365154266357,
+      "status": "success",
+      "n_retrieved": 1,
+      "retrieval_scores": [
+        100.0
+      ],
+      "output_token_count": 43
+    },
+    {
+      "id": 2,
+      "category": "procedura",
+      "query": "Come posso trovare il calendario di raccolta per la mia abitazione?",
+      "expected_answer": "Il calendario può essere scaricato dal sito www.cagliariportaaporta.it e ne sarà consegnata una copia al momento del ritiro del kit presso il Centro Informazioni",
+      "generated_answer": "Puoi trovare il calendario di raccolta in due modi:\n\n1.  **Scaricandolo dal sito web**: [www.cagliariportaaporta.it](https://cagliariportaaporta.it/faq).\n2.  **Ricevendo una copia fisica**: Ti verrà consegnata al momento del ritiro del kit presso il **Centro Informazioni**.",
+      "retrieved_contexts": [
+        "Documento (URL: https://cagliariportaaporta.it/faq, Score: 100.0)"
+      ],
+      "latency_sec": 17.897096633911133,
+      "status": "success",
+      "n_retrieved": 1,
+      "retrieval_scores": [
+        100.0
+      ],
+      "output_token_count": 33
+    },
+    {
+      "id": 3,
+      "category": "standard",
+      "query": "Quali quartieri di Cagliari hanno particolari modalità di esposizione dei contenitori?",
+      "expected_answer": "I quartieri Marina, Castello, San Benedetto, una parte dei quartieri Sant'Alenixedda e Fonsarda e una piccola parte del quartiere Stampace",
+      "generated_answer": "I quartieri che presentano particolari modalità di esposizione dei contenitori sono: **Marina, Castello, San Benedetto**, una parte dei quartieri **Sant'Alenixedda e Fonsarda** e una piccola parte del quartiere **Stampace**.\n\nIn questi ambiti utenze saranno informate per tempo sulle specifiche modalità di raccolta valide per ciascun quartiere e riceveranno uno specifico calendario.",
+      "retrieved_contexts": [
+        "Documento (URL: https://cagliariportaaporta.it/faq, Score: 100.0)"
+      ],
+      "latency_sec": 17.42798399925232,
+      "status": "success",
+      "n_retrieved": 1,
+      "retrieval_scores": [
+        100.0
+      ],
+      "output_token_count": 51
+    },
+    {
+      "id": 4,
+      "category": "regolamenti",
+      "query": "Quando i contenitori vengono svuotati, quante abitazioni consentono di usare singoli mastelli in un condominio?",
+      "expected_answer": "I condomini fino a nove abitazioni espongono sulla sede stradale i contenitori individuali. I condomini che hanno dieci o più abitazioni devono utilizzare i bidoni condominiali",
+      "generated_answer": "In un condominio si possono utilizzare singoli mastelli (contenitori individuali) se il numero delle abitazioni è **fino a nove**.\n\nA partire da **dieci o più abitazioni**, è obbligatorio l'utilizzo dei bidoni condominiali.",
+      "retrieved_contexts": [
+        "Documento (URL: https://cagliariportaaporta.it/faq, Score: 83.3)"
+      ],
+      "latency_sec": 17.59909701347351,
+      "status": "success",
+      "n_retrieved": 1,
+      "retrieval_scores": [
+        83.3
+      ],
+      "output_token_count": 32
+    },
+    {
+      "id": 5,
+      "category": "procedura",
+      "query": "Se sbaglio nel conferire i rifiuti, cosa succede?",
+      "expected_answer": "In caso di errato conferimento dei rifiuti il contenitore non verrà svuotato e andrà esposto con le modalità corrette al successivo turno di raccolta",
+      "generated_answer": "In caso di errato conferimento dei rifiuti (ad esempio esposizione il giorno sbagliato, uso del contenitore non idoneo o rifiuto non conforme), **il contenitore non verrà svuotato** e dovrà essere esposto nuovamente seguendo le modalità corrette al successivo turno di raccolta.\n\nNel caso specifico dei bidoni condominiali, se i rifiuti non vengono differenziati correttamente o il contenitore viene esposto in modo errato, **non avverrà lo svuotamento** ed esso dovrà essere riposto e ri-esposto secondo le regole valide.",
+      "retrieved_contexts": [
+        "Documento (URL: https://cagliariportaaporta.it/faq, Score: 70.0)"
+      ],
+      "latency_sec": 19.011875867843628,
+      "status": "success",
+      "n_retrieved": 1,
+      "retrieval_scores": [
+        70.0
+      ],
+      "output_token_count": 77
+    },
+    {
+      "id": 6,
+      "category": "procedura",
+      "query": "Come devo posizionare i contenitori della raccolta se abito in una strada senza marciapiedi?",
+      "expected_answer": "Nel caso di assenza di marciapiede, i contenitori vanno poggiati sulla sede stradale, aderenti alla facciata dell'edificio",
+      "generated_answer": "In caso di assenza di marciapiede, i contenitori vanno poggiati **sulla sede stradale**, aderenti alla facciata dell'edificio.\n\nÈ necessario prestare attenzione agli spazi per il passaggio dei passeggini e delle sedie a rotelle. In caso di strade particolarmente strette o difficoltà specifiche, è possibile concordare direttamente con gli operatori addetti alla raccolta un luogo idoneo vicino alla propria abitazione.",
+      "retrieved_contexts": [
+        "Documento (URL: https://cagliariportaaporta.it/faq, Score: 100.0)"
+      ],
+      "latency_sec": 18.289144039154053,
+      "status": "success",
+      "n_retrieved": 1,
+      "retrieval_scores": [
+        100.0
+      ],
+      "output_token_count": 59
+    }
+  ]
+}

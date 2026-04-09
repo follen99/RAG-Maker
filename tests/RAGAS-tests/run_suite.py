@@ -18,6 +18,7 @@ from pathlib import Path
 BASE_DIR = Path(__file__).parent
 RUNNER = BASE_DIR / "run_tests.py"
 EVALUATOR = BASE_DIR / "evaluate_tests.py"
+README_UPDATER = BASE_DIR / "update_domain_readme.py"
 
 
 def has_dataset(domain_dir: Path) -> bool:
@@ -93,6 +94,11 @@ def main() -> None:
             eval_cmd += ["--judge-model", args.judge_model]
 
         run_cmd(eval_cmd)
+        
+        # Aggiorna il README del dominio con i risultati della run
+        print(f"Updating README for domain: {domain}")
+        update_cmd = [sys.executable, str(README_UPDATER), domain]
+        run_cmd(update_cmd)
 
     print("\nSuite completed.")
 
