@@ -68,10 +68,11 @@ class RAGChatbot:
     def _build_payload(self, messages: list[Message]) -> dict:
         """Costruisce il payload per l'API nativa Ollama /api/chat."""
         return {
-            "model":    config.OLLAMA_MODEL,
-            "stream":   False,
-            "think":    self.thinking,
-            "messages": messages,
+            "model":       config.OLLAMA_MODEL,
+            "stream":      False,
+            "think":       self.thinking,
+            "keep_alive":  config.OLLAMA_KEEP_ALIVE,
+            "messages":    messages,
             "options": {
                 "num_ctx":     config.CTX_WINDOW,
                 "num_predict": config.RAG_MAX_TOKENS,

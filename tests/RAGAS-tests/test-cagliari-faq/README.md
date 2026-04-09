@@ -2,9 +2,9 @@
 domain: test-cagliari-faq
 source_url: https://cagliariportaaporta.it/faq
 last_run: 2026-04-09
-rag_model: gpt-4o
-embedding_model: text-embedding-3-large
-evaluator_model: models/gemini-2.0-flash
+rag_model: qwen3.5:4b-q4_K_M
+embedding_model: qwen3-embedding:0.6b-q8_0
+evaluator_model: models/gemini-3.1-flash-lite-preview
 retriever_top_k: 5
 notes: "Test suite per il FAQ del servizio di raccolta differenziata della città di Cagliari"
 ---
@@ -44,7 +44,7 @@ Questo dominio testa il RAG pipeline su FAQ relative al servizio di raccolta dif
 | Answer Correctness | - |
 | Context Relevance | - |
 | Faithfulness | - |
-| Answer Relevance | - |
+| Answer Relevance | 100.0/100 |
 
 ## Note
 

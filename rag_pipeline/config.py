@@ -87,6 +87,7 @@ RAG_SYSTEM_PROMPT = (
 
 # Step 4 — variabili mancanti
 OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434/v1")
+OLLAMA_KEEP_ALIVE = int(os.getenv("OLLAMA_KEEP_ALIVE", -1))  # -1 = infinito, 0 = default Ollama, >0 = secondi
 CTX_WINDOW      = int(os.getenv("CTX_WINDOW", 8192))
 
 RAG_THINKING = os.getenv("RAG_THINKING", "false").lower() == "true"

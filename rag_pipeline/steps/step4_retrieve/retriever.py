@@ -11,6 +11,7 @@ import sys
 from dataclasses import dataclass, field
 from typing import Any
 
+import httpx
 from qdrant_client import QdrantClient
 from langchain_qdrant import QdrantVectorStore, RetrievalMode, FastEmbedSparse
 from langchain_openai import OpenAIEmbeddings
@@ -53,6 +54,26 @@ class Retriever:
         self.site_name      = get_site_name(sitemap_url)
         self.vector_db_path = os.path.join(config.VECTOR_DB_DIR, self.site_name)
         self._vectorstore: QdrantVectorStore | None = None
+        self._warmup_embedding()
+
+    def _warmup_embedding(self) -> None:
+        """Carica il modello embedding in Ollama con keep_alive configurato."""
+        try:
+            httpx.post(
+                "http://localhost:11434/api/embed",
+                json={
+                    "model": config.EMBEDDING_MODEL,
+                    "input": "warmup",
+                    "keep_alive": config.OLLAMA_KEEP_ALIVE,
+                },
+                timeout=30,
+            )
+            logger.info(
+                f"Embedding model '{config.EMBEDDING_MODEL}' caricato in VRAM "
+                f"(keep_alive={config.OLLAMA_KEEP_ALIVE})."
+            )
+        except Exception as e:
+            logger.warning(f"Warmup embedding fallito: {e}")
 
     def _get_vectorstore(self) -> QdrantVectorStore:
         if self._vectorstore is not None:
