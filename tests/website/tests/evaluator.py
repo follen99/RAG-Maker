@@ -12,8 +12,8 @@ Uso:
     python evaluator.py [--limit N] [--resume]
 
 Opzioni:
-    --limit N      Valuta solo i primi N risultati (default: tutti)
-    --resume       Riprendi da un checkpoint precedente
+    --limit N      Valuta al massimo N risultati NON ancora valutati (default: tutti)
+    --resume       Riprendi da un checkpoint precedente (legacy, ora sempre attivo)
 """
 
 from __future__ import annotations
@@ -26,7 +26,6 @@ import sys
 import time
 from dataclasses import dataclass, field, asdict
 from pathlib import Path
-from typing import Any, Optional
 from collections import defaultdict
 
 import google.generativeai as genai
@@ -151,6 +150,7 @@ class EvaluationScore:
 @dataclass
 class CheckpointData:
     evaluated_indices: list[int] = field(default_factory=list)
+    evaluated_ids: list[int] = field(default_factory=list)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -180,10 +180,10 @@ def evaluate_result(item: dict, limiter: RateLimiter) -> EvaluationScore | None:
     Valuta un singolo risultato usando Google Gemini.
     
     Restituisce EvaluationScore con:
-    - answer_correctness (1-5): accuratezza della risposta
-    - context_relevance (1-5): rilevanza dei contesti recuperati
-    - faithfulness (1-5): fedeltà ai contesti forniti, senza allucinazioni
-    - answer_relevance (1-5): pertinenza e rilevanza della risposta
+    - answer_correctness (0-100): accuratezza della risposta
+    - context_relevance (0-100): rilevanza dei contesti recuperati
+    - faithfulness (0-100): fedeltà ai contesti forniti, senza allucinazioni
+    - answer_relevance (0-100): pertinenza e rilevanza della risposta
     """
     query = item.get("query", "")
     expected_answer = item.get("expected_answer", "")
@@ -318,9 +318,12 @@ def load_checkpoint() -> CheckpointData:
     """Carica il checkpoint di valutazione precedente."""
     if CHECKPOINT_FILE.exists():
         try:
-            with open(CHECKPOINT_FILE, "r") as f:
+            with open(CHECKPOINT_FILE, "r", encoding="utf-8") as f:
                 data = json.load(f)
-                return CheckpointData(evaluated_indices=data.get("evaluated_indices", []))
+                return CheckpointData(
+                    evaluated_indices=data.get("evaluated_indices", []),
+                    evaluated_ids=data.get("evaluated_ids", []),
+                )
         except Exception as e:
             logger.warning(f"⚠️ Impossibile caricare checkpoint: {e}")
     return CheckpointData()
@@ -328,7 +331,7 @@ def load_checkpoint() -> CheckpointData:
 
 def save_checkpoint(checkpoint: CheckpointData):
     """Salva il checkpoint di valutazione."""
-    with open(CHECKPOINT_FILE, "w") as f:
+    with open(CHECKPOINT_FILE, "w", encoding="utf-8") as f:
         json.dump(asdict(checkpoint), f, indent=2)
 
 
@@ -338,9 +341,13 @@ def save_checkpoint(checkpoint: CheckpointData):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--limit", type=int, default=None, help="Valuta solo i primi N risultati")
+    parser.add_argument("--limit", type=int, default=None, help="Valuta al massimo N risultati non ancora valutati")
     parser.add_argument("--resume", action="store_true", help="Riprendi da un checkpoint precedente")
     args = parser.parse_args()
+
+    if args.limit is not None and args.limit <= 0:
+        logger.error("❌ --limit deve essere un intero positivo")
+        sys.exit(1)
     
     # Carica dati originali
     if not RESULTS_FILE.exists():
@@ -354,18 +361,50 @@ def main():
     
     # Carica checkpoint (SEMPRE, non solo con --resume)
     checkpoint = load_checkpoint()
-    if checkpoint.evaluated_indices:
-        logger.info(f"✓ Checkpoint trovato: {len(checkpoint.evaluated_indices)} risultati già valutati")
-    
-    # Filtra solo quelli da valutare
+    if checkpoint.evaluated_indices or checkpoint.evaluated_ids:
+        logger.info(
+            "✓ Checkpoint trovato: %s indici, %s id già valutati",
+            len(checkpoint.evaluated_indices),
+            len(checkpoint.evaluated_ids),
+        )
+
+    # Compatibilità checkpoint vecchi (basati su indice) + nuovi (basati su id)
     evaluated_indices = set(checkpoint.evaluated_indices)
-    
-    # Se limit è specificato, valuta solo tra i primi N
-    limit_range = range(len(all_results[:args.limit])) if args.limit else range(len(all_results))
-    items_to_evaluate = [(idx, all_results[idx]) for idx in limit_range if idx not in evaluated_indices]
-    
+    evaluated_ids = set(checkpoint.evaluated_ids)
+
+    for idx in evaluated_indices:
+        if 0 <= idx < len(all_results):
+            item_id = all_results[idx].get("id")
+            if item_id is not None:
+                evaluated_ids.add(item_id)
+
+    # Considera già valutati anche gli elementi con evaluation già presente nel file
+    for idx, item in enumerate(all_results):
+        if item.get("evaluation") is not None:
+            evaluated_indices.add(idx)
+            item_id = item.get("id")
+            if item_id is not None:
+                evaluated_ids.add(item_id)
+
+    pending_items: list[tuple[int, dict]] = []
+    for idx, item in enumerate(all_results):
+        item_id = item.get("id")
+        if item_id is not None:
+            already_done = (item_id in evaluated_ids) or (item.get("evaluation") is not None)
+        else:
+            already_done = (idx in evaluated_indices) or (item.get("evaluation") is not None)
+
+        if not already_done:
+            pending_items.append((idx, item))
+
+    # --limit ora applica sui risultati pendenti (non sui primi N assoluti)
+    items_to_evaluate = pending_items[:args.limit] if args.limit else pending_items
+
     if args.limit:
-        logger.info(f"📍 Limitato a {args.limit} risultati (da valutare: {len(items_to_evaluate)})")
+        logger.info(
+            f"📍 Limitato a {args.limit} risultati non valutati "
+            f"(pendenti totali: {len(pending_items)}, da valutare ora: {len(items_to_evaluate)})"
+        )
     else:
         logger.info(f"📍 Da valutare: {len(items_to_evaluate)} risultati")
     
@@ -393,7 +432,11 @@ def main():
                 "answer_relevance": score.answer_relevance
             }
             evaluated_indices.add(idx)
+            item_id = item.get("id")
+            if item_id is not None:
+                evaluated_ids.add(item_id)
             checkpoint.evaluated_indices = list(sorted(evaluated_indices))
+            checkpoint.evaluated_ids = list(sorted(evaluated_ids))
             save_checkpoint(checkpoint)
         else:
             logger.warning(f"⚠️ Valutazione fallita per item {idx}")
@@ -407,11 +450,15 @@ def main():
         try:
             with open(EVALUATED_FILE, "r", encoding="utf-8") as f:
                 previous_results = json.load(f)
-            # Mappa per evitare duplicati
-            prev_map = {r["id"]: r for r in previous_results}
+            # Mappa per evitare duplicati (fallback su indice se id assente)
+            prev_map = {
+                r.get("id", f"__idx__{i}"): r
+                for i, r in enumerate(previous_results)
+            }
             # Aggiorna con i nuovi risultati
-            for item in evaluated_results:
-                prev_map[item["id"]] = item
+            for i, item in enumerate(evaluated_results):
+                key = item.get("id", f"__idx__{i}")
+                prev_map[key] = item
             evaluated_results = list(prev_map.values())
             logger.info(f"✓ Merge con {len(previous_results)} risultati precedenti")
         except Exception as e:
