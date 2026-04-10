@@ -15,6 +15,7 @@ import json
 import logging
 import os
 import shutil
+import subprocess
 import sys
 import time
 from dataclasses import asdict, dataclass, field
@@ -58,6 +59,135 @@ RAG_MODEL = os.getenv("OLLAMA_MODEL", _DEFAULT_RAG_MODEL)
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", _DEFAULT_EMBEDDING_MODEL)
 TOP_K = int(os.getenv("RAG_TOP_K", _DEFAULT_TOP_K))
 # ============================================================
+
+
+def collect_hardware_info() -> dict[str, Any]:
+    """
+    Raccoglie informazioni hardware del sistema.
+    Gestisce gli errori silenziosamente e ritorna "not-provided" per campi non disponibili.
+    """
+    hardware_info: dict[str, Any] = {
+        "os": "not-provided",
+        "kernel": "not-provided",
+        "cpu_model": "not-provided",
+        "cpu_cores": "not-provided",
+        "ram_total": "not-provided",
+        "gpu_model": "not-provided",
+        "gpu_driver": "not-provided",
+        "gpu_vram": "not-provided",
+        "cuda_version": "not-provided",
+    }
+
+    try:
+        # OS
+        result = subprocess.run(
+            "grep PRETTY_NAME /etc/os-release | cut -d '\"' -f 2",
+            shell=True,
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+        if result.returncode == 0 and result.stdout.strip():
+            hardware_info["os"] = result.stdout.strip()
+    except Exception:
+        pass
+
+    try:
+        # Kernel
+        result = subprocess.run(
+            "uname -r",
+            shell=True,
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+        if result.returncode == 0 and result.stdout.strip():
+            hardware_info["kernel"] = result.stdout.strip()
+    except Exception:
+        pass
+
+    try:
+        # CPU Model
+        result = subprocess.run(
+            "lscpu | grep 'Model name:' | sed -e 's/Model name:[[:space:]]*//'",
+            shell=True,
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+        if result.returncode == 0 and result.stdout.strip():
+            hardware_info["cpu_model"] = result.stdout.strip()
+    except Exception:
+        pass
+
+    try:
+        # CPU Cores
+        result = subprocess.run(
+            "nproc",
+            shell=True,
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+        if result.returncode == 0 and result.stdout.strip():
+            hardware_info["cpu_cores"] = int(result.stdout.strip())
+    except Exception:
+        pass
+
+    try:
+        # RAM Total (in formato human-readable)
+        result = subprocess.run(
+            "free -h | grep Mem | awk '{print $2}'",
+            shell=True,
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+        if result.returncode == 0 and result.stdout.strip():
+            hardware_info["ram_total"] = result.stdout.strip()
+    except Exception:
+        pass
+
+    # GPU Info (NVIDIA)
+    try:
+        # Check if nvidia-smi is available
+        result = subprocess.run(
+            "command -v nvidia-smi",
+            shell=True,
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+        if result.returncode == 0:
+            # GPU Model, Driver, VRAM
+            result = subprocess.run(
+                "nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv,noheader",
+                shell=True,
+                capture_output=True,
+                text=True,
+                timeout=5,
+            )
+            if result.returncode == 0 and result.stdout.strip():
+                parts = result.stdout.strip().split(", ")
+                if len(parts) >= 3:
+                    hardware_info["gpu_model"] = parts[0].strip()
+                    hardware_info["gpu_driver"] = parts[1].strip()
+                    hardware_info["gpu_vram"] = parts[2].strip()
+
+            # CUDA Version
+            result = subprocess.run(
+                "nvidia-smi | grep -o 'CUDA Version: [0-9.]*' | awk '{print $3}'",
+                shell=True,
+                capture_output=True,
+                text=True,
+                timeout=5,
+            )
+            if result.returncode == 0 and result.stdout.strip():
+                hardware_info["cuda_version"] = result.stdout.strip()
+    except Exception:
+        pass
+
+    return hardware_info
 
 
 @dataclass
@@ -322,7 +452,8 @@ async def run_domain_tests(
             "retriever_config": {
                 "top_k": TOP_K,
             },
-            "evaluator_model": None
+            "evaluator_model": None,
+            "hardware_info": collect_hardware_info(),
         }
 
     new_results: list[TestResult] = []

@@ -57,8 +57,8 @@ STEP2_CHUNK_SIZE_TOKENS = 1500
 STEP2_CHUNK_OVERLAP = 150
 
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434/api/chat")
-#OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen3.5:4b-q4_K_M")
-OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen3.5:2b-q4_K_M")
+OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen3.5:4b-q4_K_M")
+# OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen3.5:4b-q4_K_M")
 # ==============================================================================
 # STEP 3 — EMBEDDING
 # ==============================================================================
