@@ -21,7 +21,8 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-import google.generativeai as genai
+from google import genai
+from google.genai import types as genai_types
 from dotenv import load_dotenv
 from tqdm import tqdm
 
@@ -168,10 +169,11 @@ Return only valid JSON:
 
     try:
         limiter.wait_if_needed(estimated_tokens=len(prompt.split()) + 120)
-        model = genai.GenerativeModel(model_name)
-        response = model.generate_content(
-            prompt,
-            generation_config=genai.types.GenerationConfig(
+        client = genai.Client()
+        response = client.models.generate_content(
+            model=model_name,
+            contents=prompt,
+            config=genai_types.GenerateContentConfig(
                 temperature=temperature,
                 top_p=top_p,
                 max_output_tokens=200,
@@ -315,7 +317,9 @@ def main() -> None:
         logger.error("Missing API key in env var: %s", args.api_key_env)
         sys.exit(1)
 
-    genai.configure(api_key=api_key)
+    # La nuova libreria legge GOOGLE_API_KEY dall'ambiente automaticamente.
+    # Impostiamo comunque la variabile per sicurezza.
+    os.environ[args.api_key_env] = api_key
 
     with open(input_file, "r", encoding="utf-8") as file:
         raw_data = json.load(file)

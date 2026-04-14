@@ -58,7 +58,7 @@ STEP2_CHUNK_OVERLAP = 150
 
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434/api/chat")
 # OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen3.5:4b-q4_K_M")
-OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen3.5:0.8b-q8_0")
+OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "tripolskypetr/gemma4-uncensored-aggressive:latest")
 # ==============================================================================
 # STEP 3 — EMBEDDING
 # ==============================================================================
