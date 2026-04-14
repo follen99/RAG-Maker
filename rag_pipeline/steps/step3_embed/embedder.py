@@ -10,7 +10,7 @@ import logging
 import os
 import uuid
 from collections import defaultdict
-from typing import Dict, List
+from typing import Dict, List, Set
 
 from qdrant_client import QdrantClient
 from qdrant_client.http import models as qdrant_models
@@ -35,6 +35,61 @@ class EmbeddingStep:
         # Registro condiviso con Step 2
         self._registry = PipelineRegistry(self.site_name, self.processed_dir)
         self._chunk_loader = ChunkLoader()
+
+    @staticmethod
+    def _vector_id_from_chunk_id(chunk_id: str) -> str:
+        """Deriva un UUID stabile dal chunk_id, coerente con add_documents."""
+        return str(uuid.uuid5(uuid.NAMESPACE_URL, str(chunk_id)))
+
+    def _collection_point_ids(self, client: QdrantClient, collection_name: str) -> Set[str]:
+        """Legge tutti i point id presenti nella collection locale."""
+        ids: Set[str] = set()
+        offset = None
+        while True:
+            points, next_offset = client.scroll(
+                collection_name=collection_name,
+                limit=1000,
+                with_payload=False,
+                with_vectors=False,
+                offset=offset,
+            )
+            if not points:
+                break
+
+            for p in points:
+                if p.id is not None:
+                    ids.add(str(p.id))
+
+            if next_offset is None:
+                break
+            offset = next_offset
+
+        return ids
+
+    def _prune_qdrant_collection(self, client: QdrantClient, collection_name: str) -> None:
+        """
+        Rimuove dalla collection i vettori non più presenti nel registry.
+        Necessario quando un file viene deselezionato (spostato in ignored).
+        """
+        active_chunks = self._registry.get_all_chunks()
+        active_vector_ids = {
+            self._vector_id_from_chunk_id(c["chunk_id"])
+            for c in active_chunks
+            if c.get("chunk_id")
+        }
+
+        existing_vector_ids = self._collection_point_ids(client, collection_name)
+        stale_ids = list(existing_vector_ids - active_vector_ids)
+
+        if not stale_ids:
+            return
+
+        logger.info(f"Rimozione di {len(stale_ids)} vettori obsoleti da Qdrant...")
+        client.delete(
+            collection_name=collection_name,
+            points_selector=qdrant_models.PointIdsList(points=stale_ids),
+            wait=True,
+        )
 
     async def run(self) -> None:
         logger.info("--- STEP 3: Embedding & Vector DB (Qdrant Hybrid) ---")
@@ -108,6 +163,8 @@ class EmbeddingStep:
         collection_exists = client.collection_exists(collection_name)
         vectorstore = None
         if collection_exists:
+            # Sincronizza la collection con la selezione corrente dei file.
+            self._prune_qdrant_collection(client, collection_name)
             vectorstore = QdrantVectorStore(
                 client=client,
                 collection_name=collection_name,
@@ -121,7 +178,7 @@ class EmbeddingStep:
             batch_ids = [doc.metadata.get("chunk_id") for doc in batch_docs]
             # Qdrant locale richiede point IDs UUID/int: deriviamo UUID5 stabili dai chunk_id.
             vector_ids = [
-                str(uuid.uuid5(uuid.NAMESPACE_URL, str(chunk_id)))
+                self._vector_id_from_chunk_id(str(chunk_id))
                 if chunk_id is not None
                 else str(uuid.uuid4())
                 for chunk_id in batch_ids
