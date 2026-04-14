@@ -389,6 +389,35 @@ class PipelineRegistry:
                 (source_file, self.site_name),
             )
 
+    def prune_to_active_files(self, active_filenames: List[str]) -> None:
+        """
+        Mantiene nel registro solo i file attualmente attivi nel dominio.
+        Rimuove sia righe in ``files`` sia chunk associati a file non presenti.
+        """
+        with self._conn() as conn:
+            if not active_filenames:
+                conn.execute("DELETE FROM chunks WHERE site = ?", (self.site_name,))
+                conn.execute("DELETE FROM files WHERE site = ?", (self.site_name,))
+                return
+
+            placeholders = ",".join("?" for _ in active_filenames)
+            params = [self.site_name, *active_filenames]
+
+            conn.execute(
+                f"""
+                DELETE FROM chunks
+                WHERE site = ? AND source_file NOT IN ({placeholders})
+                """,
+                params,
+            )
+            conn.execute(
+                f"""
+                DELETE FROM files
+                WHERE site = ? AND filename NOT IN ({placeholders})
+                """,
+                params,
+            )
+
     def get_all_chunks(self) -> List[dict]:
         """
         Restituisce tutti i chunk del sito come lista di dizionari.
