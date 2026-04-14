@@ -11,6 +11,11 @@ notes: "Test suite per il FAQ del servizio di raccolta differenziata della cittÃ
 
 # Test Cagliari Porta a Porta â€” Test Suite
 
+## List models for eval
+```
+curl -s "https://generativelanguage.googleapis.com/v1beta/models?key=YOUR_API_KEY"
+```
+
 ## Knowledge Base
 
 Fonte: [https://cagliariportaaporta.it/faq](https://cagliariportaaporta.it/faq)
