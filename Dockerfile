@@ -37,6 +37,12 @@ RUN $VENV_PATH/bin/pip install --no-cache-dir --upgrade pip && \
 # Installa Playwright e i browser con le dipendenze di sistema associate
 RUN $VENV_PATH/bin/playwright install --with-deps chromium
 
+# Crea un utente non-root per evitare problemi di permessi con i volumi Docker
+RUN groupadd -r appuser && useradd -r -g appuser -u 1000 -m -d /home/appuser appuser
+
+# Assegna la proprietà di /app all'utente non-root
+RUN chown -R appuser:appuser /app
+
 # Copia tutto il codice sorgente nel container
 COPY . /app/
 
@@ -47,6 +53,9 @@ EXPOSE 8080
 ENV DATA_DIR="/app/data"
 ENV HOST_VAL="0.0.0.0"
 ENV PORT="8080"
+
+# Esegui il container come utente non-root
+USER appuser
 
 # Eseguiamo direttamente uvicorn usando il python del venv
 CMD ["/app/rag_pipeline/.venv/bin/python", "-m", "uvicorn", "gui.server:app", "--host", "0.0.0.0", "--port", "8080"]

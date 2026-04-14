@@ -14,6 +14,49 @@ paths.txt format (one per line, can be folder or .json file):
   /absolute/path/to/file.json
 """
 
+# ═══════════════════════════════════════════════════════════════════════════
+# ESTRUCTURA DEL REPORT
+# ═══════════════════════════════════════════════════════════════════════════
+#
+# 📋 SEZIONI DEL REPORT HTML:
+#
+# 1. RUN CONFIGURATION Cards
+#    - Scheda per ogni run con colore distintivo (c0-c7)
+#    - Info: modello RAG, embedding, evaluator, top-k, n_questions, success_rate
+#    - HW: CPU, GPU, RAM, timestamp
+#
+# 2. AGGREGATE METRICS Table
+#    - Tabella con bold sul valore migliore per colonna
+#    - Colonne: I 4 metriche di quality (correctness, context_rel, faithfulness, answer_rel)
+#    - Colonne perf: avg_quality, avg_latency (↓ lower is better), avg_tok/s (↑), 
+#      avg_output_tokens, avg_retrieval_score, avg_n_retrieved
+#
+# 3. QUALITY ANALYSIS Section (4 tabs)
+#    - Radar chart: visualizza i 4 metric di quality per run (0-100)
+#    - Bar chart: metriche di quality raggruppate per metrica
+#    - Line chart: qualità media per ogni domanda (per-question)
+#    - Bar by category: qualità media per categoria (se presenti)
+#    - Tutti con Export PNG button
+#
+# 4. PERFORMANCE Section
+#    - Scatter plot: latency (x) vs quality (y) per ogni question
+#    - Line chart: tokens/s per question
+#    - Bar chart: avg latency per run (lower is better)
+#    - Bar chart: avg tok/s per run (higher is better)
+#
+# 5. PER-QUESTION DETAIL Table
+#    - Riga per domanda con badge colorato (verde ≥80, giallo ≥50, rosso <50)
+#    - Colonna per run: badge qualità + latenza + tok/s
+#
+# 🧮 METRICHE DERIVATE (calcolate automaticamente):
+#    - tokens_per_sec = output_token_count / latency_sec
+#    - avg_retrieval_score = media degli score di retrieval
+#    - avg_quality = media dei 4 evaluation metrics (correctness, context_rel, faithfulness, answer_rel)
+#    - success_rate = (count successful results / total results) * 100%
+#    - quality per question = media dei 4 eval scores per quella domanda
+#
+# ═══════════════════════════════════════════════════════════════════════════
+
 import argparse
 import json
 import math

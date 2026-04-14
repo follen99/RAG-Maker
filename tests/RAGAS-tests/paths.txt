@@ -1,3 +1,4 @@
 /home/follen/Desktop/test-scraperv2/tests/RAGAS-tests/test-cagliari-faq/results/0.8b/run_qwen3-5:0-8b-q8_0_evaluated.json
 /home/follen/Desktop/test-scraperv2/tests/RAGAS-tests/test-cagliari-faq/results/2b/run_qwen3-5:2b-q4_K_M_evaluated.json
 /home/follen/Desktop/test-scraperv2/tests/RAGAS-tests/test-cagliari-faq/results/4b-new/run_qwen3-5:4b-q4_K_M_evaluated.json
+/home/follen/Desktop/test-scraperv2/tests/RAGAS-tests/test-cagliari-faq/results/4b-uncensored/run_fredrezones55-Qwen3-5-Uncensored-HauhauCS-Aggressive:4b_evaluated.json

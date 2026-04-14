@@ -229,7 +229,7 @@ class URLDiscoverer:
     # BFS statico (aiohttp) — per siti con HTML server-side rendering
     # ──────────────────────────────────────────────────────────────────────────
 
-    async def crawl_links_bfs(self, start_url: str) -> List[str]:
+    async def crawl_links_bfs(self, start_url: str, max_depth: int = BFS_MAX_DEPTH) -> List[str]:
         """
         BFS asincrono con:
         - Rispetto robots.txt (Disallow)
@@ -237,7 +237,7 @@ class URLDiscoverer:
         - Concorrenza controllata (semaforo)
         - Deduplicazione robusta
         """
-        logger.info(f"[BFS] Avvio da {start_url} (Max depth: {BFS_MAX_DEPTH}, Max pages: {BFS_MAX_PAGES})")
+        logger.info(f"[BFS] Avvio da {start_url} (Max depth: {max_depth}, Max pages: {BFS_MAX_PAGES})")
         base_netloc = urlparse(start_url).netloc
 
         # Carica stato precedente se disponibile
@@ -303,7 +303,7 @@ class URLDiscoverer:
                     if any(url.startswith(self.base_url + d) for d in disallowed):
                         continue
                     visited.add(url)
-                    if depth < BFS_MAX_DEPTH:
+                    if depth < max_depth:
                         batch.append((url, depth))
 
                 if not batch:
@@ -332,13 +332,13 @@ class URLDiscoverer:
     # BFS dinamico (crawl4ai) — per SPA e siti JS-heavy senza sitemap
     # ──────────────────────────────────────────────────────────────────────────
 
-    async def crawl_links_bfs_dynamic(self, start_url: str) -> List[str]:
+    async def crawl_links_bfs_dynamic(self, start_url: str, max_depth: int = BFS_MAX_DEPTH) -> List[str]:
         """
         BFS tramite crawl4ai per siti che usano JavaScript per la navigazione
         (SPA, React, Vue, Next.js, ecc.) e non hanno sitemap.
 
         Usa crawl4ai per eseguire il JS e raccogliere i link interni reali
-        da ogni pagina, poi esplora ricorsivamente fino a BFS_MAX_DEPTH /
+        da ogni pagina, poi esplora ricorsivamente fino a max_depth /
         BFS_MAX_PAGES. Il testo estratto NON viene salvato qui: è compito
         del CrawlerStep nel passaggio successivo.
 
@@ -348,7 +348,7 @@ class URLDiscoverer:
 
         logger.info(
             f"[BFS-DYN] Avvio BFS dinamico da {start_url} "
-            f"(Max depth: {BFS_MAX_DEPTH}, Max pages: {BFS_MAX_PAGES})"
+            f"(Max depth: {max_depth}, Max pages: {BFS_MAX_PAGES})"
         )
 
         base_netloc = urlparse(start_url).netloc
@@ -387,7 +387,7 @@ class URLDiscoverer:
 
                 logger.info(f"[BFS-DYN] ({len(visited)}/{BFS_MAX_PAGES}) depth={depth} {url}")
 
-                if depth >= BFS_MAX_DEPTH:
+                if depth >= max_depth:
                     continue
 
                 try:
