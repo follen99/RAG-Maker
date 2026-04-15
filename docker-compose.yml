@@ -5,7 +5,7 @@ services:
       dockerfile: Dockerfile
     container_name: rag_pipeline_gui
     ports:
-      - "8080:8080"
+      - "7070:7070"
     volumes:
       - ./data:/app/data
     # Questa riga permette al container di comunicare con la tua macchina host

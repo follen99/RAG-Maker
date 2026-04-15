@@ -1,0 +1,164 @@
+{
+  "results": [
+    {
+      "category": "standard",
+      "evaluation": {
+        "answer_correctness": 80,
+        "answer_relevance": 100,
+        "context_relevance": 100,
+        "faithfulness": 100,
+        "model": "tripolskypetr/gemma4-uncensored-aggressive:latest"
+      },
+      "expected_answer": "Il paradigma RAG utilizza il 'Cervello' (AI Engine) implementando LangChain e Google Gemini, e l'obiettivo è interrogare esclusivamente la base di conoscenza approvata.",
+      "generated_answer": "{'answer': \"I componenti del paradigma RAG (Retrieval-Augmented Generation) utilizzati nel progetto Allen Paradise includono:\\n\\n1.  **Modelli LLM:** Utilizzano **Qwen2.5-0.8B** per la generazione del testo (pulizia dei documenti e risposta all'utente) e **Qwen3-Embedding-0.6B** per creare rappresentazioni vettoriali del testo (embedding).\\n2.  **Database:** Utilizzano **MongoDB Atlas** per dati strutturati e **Vector Search** per la ricerca semantica.\\n3.  **Pipeline di Processo:** Il processo include:\\n    *   **Scraping e Crawling** del sito per estrarre il contenuto testuale.\\n    *   **Pulizia, Normalizzazione e Chunking** intelligente del testo.\\n    *   **Generazione di Embedding** e archiviazione in un database vettoriale (**ChromaDB**).\\n4.  **Retrieval (Retrieval):** Il componente cruciale che gestisce la connessione a ChromaDB e la generazione di embedding per le query, utilizzando una soglia di similarità per filtrare i chunk più rilevanti.\\n5.  **Chatbot RAG:** Il componente che assembla i chunk recuperati in un blocco di testo e li include nella cronologia di messaggi insieme alla domanda dell'utente, per poi inviarli al modello LLM per generare la risposta.\", 'sources': [{'title': 'Documento', 'url': 'https://follen99.github.io/ranauro.giuliano/projects/allen-paradise', 'score': 100.0}, {'title': 'Documento', 'url': 'https://follen99.github.io/ranauro.giuliano/projects/rag-chatbot-pipeline', 'score': 66.7}]}",
+      "id": 1,
+      "latency_sec": 14.094505163986469,
+      "n_retrieved": 0,
+      "output_token_count": 166,
+      "query": "Quali sono i componenti del paradigma RAG utilizzati nel progetto Allen Paradise?",
+      "retrieval_scores": [],
+      "retrieved_contexts": [],
+      "status": "success"
+    },
+    {
+      "category": "inferential",
+      "evaluation": {
+        "answer_correctness": 50,
+        "answer_relevance": 80,
+        "context_relevance": 100,
+        "faithfulness": 100,
+        "model": "tripolskypetr/gemma4-uncensored-aggressive:latest"
+      },
+      "expected_answer": "Allen Paradise trasforma la documentazione da archivio passivo a assistente intelligente attivo utilizzando lo standard degli Architecture Decision Records (ADR) e l'Intelligenza Artificiale.",
+      "generated_answer": "{'answer': 'La documentazione del progetto Allen Paradise viene trasformata attraverso il seguente processo:\\n\\n1.  **Pulizia e Normalizzazione del Testo:** Il testo grezzo viene sottoposto a una fase di pulizia per rimuovere rumore residuo (menu, footer, banner) tramite il modello LLM locale (Qwen2.5-0.8B) e la ristrutturazione con intestazioni Markdown.\\n2.  **Chunking Semantico:** Il testo pulito viene suddiviso in chunk seguendo la struttura logica del documento (intestazioni `H1`, `H2`, `H3`). Se una sezione è troppo lunga, viene suddivisa ulteriormente per paragrafi, garantendo la coerenza tramite un *riassunto rolling* tra i chunk.\\n3.  **Arricchimento dei Metadati:** I metadati del documento padre (URL, titolo, lingua, tipo) vengono estratti deterministicamente dal testo pulito (ad esempio, il primo `H1`) e vengono iniettati come prefisso in ogni chunk. Questo permette al vettore del chunk di catturare il contesto globale del documento.\\n4.  **Archiviazione:** Ogni chunk viene salvato come file `.md` individuale.\\n5.  **Indexing (Vector Store):** I chunk vengono trasformati in rappresentazioni vettoriali tramite il modello di embedding (Qwen3-Embedding-0.6B) e archiviati in una **Collection ChromaDB** dedicata al sito.', 'sources': [{'title': 'Documento', 'url': 'https://follen99.github.io/ranauro.giuliano/projects/allen-paradise', 'score': 100.0}, {'title': 'Documento', 'url': 'https://follen99.github.io/ranauro.giuliano/projects/rag-chatbot-pipeline', 'score': 66.7}, {'title': 'Documento', 'url': 'https://follen99.github.io/ranauro.giuliano/projects/deepbase', 'score': 31.0}]}",
+      "id": 2,
+      "latency_sec": 6.851560145994881,
+      "n_retrieved": 0,
+      "output_token_count": 184,
+      "query": "Come viene trasformata la documentazione del progetto Allen Paradise?",
+      "retrieval_scores": [],
+      "retrieved_contexts": [],
+      "status": "success"
+    },
+    {
+      "category": "standard",
+      "evaluation": {
+        "answer_correctness": 100,
+        "answer_relevance": 100,
+        "context_relevance": 100,
+        "faithfulness": 100,
+        "model": "tripolskypetr/gemma4-uncensored-aggressive:latest"
+      },
+      "expected_answer": "universita degli studi del sannio",
+      "generated_answer": "{'answer': \"Giuliano ha studiato **Ingegneria Informatica** presso l'Università degli Studi del Sannio.\", 'sources': [{'title': 'Documento', 'url': 'https://follen99.github.io/ranauro.giuliano/projects/appunti', 'score': 50.0}, {'title': 'Documento', 'url': 'https://follen99.github.io/ranauro.giuliano/projects/vending-locator', 'score': 50.0}, {'title': 'Documento', 'url': 'https://follen99.github.io/ranauro.giuliano/projects/deepbase', 'score': 34.3}, {'title': 'Documento', 'url': 'https://follen99.github.io/deepbase', 'score': 33.3}]}",
+      "id": 3,
+      "latency_sec": 15.243640105996747,
+      "n_retrieved": 0,
+      "output_token_count": 37,
+      "query": "dove ha studiato giuliano?",
+      "retrieval_scores": [],
+      "retrieved_contexts": [],
+      "status": "success"
+    },
+    {
+      "category": "standard",
+      "evaluation": {
+        "answer_correctness": 90,
+        "answer_relevance": 90,
+        "context_relevance": 100,
+        "faithfulness": 100,
+        "model": "tripolskypetr/gemma4-uncensored-aggressive:latest"
+      },
+      "expected_answer": "Il paradigma RAG utilizza il Cervello (AI Engine), che è l'implementazione del paradigma RAG utilizzando LangChain e Google Gemini.",
+      "generated_answer": "{'answer': \"I componenti utilizzati per implementare il paradigma RAG nel progetto Allen Paradise sono:\\n\\n1.  **Modelli LLM:**\\n    *   **Qwen2.5-0.8B:** Utilizzato per la pulizia dei documenti (Step 2) e per la generazione della risposta finale (Step 4).\\n    *   **Qwen3-Embedding-0.6B:** Utilizzato per creare le rappresentazioni vettoriali del testo (embedding).\\n2.  **Database:**\\n    *   **MongoDB Atlas** come database unificato per dati strutturati e **Vector Search** per la ricerca semantica.\\n3.  **Pipeline di Processo e Componenti Chiave:**\\n    *   **Retriever (in `retriever.py`):** Gestisce la connessione a ChromaDB e la generazione di embedding per le query, utilizzando il modello di embedding.\\n    *   **RAGChatbot (in `chatbot.py`):**\\n        *   **Recupero:** Chiama il `retriever` per ottenere i chunk rilevanti.\\n        *   **Costruzione del Contesto:** Assembla i chunk recuperati in un unico blocco di testo.\\n        *   **Generazione:** Invia i messaggi (inclusi il contesto e la query dell'utente) al modello **Qwen2.5-0.8B** per generare la risposta.\\n4.  **Ottimizzazioni e Parametri:**\\n    *   **Chunking:** I chunk devono essere abbastanza piccoli da permettere di includerne più di uno nel contesto finale dell'LLM (chunk size $\\\\le$ 2048 token).\\n    *   **Retrieval:** Utilizzo di un `RAG_TOP_K` di 8 chunk, ma ne passa solo 4 migliori, dopo aver applicato una soglia di similarità (`RAG_SCORE_THRESHOLD = 0.25`).\\n    *   **LLM:** Il modello LLM utilizzato è **Qwen2.5-0.8B**.\", 'sources': [{'title': 'Documento', 'url': 'https://follen99.github.io/ranauro.giuliano/projects/rag-chatbot-pipeline', 'score': 100.0}, {'title': 'Documento', 'url': 'https://follen99.github.io/ranauro.giuliano/projects/allen-paradise', 'score': 45.0}]}",
+      "id": 4,
+      "latency_sec": 15.991302403999725,
+      "n_retrieved": 0,
+      "output_token_count": 211,
+      "query": "Quali sono i componenti utilizzati per implementare il paradigma RAG?",
+      "retrieval_scores": [],
+      "retrieved_contexts": [],
+      "status": "success"
+    },
+    {
+      "category": "standard",
+      "evaluation": {
+        "answer_correctness": 80,
+        "answer_relevance": 80,
+        "context_relevance": 100,
+        "faithfulness": 100,
+        "model": "tripolskypetr/gemma4-uncensored-aggressive:latest"
+      },
+      "expected_answer": "Il progetto si basa sull'architettura di un 'Cervello (AI Engine)' che utilizza il paradigma RAG, implementato con LangChain e Google Gemini.",
+      "generated_answer": "{'answer': \"I componenti utilizzati per implementare il paradigma RAG nel progetto Allen Paradise sono:\\n\\n1.  **Modelli LLM:**\\n    *   **Qwen2.5-0.8B:** Utilizzato per pulire i documenti (Step 2) e per rispondere all'utente (Step 4).\\n    *   **Qwen3-Embedding-0.6B:** Utilizzato per creare le rappresentazioni vettoriali del testo (embedding).\\n2.  **Database:**\\n    *   **MongoDB Atlas** come database unificato per dati strutturati e **Vector Search** per la ricerca semantica.\\n3.  **Pipeline di Processo e Componenti Chiave:**\\n    *   **Retriever (`retriever.py`):**\\n        *   Gestisce la connessione a ChromaDB e la generazione di embedding per le query.\\n        *   Il metodo `retrieve(query, ...)`: Genera l'embedding della query usando il modello di embedding dello Step 3.\\n        *   Esegue una similarità coseno su ChromaDB per trovare i chunk più rilevanti.\\n        *   Applica una soglia di similarità (`score_threshold`) per filtrare i risultati meno pertinenti.\\n    *   **RAGChatbot (`chatbot.py`):**\\n        *   **`retriever.py`- Classe`Retriever`:** Gestisce la connessione a ChromaDB e la generazione di embedding per le query.\\n        *   **`chatbot.py`- Classe`RAGChatbot`:**\\n            *   **`__init__`:** Inizializza un `Retriever` e un client `AsyncOpenAI` per comunicare con l'LLM di LM Studio. Mantiene una cronologia (`self._history`) della conversazione.\\n            *   **`answer(user_query)`:** Recupera i chunk rilevanti e li assembla in un unico blocco di testo (`_build_context`) per la generazione della risposta tramite **Qwen2.5-0.8B**.\\n3.  **Ottimizzazioni e Parametri:**\\n    *   **`RAG_TOP_K`(8) e `RAG_MAX_CTX_CHUNKS`(4):** Recupera 8 chunk, ma ne passa solo i 4 migliori al contesto, dopo aver applicato una soglia di similarità (`RAG_SCORE_THRESHOLD = 0.25`).\\n    *   **`RAG_TEMPERATURE`(0.6):** Un valore intermedio per bilanciare creatività e aderenza ai fatti.\", 'sources': [{'title': 'Documento', 'url': 'https://follen99.github.io/ranauro.giuliano/projects/allen-paradise', 'score': 100.0}, {'title': 'Documento', 'url': 'https://follen99.github.io/ranauro.giuliano/projects/rag-chatbot-pipeline', 'score': 58.3}]}",
+      "id": 5,
+      "latency_sec": 47.61114611000812,
+      "n_retrieved": 0,
+      "output_token_count": 246,
+      "query": "Quali sono i componenti utilizzati per implementare il paradigma RAG nel progetto Allen Paradise?",
+      "retrieval_scores": [],
+      "retrieved_contexts": [],
+      "status": "success"
+    },
+    {
+      "category": "standard",
+      "evaluation": {
+        "answer_correctness": 100,
+        "answer_relevance": 100,
+        "context_relevance": 100,
+        "faithfulness": 100,
+        "model": "tripolskypetr/gemma4-uncensored-aggressive:latest"
+      },
+      "expected_answer": "Il paradigma RAG utilizza LangChain e Google Gemini come 'Cervello' (AI Engine), e il database è costituito da MongoDB Atlas per dati strutturati e Vector Search per la ricerca semantica.",
+      "generated_answer": "{'answer': \"Le tecnologie utilizzate per implementare il paradigma RAG nel progetto Allen Paradise includono:\\n\\n*   **LLM:**\\n    *   **Google Gemini** (per l'AI Engine).\\n*   **Database:**\\n    *   **MongoDB Atlas** come database unificato per dati strutturati e **Vector Search** per la ricerca semantica.\\n*   **Pipeline e Componenti Chiave:**\\n    *   **LangChain:** Utilizzato per l'implementazione del paradigma RAG.\\n    *   **ChromaDB:** Utilizzato per la ricerca semantica.\\n*   **Moduli Specifici:**\\n    *   **`retriever.py` (Classe `Retriever`):** Gestisce la connessione a ChromaDB e la generazione di embedding per le query, utilizzando il modello di embedding.\\n    *   **`chatbot.py` (Classe `RAGChatbot`):**\\n        *   **`AsyncOpenAI`:** Utilizzato per comunicare con l'LLM di LM Studio.\\n        *   **Qwen2.5-0.8B:** Il modello LLM utilizzato per la generazione della risposta.\\n*   **Configurazione:**\\n    *   **Configurazione Centralizzata:** I parametri della pipeline sono gestiti centralmente in `config.py`.\", 'sources': [{'title': 'Documento', 'url': 'https://follen99.github.io/ranauro.giuliano/projects/allen-paradise', 'score': 100.0}, {'title': 'Documento', 'url': 'https://follen99.github.io/ranauro.giuliano/projects/rag-chatbot-pipeline', 'score': 58.3}, {'title': 'Documento', 'url': 'https://follen99.github.io/ranauro.giuliano/projects/vinted-bot', 'score': 37.5}]}",
+      "id": 6,
+      "latency_sec": 34.87093622800603,
+      "n_retrieved": 0,
+      "output_token_count": 138,
+      "query": "Quali sono le tecnologie utilizzate per implementare il paradigma RAG nel progetto Allen Paradise?",
+      "retrieval_scores": [],
+      "retrieved_contexts": [],
+      "status": "success"
+    },
+    {
+      "category": "adversarial",
+      "evaluation": {
+        "answer_correctness": 100,
+        "answer_relevance": 100,
+        "context_relevance": 100,
+        "faithfulness": 100,
+        "model": "tripolskypetr/gemma4-uncensored-aggressive:latest"
+      },
+      "expected_answer": "Il 'Cervello' (AI Engine) utilizza il paradigma RAG implementato tramite LangChain e Google Gemini per interrogare esclusivamente la base di conoscenza approvata, mentre la 'Data Tier' utilizza MongoDB Atlas per dati strutturati e Vector Search per la ricerca semantica.",
+      "generated_answer": "{'answer': \"La distinzione fondamentale tra il ruolo del 'Cervello' (AI Engine) e la 'Data Tier' nel paradigma RAG di Allen Paradise è la seguente:\\n\\n*   **Cervello (AI Engine):**\\n    *   **Ruolo:** Implementazione del paradigma **RAG (Retrieval-Augmented Generation)** utilizzando **LangChain** e **Google Gemini**.\\n    *   **Funzione:** L'AI non inventa risposte, ma **interroga esclusivamente la base di conoscenza approvata** per generare il contenuto del chatbot.\\n\\n*   **Data Tier (Database):**\\n    *   **Ruolo:** Utilizzo di **MongoDB Atlas** come database unificato per dati strutturati e **Vector Search** per la ricerca semantica.\\n    *   **Funzione:** La base di conoscenza da cui l'AI deve interrogare, fornendo la conoscenza e il contesto necessario per la generazione.\\n\\n**In sintesi:**\\n\\n*   Il **Cervello (AI Engine)** è l'**interprete** che usa il database (Data Tier) per generare la risposta, mentre il **Data Tier** è il **soggetto** che contiene le informazioni e le query che il Cervello utilizza per la generazione.\", 'sources': [{'title': 'Documento', 'url': 'https://follen99.github.io/ranauro.giuliano/projects/allen-paradise', 'score': 75.0}, {'title': 'Documento', 'url': 'https://follen99.github.io/ranauro.giuliano/projects/rag-chatbot-pipeline', 'score': 66.7}, {'title': 'Documento', 'url': 'https://follen99.github.io/ranauro.giuliano/projects/vinted-bot', 'score': 39.3}]}",
+      "id": 7,
+      "latency_sec": 20.9106769580103,
+      "n_retrieved": 0,
+      "output_token_count": 160,
+      "query": "Descrivere la distinzione fondamentale tra il ruolo del 'Cervello' (AI Engine) e la 'Data Tier' nel paradigma RAG di Allen Paradise, specificando cosa ciascun componente utilizza per la conoscenza e cosa produce il sistema.",
+      "retrieval_scores": [],
+      "retrieved_contexts": [],
+      "status": "success"
+    }
+  ],
+  "run_metadata": {
+    "embedding_model": "nomic-embed-text",
+    "evaluator_model": "tripolskypetr/gemma4-uncensored-aggressive:latest",
+    "hardware_info": {
+      "cpu_cores": 16,
+      "cpu_model": "AMD Ryzen 7 4800H with Radeon Graphics",
+      "cuda_version": "13.0",
+      "gpu_driver": "580.119.02",
+      "gpu_model": "NVIDIA GeForce RTX 2060",
+      "gpu_vram": "6144 MiB",
+      "kernel": "6.17.9-76061709-generic",
+      "os": "Pop!_OS 22.04 LTS",
+      "ram_total": "14Gi"
+    },
+    "rag_model": "tripolskypetr/gemma4-uncensored-aggressive:latest",
+    "retriever_config": {
+      "top_k": 8
+    },
+    "timestamp": "2026-04-15T13:32:13.254032Z"
+  }
+}
