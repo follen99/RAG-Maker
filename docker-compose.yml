@@ -19,6 +19,6 @@ services:
       # Sostituiamo 'ollama' con 'host.docker.internal'
       - OLLAMA_URL=http://host.docker.internal:11434/api/chat
       - OLLAMA_BASE_URL=http://host.docker.internal:11434/v1
-      - OLLAMA_MODEL=qwen3.5:4b-q4_K_M
+      - OLLAMA_MODEL=tripolskypetr/gemma4-uncensored-aggressive:latest
       - EMBEDDING_MODEL=qwen3-embedding:0.6b-q8_0
     restart: unless-stopped
