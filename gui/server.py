@@ -15,12 +15,14 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 import httpx
 from fastapi import FastAPI, Request
+from fastapi import HTTPException
 from fastapi.responses import HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from routers.pipeline import router as pipeline_router
 from routers.files import router as files_router
+from routers.site_map import router as site_map_router
 
 app = FastAPI(
     title="RAG Pipeline GUI",
@@ -36,6 +38,7 @@ templates = Jinja2Templates(directory=str(_BASE / "templates"))
 
 app.include_router(pipeline_router)
 app.include_router(files_router)
+app.include_router(site_map_router)
 
 
 @app.api_route("/api/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"])
@@ -47,14 +50,20 @@ async def proxy_api(path: str, request: Request):
         "host", "content-length", "accept-encoding", "connection", "keep-alive", "upgrade", "proxy-authenticate", "proxy-authorization", "te", "trailer", "transfer-encoding"
     }}
 
-    async with httpx.AsyncClient(timeout=60.0) as client:
-        resp = await client.request(
-            request.method,
-            url,
-            headers=headers,
-            params=request.query_params,
-            content=body,
-        )
+    try:
+        async with httpx.AsyncClient(timeout=60.0) as client:
+            resp = await client.request(
+                request.method,
+                url,
+                headers=headers,
+                params=request.query_params,
+                content=body,
+            )
+    except httpx.HTTPError as exc:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Backend API non raggiungibile su {url}: {exc}",
+        ) from exc
 
     excluded_headers = {"content-length", "transfer-encoding", "connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailer", "upgrade"}
     response_headers = {k: v for k, v in resp.headers.items() if k.lower() not in excluded_headers}

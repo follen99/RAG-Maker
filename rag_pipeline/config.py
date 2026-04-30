@@ -31,6 +31,7 @@ OVERWRITE_EXISTING = os.getenv("OVERWRITE_EXISTING", "false").lower() == "true"
 # STEP 1 — CRAWL
 # ==============================================================================
 DOWNLOADABLE_EXTENSIONS = ('.pdf', '.doc', '.docx', '.xls', '.xlsx', '.csv')
+INTERACTIVE_CRAWL        = os.getenv("INTERACTIVE_CRAWL", "false").lower() == "true"
 BFS_MAX_DEPTH        = int(os.getenv("BFS_MAX_DEPTH",        3))
 BFS_MAX_PAGES        = int(os.getenv("BFS_MAX_PAGES",        100))
 CONCURRENT_DOWNLOADS = int(os.getenv("CONCURRENT_DOWNLOADS", 5))
@@ -57,7 +58,7 @@ STEP2_CHUNK_SIZE_TOKENS = 1500
 STEP2_CHUNK_OVERLAP = 150
 
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434/api/chat")
-OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen3.5:4b-q4_K_M")
+OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "tripolskypetr/gemma4-uncensored-aggressive:latest")
 
 # ==============================================================================
 # STEP 3 — EMBEDDING

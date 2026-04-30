@@ -246,6 +246,139 @@
     .typing-indicator span:nth-child(2) { animation-delay: -0.16s; }
     @keyframes bounce { 0%,80%,100%{transform:scale(0)} 40%{transform:scale(1)} }
 
+    /* Site map */
+    .site-map-panel { display: flex; flex-direction: column; height: 100%; overflow: hidden; background: var(--bg); }
+    .site-map-toolbar { display: flex; gap: 10px; align-items: center; padding: 12px 16px; background: var(--bg-panel); border-bottom: 1px solid var(--border); flex-wrap: wrap; flex-shrink: 0; }
+    .site-map-toolbar .count { font-size: 11px; color: var(--text-dim); margin-left: auto; }
+    .site-map-stage { position: relative; flex: 1; min-height: 0; border-top: 1px solid var(--border); }
+    #site-map-canvas { width: 100%; height: 100%; display: block; background: var(--bg); cursor: grab; }
+    .site-map-placeholder {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background:
+        radial-gradient(circle at 15% 20%, rgba(59, 130, 246, 0.16), transparent 38%),
+        radial-gradient(circle at 85% 80%, rgba(34, 197, 94, 0.12), transparent 36%),
+        var(--bg);
+      pointer-events: none;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.2s ease;
+      padding: 20px;
+    }
+    .site-map-placeholder.show {
+      opacity: 1;
+      visibility: visible;
+    }
+    .site-map-placeholder-card {
+      max-width: 540px;
+      width: 100%;
+      border: 1px solid var(--border-lit);
+      border-radius: 12px;
+      background: rgba(17, 19, 24, 0.92);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+      padding: 22px 24px;
+      text-align: left;
+    }
+    .site-map-placeholder-icon {
+      font-size: 28px;
+      line-height: 1;
+      margin-bottom: 10px;
+    }
+    .site-map-placeholder-title {
+      font-family: var(--sans);
+      font-size: 18px;
+      color: #fff;
+      margin-bottom: 8px;
+    }
+    .site-map-placeholder-text {
+      font-size: 12px;
+      color: var(--text-dim);
+      line-height: 1.8;
+    }
+    
+    /* Tooltip styles for site map */
+    .site-map-tooltip {
+      position: fixed;
+      background: var(--bg-card);
+      border: 2px solid var(--accent);
+      border-radius: 8px;
+      padding: 12px;
+      min-width: 280px;
+      z-index: 1000;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6), 0 0 1px rgba(59, 130, 246, 0.5);
+      pointer-events: auto;
+      opacity: 0;
+      transform: scale(0.95) translateY(-8px);
+      transition: all 0.2s ease;
+      font-family: var(--mono);
+    }
+    
+    .site-map-tooltip.show {
+      opacity: 1;
+      transform: scale(1) translateY(0);
+      pointer-events: auto;
+    }
+    
+    .tooltip-url-text {
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 10px;
+      word-break: break-all;
+      line-height: 1.4;
+      max-height: 60px;
+      overflow-y: auto;
+    }
+    
+    .tooltip-buttons {
+      display: flex;
+      gap: 8px;
+      width: 100%;
+    }
+    
+    .tooltip-copy-btn,
+    .tooltip-open-btn {
+      flex: 1;
+      padding: 8px 12px;
+      border: 1px solid;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      font-family: var(--mono);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    
+    .tooltip-copy-btn {
+      background: var(--green-dim);
+      border-color: var(--green);
+      color: var(--green);
+    }
+    
+    .tooltip-copy-btn:hover {
+      background: var(--green);
+      color: #000;
+      box-shadow: 0 0 12px rgba(34, 197, 94, 0.4);
+    }
+    
+    .tooltip-open-btn {
+      background: var(--accent-dim);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    
+    .tooltip-open-btn:hover {
+      background: var(--accent);
+      color: #fff;
+      box-shadow: 0 0 12px rgba(59, 130, 246, 0.4);
+    }
+
     /* Misc */
     ::-webkit-scrollbar { width: 5px; height: 5px; }
     ::-webkit-scrollbar-track { background: transparent; }
@@ -285,6 +418,10 @@
         <div class="toggle-row" onclick="toggleCheck('overwrite')">
           <span>Sovrascrivi esistenti <code style="font-size:10px;color:var(--text-dim)">--overwrite</code></span>
           <label class="toggle" onclick="event.stopPropagation()"><input type="checkbox" id="overwrite" onchange="updateAll()"><span class="toggle-track"></span></label>
+        </div>
+        <div class="toggle-row" onclick="toggleCheck('interactiveCrawl')">
+          <span>Interactive crawl <code style="font-size:10px;color:var(--text-dim)">--interactive-crawl</code></span>
+          <label class="toggle" onclick="event.stopPropagation()"><input type="checkbox" id="interactiveCrawl" onchange="updateAll()"><span class="toggle-track"></span></label>
         </div>
         <div style="margin-top:4px">
           <label>Profondità BFS <code style="font-size:10px;color:var(--text-dim)">--max-depth</code></label>
@@ -326,6 +463,7 @@
     <div class="content">
       <div class="tab-bar">
         <div class="tab active" onclick="switchTab('log')"   id="tab-log">📋 Log</div>
+        <div class="tab"        onclick="switchTab('site-map')" id="tab-site-map" disabled>🗺 Mappa sito</div>
         <div class="tab"        onclick="switchTab('files')" id="tab-files">📁 File Scraped</div>
         <div class="tab"        onclick="switchTab('chat')"  id="tab-chat">💬 Inferenza</div>
       </div>
@@ -340,6 +478,23 @@
         </div>
         <div class="log-panel" id="logPanel">
           <div class="empty-state"><div class="icon">⌨️</div><div class="msg">Inserisci un URL e avvia lo scraping</div></div>
+        </div>
+      </div>
+
+      <!-- Site map tab -->
+      <div class="tab-content" id="tabcontent-site-map">
+        <div class="site-map-panel">
+          <div class="site-map-toolbar">
+            <button class="btn btn-sm" onclick="selectAllSiteMap()">Seleziona tutto</button>
+            <button class="btn btn-sm" onclick="deselectAllSiteMap()">Deseleziona tutto</button>
+            <button class="btn btn-sm" onclick="reloadSiteMap()">↻ Ricarica</button>
+            <span class="count" id="siteMapCount">—</span>
+            <button class="btn btn-sm btn-primary" id="btnConfirmSelection" onclick="confirmSelection()" disabled>✓ Conferma e avvia crawl</button>
+          </div>
+          <div class="site-map-stage">
+            <svg id="site-map-canvas"></svg>
+            <div class="site-map-placeholder show" id="siteMapPlaceholder"></div>
+          </div>
         </div>
       </div>
 
@@ -383,7 +538,7 @@
   </div>
 </div>
 
-<!-- Modal preview / edit / pdf -->
+  <!-- Modal preview / edit / pdf -->
 <div class="modal-overlay" id="previewModal" onclick="closeModal(event)">
   <div class="modal">
     <div class="modal-header">
@@ -392,6 +547,15 @@
       <button class="modal-close" onclick="closeModal()">✕</button>
     </div>
     <div class="modal-body" id="previewBody"></div>
+  </div>
+</div>
+
+<!-- Tooltip per site map (HTML div) -->
+<div id="siteMapTooltip" class="site-map-tooltip" style="display:none" onmouseenter="if(tooltipHideTimeout) { clearTimeout(tooltipHideTimeout); tooltipHideTimeout = null; }" onmouseleave="scheduleTooltipHide()">
+  <div class="tooltip-url-text" id="tooltipUrlText"></div>
+  <div class="tooltip-buttons">
+    <button class="tooltip-copy-btn" id="tooltipCopyBtn" title="Copia link">📋 Copia</button>
+    <button class="tooltip-open-btn" id="tooltipOpenBtn" title="Apri in nuova tab">🔗 Apri</button>
   </div>
 </div>
 
@@ -415,6 +579,16 @@ let chatLogCursor           = 0;
 
 // Stato del modal corrente
 let modal = { filename: '', content: '', isDirty: false, mode: 'view' };
+
+// Stato della mappa sito
+let siteMapData = null;  // Dati caricati da /api/site-map
+let siteMapD3 = null;    // Istanza D3 dell'albero
+let siteMapNodes = [];   // Nodi D3 (per il rendering)
+let siteMapRootNode = null; // Radice D3 corrente (per traversate senza duplicati)
+let siteMapViewTransform = null; // Zoom/pan corrente della mappa
+let siteMapSelectedCount = 0;  // Conteggio dei nodi selezionati
+let tooltipHideTimeout = null;  // Timeout per nascondere il tooltip con delay
+let siteMapLoadToken = 0;
 
 // ── Init ──────────────────────────────────────────────────────────────────────
 window.addEventListener('DOMContentLoaded', () => {
@@ -440,6 +614,7 @@ function getUrl()       { return document.getElementById('urlInput').value.trim(
 function isSinglePage() { return document.getElementById('singlePage').checked; }
 function isNoFiles()    { return document.getElementById('noFiles').checked; }
 function isOverwrite()  { return document.getElementById('overwrite').checked; }
+function isInteractiveCrawl() { return document.getElementById('interactiveCrawl').checked; }
 function getMaxDepth()  { return parseInt(document.getElementById('maxDepth').value) || 3; }
 function toggleCheck(id) { const el = document.getElementById(id); el.checked = !el.checked; updateAll(); }
 
@@ -556,6 +731,88 @@ function switchTab(name) {
   document.getElementById('tab-' + name).classList.add('active');
   document.getElementById('tabcontent-' + name).classList.add('active');
   if (name === 'files' && currentDomain) loadFiles();
+  if (name === 'site-map' && !siteMapData && getUrl().startsWith('http')) {
+    loadSiteMapForCurrentUrl({ showLoading: true, appendLogs: false });
+  }
+  if (name === 'site-map' && siteMapData && siteMapData.root) {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => renderTree(siteMapData.root));
+    });
+  }
+}
+
+function clearSiteMapCanvas() {
+  d3.select('#site-map-canvas').selectAll('*').remove();
+}
+
+function setSiteMapPlaceholder(icon, title, text) {
+  const box = document.getElementById('siteMapPlaceholder');
+  if (!box) return;
+  box.innerHTML = `<div class="site-map-placeholder-card">
+      <div class="site-map-placeholder-icon">${icon}</div>
+      <div class="site-map-placeholder-title">${esc(title)}</div>
+      <div class="site-map-placeholder-text">${esc(text)}</div>
+    </div>`;
+  box.classList.add('show');
+}
+
+function hideSiteMapPlaceholder() {
+  const box = document.getElementById('siteMapPlaceholder');
+  if (!box) return;
+  box.classList.remove('show');
+}
+
+function resetSiteMapState() {
+  siteMapData = null;
+  siteMapNodes = [];
+  siteMapRootNode = null;
+  siteMapViewTransform = null;
+  document.getElementById('siteMapCount').textContent = '—';
+  document.getElementById('btnConfirmSelection').disabled = true;
+  clearSiteMapCanvas();
+}
+
+async function loadSiteMapForCurrentUrl({ showLoading = true, appendLogs = false } = {}) {
+  const url = getUrl();
+  if (!url || !url.startsWith('http')) {
+    resetSiteMapState();
+    setSiteMapPlaceholder('🧭', 'Nessun dominio selezionato', 'Seleziona un dominio o inserisci un URL per visualizzare la mappa del sito.');
+    return;
+  }
+
+  const token = ++siteMapLoadToken;
+  resetSiteMapState();
+  if (showLoading) {
+    setSiteMapPlaceholder('⏳', 'Caricamento mappa', 'Sto cercando la struttura del sito per il dominio selezionato...');
+  }
+
+  try {
+    const r = await fetch(`/api/site-map/?url=${encodeURIComponent(url)}`);
+    if (token !== siteMapLoadToken) return;
+
+    if (!r.ok) {
+      if (r.status === 404) {
+        setSiteMapPlaceholder('🗺', 'Mappa non disponibile', 'Per questo dominio non esiste ancora una mappa sito. Avvia lo Step 1 in modalità interactive crawl per generarla.');
+      } else {
+        setSiteMapPlaceholder('⚠️', 'Impossibile caricare la mappa', 'Si è verificato un problema temporaneo durante il caricamento. Riprova tra qualche secondo.');
+      }
+      if (appendLogs) appendLog('[INFO] Nessuna mappa disponibile per il dominio corrente');
+      return;
+    }
+
+    const data = await r.json();
+    if (token !== siteMapLoadToken) return;
+
+    siteMapData = data;
+    hideSiteMapPlaceholder();
+    renderTree(siteMapData.root);
+    updateSiteMapCount();
+    if (appendLogs) appendLog(`✓ Mappa caricata: ${siteMapData.total} URL`);
+  } catch (e) {
+    if (token !== siteMapLoadToken) return;
+    setSiteMapPlaceholder('⚠️', 'Errore di connessione', 'Non riesco a contattare il backend per leggere la mappa sito. Verifica che il servizio sia attivo.');
+    if (appendLogs) appendLog(`[ERROR] Errore nel caricamento della mappa: ${e.message}`);
+  }
 }
 
 // ── Log ───────────────────────────────────────────────────────────────────────
@@ -584,7 +841,7 @@ function setStatus(state, label) {
 }
 
 // ── Step 1 ────────────────────────────────────────────────────────────────────
-function runStep1() {
+async function runStep1() {
   const url = getUrl();
   if (!url) return;
   if (activeEventSource) activeEventSource.close();
@@ -602,26 +859,103 @@ function runStep1() {
   btnStop.disabled = false;
   btnStop.style.display = 'block';
 
-  const p = new URLSearchParams({ url, single_page: isSinglePage(), no_files: isNoFiles(), overwrite: isOverwrite(), max_depth: getMaxDepth() });
-  activeEventSource = new EventSource('/pipeline/stream/step1?' + p);
+  const isInteractive = isInteractiveCrawl();
+
+  if (isInteractive) {
+    const startedFromExistingMap = await _startInteractiveFromExistingMap(url);
+    if (startedFromExistingMap) return;
+  }
+
+  const endpoint = isInteractive ? '/pipeline/stream/step1/discover' : '/pipeline/stream/step1';
+  const p = new URLSearchParams({ 
+    url, 
+    single_page: isSinglePage(), 
+    no_files: isNoFiles(), 
+    overwrite: isOverwrite(), 
+    max_depth: getMaxDepth(),
+    interactive_crawl: isInteractive
+  });
+  
+  activeEventSource = new EventSource(endpoint + '?' + p);
 
   activeEventSource.onmessage = (e) => {
-    if (e.data === '[EXIT]') {
-      activeEventSource.close(); activeEventSource = null;
-      setStatus('done', 'step 1 completato');
-      document.getElementById('logLabel').textContent = 'Step 1 completato';
-      _resetStep1Buttons();
-      _syncDomain(url).then(() => { if (currentDomain) loadFilesBackground(); });
+    const msg = e.data;
+    
+    if (msg === '__DISCOVERY_COMPLETE__') {
+      // La discovery è completata, carica e mostra la mappa
+      appendLog("✓ Discovery terminata, caricando mappa sito...");
+      fetchAndRenderSiteMap().then(() => {
+        // Abilita il tab mappa e selezionalo
+        const tabBtn = document.getElementById('tab-site-map');
+        if (tabBtn) {
+          tabBtn.disabled = false;
+          switchTab('site-map');
+        }
+        setStatus('waiting', '⏳ In attesa della selezione...');
+        document.getElementById('logLabel').textContent = 'In attesa di conferma dalla mappa sito';
+      });
+    } else if (msg === '[EXIT]') {
+      if (!isInteractive) {
+        // Crawl normale completato
+        activeEventSource.close(); activeEventSource = null;
+        setStatus('done', 'step 1 completato');
+        document.getElementById('logLabel').textContent = 'Step 1 completato';
+        _resetStep1Buttons();
+        _syncDomain(url).then(() => { if (currentDomain) loadFilesBackground(); });
+      } else {
+        // Discovery-only mode: il vero crawl avverrà dopo la conferma
+        activeEventSource.close(); activeEventSource = null;
+      }
     } else {
-      appendLog(e.data);
+      appendLog(msg);
     }
   };
+  
   activeEventSource.onerror = () => {
     setStatus('error', 'errore connessione');
     appendLog('[ERROR] Connessione SSE interrotta');
     activeEventSource.close(); activeEventSource = null;
     _resetStep1Buttons();
   };
+}
+
+async function _startInteractiveFromExistingMap(url) {
+  const mapDomain = siteMapData?.base_url ? _domainLocal(siteMapData.base_url) : '';
+  const targetDomain = _domainLocal(url);
+
+  // Se la mappa non è pronta per il dominio corrente, prova a caricarla dal backend.
+  if (!siteMapData || !siteMapRootNode || mapDomain !== targetDomain) {
+    await loadSiteMapForCurrentUrl({ showLoading: false, appendLogs: false });
+  }
+
+  if (!siteMapData || !siteMapRootNode) {
+    return false;
+  }
+
+  const selectedUrls = getSelectedUrls();
+  if (!selectedUrls.length) {
+    appendLog('[ERROR] Nessun URL abilitato nella mappa corrente. Seleziona almeno un nodo.');
+    setStatus('idle', 'inattivo');
+    _resetStep1Buttons();
+    return true;
+  }
+
+  try {
+    const r = await fetch('/api/site-map/confirm', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url, selected_urls: selectedUrls }),
+    });
+    if (!r.ok) throw new Error('Conferma selezione fallita');
+
+    appendLog(`[INFO] Mappa già disponibile: avvio diretto crawl con ${selectedUrls.length} URL selezionati.`);
+    document.getElementById('btnConfirmSelection').disabled = true;
+    await startCrawlFiltered(url);
+    return true;
+  } catch (e) {
+    appendLog('[WARNING] Impossibile riusare la mappa esistente, avvio discovery: ' + e.message);
+    return false;
+  }
 }
 
 function stopStep1() {
@@ -995,14 +1329,22 @@ function selectDomain(domain) {
   currentDomain = domain;
   const ui = document.getElementById('urlInput');
   const newUrl = 'https://' + domain;
+  const activeTabId = document.querySelector('.tab.active')?.id || '';
 
   // Aggiorna sempre il campo URL, anche se già presente.
   ui.value = newUrl;
   updateAll();
 
-  // Forza ricarica file per dominio selezionato.
-  switchTab('files');
-  loadFiles();
+  // Cambiando dominio, invalida subito la mappa precedente.
+  resetSiteMapState();
+  setSiteMapPlaceholder('⏳', 'Aggiornamento dominio', `Carico la mappa per ${domain}...`);
+
+  // Aggiorna i file del dominio senza cambiare tab attiva.
+  if (activeTabId === 'tab-files') loadFiles();
+  else loadFilesBackground();
+
+  // Aggiorna in background anche la mappa del dominio corrente.
+  loadSiteMapForCurrentUrl({ showLoading: true, appendLogs: false });
 
   // Se chat è in esecuzione, allinea il dominio effettivo
   if (chatServerReady && chatBoundDomain && chatBoundDomain !== domain && !chatTransitionInProgress) {
@@ -1137,7 +1479,18 @@ async function toggleChatServer() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ url }),
       });
-      const data = await r.json();
+      const raw = await r.text();
+      let data;
+      try {
+        data = raw ? JSON.parse(raw) : {};
+      } catch (_) {
+        throw new Error(`Risposta non valida dal server (HTTP ${r.status})`);
+      }
+
+      if (!r.ok) {
+        const detail = data?.detail || data?.last_error || data?.message || `HTTP ${r.status}`;
+        throw new Error(detail);
+      }
 
       if (data.status === 'started_ready' || data.status === 'already_running_ready') {
         appendLog('[DONE] Server chat pronto.');
@@ -1163,6 +1516,512 @@ async function toggleChatServer() {
   }
 
   setTimeout(checkChatServerStatus, 1000);
+}
+
+// ── Site Map ──────────────────────────────────────────────────────────────────
+async function fetchAndRenderSiteMap() {
+  const url = getUrl();
+  if (!url) {
+    appendLog("[ERROR] Nessun URL inserito");
+    return;
+  }
+
+  appendLog("[INFO] Caricando mappa sito dal backend...");
+  await loadSiteMapForCurrentUrl({ showLoading: true, appendLogs: true });
+}
+
+function getSiteMapLabel(url) {
+  const parts = String(url || '').split('/').filter(Boolean);
+  const raw = parts.length ? parts[parts.length - 1] : '/';
+  const maxLen = 36;
+  return raw.length > maxLen ? raw.slice(0, maxLen - 1) + '…' : raw;
+}
+
+function estimateSiteMapLabelWidth(text) {
+  const t = String(text || '');
+  const charWidth = 7.2;
+  const min = 80;
+  const max = 300;
+  return Math.max(min, Math.min(max, Math.round(t.length * charWidth) + 22));
+}
+
+function buildDepthColumns(nodes, cardGapX) {
+  const depthWidths = new Map();
+  nodes.forEach(node => {
+    const w = (node.data._labelWidth || 120) + 24;
+    const prev = depthWidths.get(node.depth) || 0;
+    if (w > prev) depthWidths.set(node.depth, w);
+  });
+
+  const maxDepth = Math.max(...nodes.map(n => n.depth));
+  const columns = new Map();
+  let cursor = 0;
+  for (let depth = 0; depth <= maxDepth; depth++) {
+    columns.set(depth, cursor);
+    cursor += (depthWidths.get(depth) || 140) + cardGapX;
+  }
+
+  return { columns, totalWidth: cursor };
+}
+
+function normalizeVerticalSpacing(nodes, gapY) {
+  const sorted = [...nodes].sort((a, b) => a.x - b.x);
+  if (!sorted.length) return;
+
+  sorted[0]._plotY = sorted[0].x;
+  for (let i = 1; i < sorted.length; i++) {
+    const prev = sorted[i - 1];
+    const curr = sorted[i];
+    const prevHalf = (prev.data._cardHeight || 28) / 2;
+    const currHalf = (curr.data._cardHeight || 28) / 2;
+    const minY = prev._plotY + prevHalf + currHalf + gapY;
+    curr._plotY = Math.max(curr.x, minY);
+  }
+
+  const ys = sorted.map(n => n._plotY);
+  const center = (Math.min(...ys) + Math.max(...ys)) / 2;
+  sorted.forEach(n => { n._plotY = n._plotY - center; });
+}
+
+function renderTree(root, options = {}) {
+  if (!root) return;
+  const preserveView = Boolean(options.preserveView);
+  
+  const canvas = document.getElementById('site-map-canvas');
+  let canvasWidth = canvas ? Math.round(canvas.getBoundingClientRect().width) : 0;
+  let canvasHeight = canvas ? Math.round(canvas.getBoundingClientRect().height) : 0;
+  if (canvasWidth < 10) canvasWidth = 1000;
+  if (canvasHeight < 10) canvasHeight = 700;
+
+  const margin = { top: 44, right: 80, bottom: 44, left: 48 };
+  const cardGapX = 56;
+  const rowGapY = 12;
+
+  const hierarchy = d3.hierarchy(root);
+  const treeLayout = d3.tree()
+    .nodeSize([1, 1])
+    .separation((a, b) => (a.parent === b.parent ? 1.1 : 1.6));
+
+  const treeData = treeLayout(hierarchy);
+  const nodes = treeData.descendants();
+
+  nodes.forEach(n => {
+    const label = getSiteMapLabel(n.data.url);
+    n.data._label = label;
+    n.data._labelWidth = estimateSiteMapLabelWidth(label);
+    n.data._cardHeight = 28;
+  });
+
+  normalizeVerticalSpacing(nodes, rowGapY);
+
+  const { columns, totalWidth } = buildDepthColumns(nodes, cardGapX);
+
+  nodes.forEach(n => {
+    n._plotX = columns.get(n.depth);
+  });
+
+  const contentWidth = totalWidth + 120;
+  const contentHeight = Math.max(220, nodes.length * 26);
+
+  const viewWidth = Math.max(canvasWidth, contentWidth + margin.left + margin.right);
+  const viewHeight = Math.max(canvasHeight, contentHeight + margin.top + margin.bottom);
+
+  const svg = d3.select('#site-map-canvas')
+    .attr('viewBox', `0 0 ${viewWidth} ${viewHeight}`);
+  
+  svg.selectAll("*").remove();
+  
+  const g = svg.append("g")
+    .attr('transform', 'translate(0,0)');
+
+  siteMapNodes = nodes;
+  siteMapRootNode = treeData;
+
+  const linkPath = d3.linkHorizontal()
+    .x(d => d._plotX)
+    .y(d => d._plotY);
+
+  g.selectAll('.link')
+    .data(treeData.links())
+    .enter()
+    .append('path')
+    .attr('class', 'link')
+    .attr('d', d => linkPath({ source: d.source, target: d.target }))
+    .attr('fill', 'none')
+    .attr('stroke', 'var(--border-lit)')
+    .attr('stroke-width', 1.4)
+    .attr('opacity', 0.9);
+
+  const nodeGroups = g.selectAll('.site-map-node')
+    .data(siteMapNodes)
+    .enter()
+    .append('g')
+    .attr('class', 'site-map-node')
+    .attr('transform', d => `translate(${d._plotX},${d._plotY})`)
+    .style('cursor', 'pointer')
+    .on('click', function(event, d) {
+      event.stopPropagation();
+      toggleNodeSelection(d);
+      renderTree(siteMapData.root, { preserveView: true });
+      updateSiteMapCount();
+      document.getElementById('btnConfirmSelection').disabled = false;
+    })
+    .on('mouseenter', function(event, d) {
+      d3.select(this)
+        .select('.node-dot')
+        .transition()
+        .duration(140)
+        .attr('r', d.data.selected ? 8.2 : 7.3);
+
+      d3.select(this)
+        .select('.node-card')
+        .transition()
+        .duration(140)
+        .attr('stroke-width', 1.8)
+        .attr('opacity', 1);
+
+      showNodeTooltip(event, d, svg);
+    })
+    .on('mouseleave', function(event, d) {
+      d3.select(this)
+        .select('.node-dot')
+        .transition()
+        .duration(140)
+        .attr('r', d.data.selected ? 7 : 6);
+
+      d3.select(this)
+        .select('.node-card')
+        .transition()
+        .duration(140)
+        .attr('stroke-width', 1.1)
+        .attr('opacity', 0.93);
+
+      scheduleTooltipHide();
+    });
+
+  nodeGroups.append('rect')
+    .attr('class', 'node-card')
+    .attr('x', 14)
+    .attr('y', d => -d.data._cardHeight / 2)
+    .attr('width', d => d.data._labelWidth)
+    .attr('height', d => d.data._cardHeight)
+    .attr('rx', 5)
+    .attr('fill', d => {
+      if (d.data.depth === 0) return 'var(--accent-dim)';
+      return d.data.selected ? 'var(--green-dim)' : 'var(--bg-card)';
+    })
+    .attr('stroke', d => {
+      if (d.data.depth === 0) return 'var(--accent)';
+      return d.data.selected ? 'var(--green)' : 'var(--border)';
+    })
+    .attr('stroke-width', 1.1)
+    .attr('opacity', 0.93);
+
+  nodeGroups.append('circle')
+    .attr('class', 'node-dot')
+    .attr('r', d => d.data.selected ? 7 : 6)
+    .attr('fill', d => {
+      if (d.data.depth === 0) return 'var(--accent)';
+      return d.data.selected ? 'var(--green)' : 'var(--text-muted)';
+    })
+    .attr('stroke', 'var(--bg)')
+    .attr('stroke-width', 1.4)
+    .attr('opacity', 0.98);
+
+  nodeGroups.append('text')
+    .attr('x', 24)
+    .attr('y', 4.5)
+    .attr('font-size', '12px')
+    .attr('font-weight', d => (d.data.depth === 0 ? '700' : '500'))
+    .attr('fill', d => (d.data.depth === 0 ? '#ffffff' : 'var(--text)'))
+    .attr('text-anchor', 'start')
+    .text(d => d.data._label)
+    .style('pointer-events', 'none')
+    .style('user-select', 'none');
+
+  g.append('g').attr('class', 'tooltip-container');
+
+  const zoom = d3.zoom().on('zoom', (event) => {
+    g.attr('transform', event.transform);
+    siteMapViewTransform = event.transform;
+  });
+  svg.call(zoom);
+  siteMapD3 = { svg, zoom };
+
+  const nodeBounds = siteMapNodes.reduce((acc, n) => {
+    const left = n._plotX - 10;
+    const right = n._plotX + 14 + (n.data._labelWidth || 120);
+    const halfH = (n.data._cardHeight || 28) / 2;
+    const top = n._plotY - halfH - 6;
+    const bottom = n._plotY + halfH + 6;
+    return {
+      minX: Math.min(acc.minX, left),
+      maxX: Math.max(acc.maxX, right),
+      minY: Math.min(acc.minY, top),
+      maxY: Math.max(acc.maxY, bottom),
+    };
+  }, { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity });
+
+  const pad = 28;
+  const bounds = {
+    minX: nodeBounds.minX - pad,
+    maxX: nodeBounds.maxX + pad,
+    minY: nodeBounds.minY - pad,
+    maxY: nodeBounds.maxY + pad,
+  };
+
+  const boundsWidth = Math.max(1, bounds.maxX - bounds.minX);
+  const boundsHeight = Math.max(1, bounds.maxY - bounds.minY);
+  if (preserveView && siteMapViewTransform) {
+    svg.call(zoom.transform, siteMapViewTransform);
+    return;
+  }
+
+  const fitScale = Math.min(
+    1,
+    (canvasWidth - 24) / boundsWidth,
+    (canvasHeight - 24) / boundsHeight
+  );
+
+  const tx = (canvasWidth - boundsWidth * fitScale) / 2 - bounds.minX * fitScale;
+  const ty = (canvasHeight - boundsHeight * fitScale) / 2 - bounds.minY * fitScale;
+  const fitted = d3.zoomIdentity.translate(tx, ty).scale(fitScale);
+  siteMapViewTransform = fitted;
+  svg.call(zoom.transform, fitted);
+}
+
+// Funzione per mostrare il tooltip al hover del nodo
+function showNodeTooltip(event, d, svg) {
+  const url = d.data.url;
+  const tooltip = document.getElementById('siteMapTooltip');
+  const urlText = document.getElementById('tooltipUrlText');
+  const copyBtn = document.getElementById('tooltipCopyBtn');
+  const openBtn = document.getElementById('tooltipOpenBtn');
+  
+  // Cancella il timeout di hide se è in corso
+  if (tooltipHideTimeout) {
+    clearTimeout(tooltipHideTimeout);
+    tooltipHideTimeout = null;
+  }
+  
+  // Aggiorna i contenuti
+  urlText.textContent = url;
+  
+  // Setup event listeners
+  copyBtn.onclick = function(e) {
+    e.stopPropagation();
+    navigator.clipboard.writeText(url).then(() => {
+      const originalText = copyBtn.textContent;
+      copyBtn.textContent = '✓ Copiato!';
+      setTimeout(() => {
+        copyBtn.textContent = originalText;
+      }, 1500);
+    }).catch(() => {
+      const originalText = copyBtn.textContent;
+      copyBtn.textContent = '❌ Errore';
+      setTimeout(() => {
+        copyBtn.textContent = originalText;
+      }, 1500);
+    });
+  };
+  
+  openBtn.onclick = function(e) {
+    e.stopPropagation();
+    window.open(url, '_blank');
+  };
+  
+  // Posiziona il tooltip vicino al mouse, con offset
+  let x = event.pageX + 12;
+  let y = event.pageY + 12;
+  
+  // Limita il tooltip ai bordi dello schermo
+  const maxX = window.innerWidth - tooltip.offsetWidth - 20;
+  const maxY = window.innerHeight - tooltip.offsetHeight - 20;
+  
+  if (x > maxX) x = maxX;
+  if (y > maxY) y = maxY;
+  
+  tooltip.style.left = x + 'px';
+  tooltip.style.top = y + 'px';
+  
+  // Mostra il tooltip con animazione
+  tooltip.classList.add('show');
+  tooltip.style.display = 'block';
+}
+
+// Funzione per programmare l'hide del tooltip con delay
+function scheduleTooltipHide() {
+  if (tooltipHideTimeout) {
+    clearTimeout(tooltipHideTimeout);
+  }
+  
+  tooltipHideTimeout = setTimeout(() => {
+    hideNodeTooltip();
+    tooltipHideTimeout = null;
+  }, 300);  // 300ms di delay prima di nascondere
+}
+
+// Funzione per nascondere il tooltip
+function hideNodeTooltip() {
+  const tooltip = document.getElementById('siteMapTooltip');
+  tooltip.classList.remove('show');
+  setTimeout(() => {
+    tooltip.style.display = 'none';
+  }, 200);
+}
+
+// Funzione per mostrare una breve notifica di copia
+function showCopyNotification(message) {
+  const svg = d3.select("#site-map-canvas");
+  const notif = svg.select(".tooltip-container").append("text")
+    .attr("class", "copy-notification")
+    .attr("x", 30)
+    .attr("y", 30)
+    .attr("font-size", "12px")
+    .attr("font-weight", "600")
+    .attr("fill", "var(--green)")
+    .text(message)
+    .attr("opacity", 1);
+  
+  setTimeout(() => {
+    notif.transition()
+      .duration(500)
+      .attr("opacity", 0)
+      .remove();
+  }, 2000);
+}
+
+function toggleNodeSelection(node) {
+  if (node.data.depth === 0) return;  // Skip root
+  
+  const isSelected = node.data.selected;
+  
+  // Toggle il nodo stesso
+  node.data.selected = !isSelected;
+  
+  // Ricorsivamente toggle tutti i figli
+  if (node.children) {
+    node.children.forEach(child => {
+      setNodeSelection(child, !isSelected);
+    });
+  }
+}
+
+function setNodeSelection(node, selected) {
+  node.data.selected = selected;
+  if (node.children) {
+    node.children.forEach(child => {
+      setNodeSelection(child, selected);
+    });
+  }
+}
+
+function selectAllSiteMap() {
+  siteMapNodes.forEach(node => {
+    if (node.data.depth > 0) node.data.selected = true;
+  });
+  renderTree(siteMapData.root, { preserveView: true });
+  updateSiteMapCount();
+  document.getElementById('btnConfirmSelection').disabled = false;
+}
+
+function deselectAllSiteMap() {
+  siteMapNodes.forEach(node => {
+    if (node.data.depth > 0) node.data.selected = false;
+  });
+  renderTree(siteMapData.root, { preserveView: true });
+  updateSiteMapCount();
+  document.getElementById('btnConfirmSelection').disabled = false;
+}
+
+function updateSiteMapCount() {
+  if (!siteMapNodes) return;
+  const total = siteMapNodes.filter(n => n.data.depth > 0).length;
+  const selected = siteMapNodes.filter(n => n.data.depth > 0 && n.data.selected).length;
+  siteMapSelectedCount = selected;
+  document.getElementById('siteMapCount').textContent = `${selected} / ${total}`;
+}
+
+async function reloadSiteMap() {
+  const url = getUrl();
+  if (!url) {
+    appendLog("[INFO] Nessun URL inserito");
+    return;
+  }
+
+  appendLog("[INFO] Ricaricando mappa sito...");
+  await loadSiteMapForCurrentUrl({ showLoading: true, appendLogs: true });
+}
+
+function getSelectedUrls() {
+  const selected = [];
+  function dfs(node) {
+    if (node.data.depth > 0 && node.data.selected) {
+      selected.push(node.data.url);
+    }
+    if (node.children) {
+      node.children.forEach(child => dfs(child));
+    }
+  }
+  if (siteMapRootNode) dfs(siteMapRootNode);
+  return selected;
+}
+
+async function confirmSelection() {
+  const url = getUrl();
+  const selectedUrls = getSelectedUrls();
+  
+  if (selectedUrls.length === 0) {
+    alert("Seleziona almeno un URL");
+    return;
+  }
+  
+  try {
+    const r = await fetch('/api/site-map/confirm', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url, selected_urls: selectedUrls })
+    });
+    
+    if (!r.ok) throw new Error('Errore nel salvataggio della selezione');
+    
+    appendLog(`✓ Selezione confermata: ${selectedUrls.length} URL`);
+    document.getElementById('btnConfirmSelection').disabled = true;
+    
+    // Avvia il crawl con il filtro
+    await startCrawlFiltered(url);
+  } catch (e) {
+    appendLog(`✗ Errore conferma: ${e.message}`);
+  }
+}
+
+async function startCrawlFiltered(url) {
+  const source = new EventSource(`/pipeline/stream/step1/crawl-filtered?url=${encodeURIComponent(url)}`);
+  activeEventSource = source;
+  
+  appendLog("[CRAWL FILTERED START]");
+  setStatus('running', '⏳ Crawl filtrato in corso...');
+  
+  source.onmessage = (event) => {
+    const msg = event.data;
+    if (msg === '__DISCOVERY_COMPLETE__') return;
+    if (msg === '[EXIT]') {
+      source.close();
+      activeEventSource = null;
+      setStatus('done', '✅ Crawl completato');
+      _resetStep1Buttons();
+    } else {
+      appendLog(msg);
+    }
+  };
+  
+  source.onerror = () => {
+    source.close();
+    activeEventSource = null;
+    appendLog("[❌ ERRORE NEL CRAWL]");
+    setStatus('error', '❌ Errore nel crawl');
+    _resetStep1Buttons();
+  };
 }
 
 // ── Chat ──────────────────────────────────────────────────────────────────────
@@ -1219,5 +2078,6 @@ function _insertChat(html) {
 
 function removeElement(id) { const el = document.getElementById(id); if (el) el.remove(); }
 </script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 </body>
 </html>

@@ -30,6 +30,9 @@ COPY rag_pipeline/requirements.txt /app/requirements.txt
 ENV VENV_PATH="/app/rag_pipeline/.venv"
 RUN python3 -m venv $VENV_PATH
 
+# Path browser condiviso: leggibile anche quando il container gira con utente non-root
+ENV PLAYWRIGHT_BROWSERS_PATH="/ms-playwright"
+
 # Aggiorna pip e installa le dipendenze
 # NOTA: Usiamo --mount=type=cache per velocizzare la reinstallazione dei pacchetti
 RUN --mount=type=cache,target=/root/.cache/pip \
