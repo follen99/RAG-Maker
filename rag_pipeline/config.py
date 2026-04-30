@@ -31,7 +31,6 @@ OVERWRITE_EXISTING = os.getenv("OVERWRITE_EXISTING", "false").lower() == "true"
 # STEP 1 — CRAWL
 # ==============================================================================
 DOWNLOADABLE_EXTENSIONS = ('.pdf', '.doc', '.docx', '.xls', '.xlsx', '.csv')
-INTERACTIVE_CRAWL        = os.getenv("INTERACTIVE_CRAWL", "false").lower() == "true"
 BFS_MAX_DEPTH        = int(os.getenv("BFS_MAX_DEPTH",        3))
 BFS_MAX_PAGES        = int(os.getenv("BFS_MAX_PAGES",        100))
 CONCURRENT_DOWNLOADS = int(os.getenv("CONCURRENT_DOWNLOADS", 5))
@@ -58,7 +57,7 @@ STEP2_CHUNK_SIZE_TOKENS = 1500
 STEP2_CHUNK_OVERLAP = 150
 
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434/api/chat")
-OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "tripolskypetr/gemma4-uncensored-aggressive:latest")
+OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen3.5:4b-q4_K_M")
 
 # ==============================================================================
 # STEP 3 — EMBEDDING
@@ -89,8 +88,6 @@ RAG_SYSTEM_PROMPT = (
 # Step 4 — variabili mancanti
 OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434/v1")
 CTX_WINDOW      = int(os.getenv("CTX_WINDOW", 8192))
-
-RAG_SOURCE_SNIPPET_CHARS = int(os.getenv("RAG_SOURCE_SNIPPET_CHARS", "400"))
 
 RAG_THINKING = os.getenv("RAG_THINKING", "false").lower() == "true"
 RAG_LLM_TIMEOUT = int(os.getenv("RAG_LLM_TIMEOUT", 120))

@@ -137,18 +137,11 @@ class RAGChatbot:
         for c in ctx_chunks:
             if c.source_url and c.source_url not in seen_urls:
                 seen_urls.add(c.source_url)
-                
-                # Prende solo un frammento (snippet) del testo per non appesantire la risposta UI
-                full_text = getattr(c, "text", "")
-                snippet = full_text[:config.RAG_SOURCE_SNIPPET_CHARS]
-                if len(full_text) > config.RAG_SOURCE_SNIPPET_CHARS:
-                    snippet += "..."
-
                 sources.append({
                     "title": c.title or "Documento",
                     "url":   c.source_url,
                     "score": round(c.score * 100, 1),
-                    "text":  snippet,
+                    "text":  getattr(c, "text", ""),
                 })
 
         return {"answer": answer_text, "sources": sources}
