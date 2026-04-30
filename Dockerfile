@@ -6,19 +6,19 @@ WORKDIR /app
 
 # Installa le dipendenze di sistema necessarie con opzioni robuste per reti instabili.
 RUN set -eux; \
-        apt-get \
-            -o Acquire::Retries=5 \
-            -o Acquire::http::Timeout=30 \
-            -o Acquire::https::Timeout=30 \
-            -o Acquire::ForceIPv4=true \
-            update; \
-        apt-get install -y --no-install-recommends \
-            wget \
-            curl \
-            git \
-            build-essential \
-            poppler-utils; \
-        rm -rf /var/lib/apt/lists/*
+    apt-get \
+    -o Acquire::Retries=5 \
+    -o Acquire::http::Timeout=30 \
+    -o Acquire::https::Timeout=30 \
+    -o Acquire::ForceIPv4=true \
+    update; \
+    apt-get install -y --no-install-recommends \
+    wget \
+    curl \
+    git \
+    build-essential \
+    poppler-utils; \
+    rm -rf /var/lib/apt/lists/*
 
 # Crea la struttura attesa dal tuo codice
 RUN mkdir -p /app/rag_pipeline
@@ -31,11 +31,15 @@ ENV VENV_PATH="/app/rag_pipeline/.venv"
 RUN python3 -m venv $VENV_PATH
 
 # Aggiorna pip e installa le dipendenze
-RUN $VENV_PATH/bin/pip install --no-cache-dir --upgrade pip && \
-    $VENV_PATH/bin/pip install --no-cache-dir -r /app/requirements.txt
+# NOTA: Usiamo --mount=type=cache per velocizzare la reinstallazione dei pacchetti
+RUN --mount=type=cache,target=/root/.cache/pip \
+    $VENV_PATH/bin/pip install --upgrade pip && \
+    $VENV_PATH/bin/pip install -r /app/requirements.txt
 
 # Installa Playwright e i browser con le dipendenze di sistema associate
-RUN $VENV_PATH/bin/playwright install --with-deps chromium
+# NOTA: Usiamo la cache anche per i binari dei browser di Playwright
+RUN --mount=type=cache,target=/root/.cache/ms-playwright \
+    $VENV_PATH/bin/playwright install --with-deps chromium
 
 # Copia tutto il codice sorgente nel container
 COPY . /app/

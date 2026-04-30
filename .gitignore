@@ -8,3 +8,4 @@ data.zip
 __pycache__/
 .env
 llm_context.md
+test-venv/

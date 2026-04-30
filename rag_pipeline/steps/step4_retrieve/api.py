@@ -64,6 +64,16 @@ class ChatRequest(BaseModel):
     message: str
 
 class ChatResponse(BaseModel):
+    """
+    Risposta del chatbot.
+    
+    - **answer**: il testo generato dall'LLM.
+    - **sources**: lista di sorgenti (dizionari), ciascuno con:
+        - **title** (string): titolo del documento.
+        - **url** (string): link alla sorgente.
+        - **score** (float): punteggio di rilevanza (0-100).
+        - **text** (string): il testo del chunk utilizzato per il contesto RAG.
+    """
     answer: str
     sources: list[dict]
 
