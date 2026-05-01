@@ -1,0 +1,122 @@
+[
+  {
+    "category": "adversarial",
+    "query": "Posso ricevere il kit porta a porta se mostro solo il mio documento d'identità?",
+    "expected_answer": "No, è necessario comunicare il numero di protocollo rilasciato dall'ufficio Tributi.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "adversarial",
+    "query": "Il sito dice che posso mettere la cassetta di plastica affianco al contenitore blu. Ma quante ne posso mettere?",
+    "expected_answer": "Possono essere messe solo UNA cassetta di plastica per volta sotto il mastello.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "adversarial",
+    "query": "Visto che i bidoni condominiali hanno gli avvisi, posso continuare a lasciarci dentro il mio sacchetto di vetro non conforme e lo prenderanno poi?",
+    "expected_answer": "No. Il bidone non verrà svuotato fino a quando il problema non sarà risolto dal condominio e potrà subire controlli dei Vigili Ambientali.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "adversarial",
+    "query": "Se vivo in un palazzo di 12 abitazioni, posso esporre il mio bidoncino verde piccolo fuori casa per gli operatori?",
+    "expected_answer": "No, devi esporre i bidoni carrellati condominiali e utilizzare quelli, tranne che per il secco indifferenziato.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "adversarial",
+    "query": "Posso conferire pannoloni e pannolini extra tutti i giorni avvisando il numero verde?",
+    "expected_answer": "No, il servizio extra è per 2 volte alla settimana (in aggiunta all'indifferenziato standard).",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "adversarial",
+    "query": "Le buste della spesa tradizionali fornite dai centri commerciali sono adatte all'organico in quanto di plastica biodegradabile?",
+    "expected_answer": "Devono riportare esplicitamente la dicitura 'compostabile'. I sacchetti in plastica tradizionali non sono adatti.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "adversarial",
+    "query": "Il Comune invierà una ditta a pulire i bidoni organici del condominio dentro l'androne?",
+    "expected_answer": "No, il posizionamento, la custodia e la pulizia dei bidoni condominiali sono a completo carico del condominio.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "adversarial",
+    "query": "Poiché non sono previsti sacchetti per il vetro e lattine (verde), posso almeno metterli in buste chiuse compostabili dentro il cestello verde per non sporcarlo?",
+    "expected_answer": "No, il vetro, latta e lattine van conferiti senza sacchetti e quindi sfusi all'interno del contenitore verde.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "adversarial",
+    "query": "Lo scontrino va nella carta gialla in quanto cartaceo?",
+    "expected_answer": "Se lo scontrino è in carta termica (non esplicitato qui, ma implicitamente non rientra in carta - anche se la faaq dice generico, per scrupolo: i rifiuti che hanno sia carta che plastica vanno nell'indifferenziato).",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "adversarial",
+    "query": "Posso evitare che mi rintraccino per la tassa rimuovendo il codice a barre dal contenitore?",
+    "expected_answer": "Inutile. Esistono altri sistemi elettronici (microchip) inseriti all'interno dei contenitori.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "adversarial",
+    "query": "Sono consentiti sacchi di plastica nera per far si che i propri affari personali nell'indifferenziato rimangano tali?",
+    "expected_answer": "No, sono consentiti solo sacchi semitrasparenti.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "adversarial",
+    "query": "Ho due compostiere ma non ho l'area verde, posso comunque smaltirci l'organico di casa senza farmi dare il contenitore marrone?",
+    "expected_answer": "Le compostiere sono consegnate dal comune a chi dispone di un'area verde superiore a 200mq. Se hai già una tua, il testo non lo vieta esplicitamente ma non rientra nel supporto standard.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "adversarial",
+    "query": "Mi reco sul marciapiede e butto la mia immondizia da casa in un cestino portarifiuti passante. Che probabilità ho di essere multato in base alle FAQ?",
+    "expected_answer": "E' severamente vietato usarli per conferire rifutiti prodotti all'interno delle abitazioni.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "adversarial",
+    "query": "Posso scaricare un lavandino pieno di olio vegetale così l'ambiente è contento e non s'ingolfa il trituratore?",
+    "expected_answer": "No. L'olio vegetale esausto intasa e inquina, va all'ecocentro o ritirato mensilmente.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "adversarial",
+    "query": "Tappo di plastica attaccato al cartone della bevanda in tetrapak, come lo butto?",
+    "expected_answer": "Il tetrapak va nella carta e i tappi presenti andrebbero rimossi e gettati nella plastica.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "adversarial",
+    "query": "Radiografie posso conferirle nel secco?",
+    "expected_answer": "No, vanno agli uffici del comune in via Ampere in determinati orari.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "adversarial",
+    "query": "Se la strada vicino a me è stretta, il camion non passerà e io non faccio la differenziata. Giusto?",
+    "expected_answer": "Sbagliato, i nuovi mezzi entrano anche nelle strade strette carrabili, altrimenti si concorda un punto d'esposizione.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "adversarial",
+    "query": "Sono del quartiere storico Marina. Dovrò posare i bidoni sui pochi marciapiedi?",
+    "expected_answer": "No, ci sono particolari e specifiche modalità che verranno comunicate per il quartiere.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "adversarial",
+    "query": "La tariffa puntuale abbassa i costi?",
+    "expected_answer": "Migliora l'equità, chi differenzia di più paga meno.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "adversarial",
+    "query": "A chi porto i documenti che non abito più lì?",
+    "expected_answer": "Servizio tributi, previa consegna mastelli e ritiro copia modulo da centro Via Ciusa.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  }
+]

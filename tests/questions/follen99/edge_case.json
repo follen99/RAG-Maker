@@ -1,0 +1,122 @@
+[
+  {
+    "category": "edge_case",
+    "query": "Se DeepBase dovesse scansionare un file sorgente in un formato mai registrato come file nativo (es. un .lua), cosa fa predefinitamente?",
+    "expected_answer": "Usa una logica di 'Fallback': importa le prime 10 righe del file e lancia un banner di warning per la mancata analisi semantica.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_deepbase.md"
+  },
+  {
+    "category": "edge_case",
+    "query": "Cosa avviene nell'RAG Pipeline se il file sitemap XML cercato inizialmente per scansionare le URL non viene trovato o è corrotto / vuoto?",
+    "expected_answer": "Discovery si adatta e inizia automaticamente una scansione Breadth-First Search (BFS) per estrarre tutti i link dalla home fino ai limiti per profondità e pagine massime espresse dalle costanti interne.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_rag_chatbot_pipeline.md"
+  },
+  {
+    "category": "edge_case",
+    "query": "Durante la stesura in RAG Pipeline per normalizzare chunk multipli con LLM da un documento troppo grande, c'è pericolo di perdere coerenza sulle prime elaborazioni dei nodi successivi del file?",
+    "expected_answer": "Per prevenirlo, lo SmartChunker utilizza un parametro 'riassunto rolling' (SUMMARY_FOR_NEXT) agganciato al chunk di output precedente e incollato al successivo in modo tale che il modello prosegua conoscendo in anteprima la contestualizzazione testuale precedente.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_rag_chatbot_pipeline.md"
+  },
+  {
+    "category": "edge_case",
+    "query": "In FollyVintedBot cosa accade ai dati vettoriali in ChromaDB se la stessa inserzione, analizzata prima che i dati restino vecchi da molto (es 31 giorni) venisse rianalizzata in parallelo o eliminata dai siti originali in tempo zero?",
+    "expected_answer": "Gli annunci oltre i 30 giorni perdono lo status nel set 'già visti' nel loop e se rimangono online o ricorrono con stesso fingerprint l'annuncio può essere rianalizzato per generare nuove stime, mentre lo storico resta come base.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_vinted_bot.md"
+  },
+  {
+    "category": "edge_case",
+    "query": "Se il crawler della RAG Pipeline si imbatte in un menu a tendina laterale nascosto o accordion text invisibile tramite script, come cattura il contenuto testuale non renderizzato inizialmente dallo scraper?",
+    "expected_answer": "Esegue script JavaScript inietatti e simulati da 'js_scripts.py' prima dello scraping in modo asincrono che servono proprio a ingannare i layout caricando i dropdown menu text, scrollare lazy loader ed espandere le tab chiuse (tabs / accordion) ignorando i cookie popup.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_rag_chatbot_pipeline.md"
+  },
+  {
+    "category": "edge_case",
+    "query": "Un utente prova a estrarre i dati da DeepBase impostandoli con --toon, ma ha anche una subfolder definita in 'ignore_dirs'. Cosa succede se tale subfolder è dichiarata identicamente anche nella macro 'force_include_dirs' nel TOML file locale?",
+    "expected_answer": "Le istruzioni poste all'interno dell'array 'force_include_dirs' override e bypassano le blacklist, e le directory verranno estratte nonostante la loro controparte logica tra ignorati forzando la priorità ad inclusione.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_deepbase.md"
+  },
+  {
+    "category": "edge_case",
+    "query": "Se un progetto software monitorato da Allen Paradise è sprovvisto di Documenti ADR iniziali ma ha una timeline lunghissima di branch unificati da version control, si riesce parzialmente a ricostruirne i compromessi storici?",
+    "expected_answer": "Sì, perchè Alien Paradise applica procedure eurisitche (Reverse Engineering con l'Algoritmo SAS) leggendo vecchi commit history per riconoscere, ipotizzare e retro-documentare da solo le passate scelte architetturali incerte.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_allen_paradise.md"
+  },
+  {
+    "category": "edge_case",
+    "query": "In FollyVintedBot come ci si accorgerà di anomalie strutturali, come ads contenenti pesanti discrepanze, scatole vuote mal registrate o fake ads da scam e truffe incrociate durante le query pre-elaborate dal cluster?",
+    "expected_answer": "L'AI rileva lo 'Score affare' con segnali e pesistiche per analizzare anomalie fraudolente; in più l'utente tramite report con '/audit' vedrà dei marker definiti Outlier ed il rating esulerà dal training se si utilizza il comando di decontaminazione collegate '/purge'.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_vinted_bot.md"
+  },
+  {
+    "category": "edge_case",
+    "query": "Se sto eseguendo la scansione dell'intera repository col comando Deepbase via CLI per recuperare dati di una API Node e si ha una cartella node_modules enorme, bisogna configurala nella ignore_list o avviene di default?",
+    "expected_answer": "Il filtro interno chiamato 'Smart Filtering' di DeepBase la respingerà ignorando automaticamente anche quelle senza specificarlo se sono directory comuni di ambiente tipo .git; venv; o node_modules per l'appunto.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_deepbase.md"
+  },
+  {
+    "category": "edge_case",
+    "query": "In quale modo RAG Pipeline evita lock paralizzanti database nel SQLite integrato e condiviso fra vari passaggi di extraction e chunk quando si subiscono shutdown critici o crash forzati in background?",
+    "expected_answer": "Lo strato custom SQLite gestito su file db da pipeline_registry.py utilizza la formula 'WAL mode' (Write-Ahead Logging) garantendo safe operation con letture concorrenti e niente stalli dopo crash.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_rag_chatbot_pipeline.md"
+  },
+  {
+    "category": "edge_case",
+    "query": "Se una pagina o l'url in RAG Pipeline per qualche ragione non possiede dei vari headers markdown netti e manca di struttura coerente durante lo step Semantich Chunker per delimitare l'argomentazione?",
+    "expected_answer": "Si incapsula ed attiva un processo di fallback basato solo su un conteggio in massa forzato delimitato per tot di token con overlap integrato in assenza di tag Markdown.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_rag_chatbot_pipeline.md"
+  },
+  {
+    "category": "edge_case",
+    "query": "In FollyVintedBot se ricevo spam di risposte ogni ricerca e scansione perchè decine di notifiche minime bloccano la chat come la imposto per il silenzio?",
+    "expected_answer": "Il bot supporta diverse formati per i log; configurandolo a priorità 'Solo deals' oppure disabilitando i messaggi ciclici a favore di un 'Messaggio Riassunto Giornaliero'.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_vinted_bot.md"
+  },
+  {
+    "category": "edge_case",
+    "query": "Nel caso che OpenAndEat abbia un piatto specifico temporaneamente non rifornito perchè il distributore ha esaurito lo stock, un gestore può aggiornarlo manualmente per non mostrarlo senza dover disfare la mappa in database?",
+    "expected_answer": "Sì. Dal menu control di dettaglio in dashboard l'admin cambia subito sul distributore aggiornandone i counter di prodotto per quel modulo con controlli [+] e [-].",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_vending_locator.md"
+  },
+  {
+    "category": "edge_case",
+    "query": "Cosa si attiva e quali metodi per i blocchi deduplicatore, servono al pipeline nel RAG chatbot per evincere documenti near-duplicate ossia con testo identico in minime variazioni ma layout discordante tra chunk url spuri?",
+    "expected_answer": "Viene utilizzato un hash semantico logico MinHash o LSH (Locality-Sensitive Hashing) che verifica i parametri non netti sfumando similarità ma bloccando se è già stata assorbita, rispetto allo standard banale SHA-256.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_rag_chatbot_pipeline.md"
+  },
+  {
+    "category": "edge_case",
+    "query": "Quando si interroga il Database usando l'interfaccia ibrida con SQLite via Deepbase, quali parametri opzionali via parametro --focus ottengono output unicamente estratti dal DBMS ignorando code-base test o interazioni non referenziate ad esso?",
+    "expected_answer": "Puntando 'database.db' in comando cli, attivandolo su --toon e aggiungendo al prompt l'opzione --focus nominando target come nomi di 'tabelle', euristicamente la tool ometterà i records concentrandosi in focus e output su quelle query ed entità della tabella referenziate limitando altri.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_deepbase.md"
+  },
+  {
+    "category": "edge_case",
+    "query": "Di quale parametro ci si serve in Allen Paradise per verificare su metriche e algoritmi logici quei famosi 'hotspot' ove si necessitano continue implementazioni correttive?",
+    "expected_answer": "Un valore calcolabile basato sulla combinazione di indici su 'Complessità' insieme alla 'Frequenza di modifica' (churn rate).",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_allen_paradise.md"
+  },
+  {
+    "category": "edge_case",
+    "query": "Durante la query dell'Embedding ed estrazione nel Chatbot finale (RAG), se passo un override per riesaminarlo che flag unificato serve dal comando main.py in RAG?",
+    "expected_answer": "L'uso dello switch integrato '--overwrite' in terminal che fa sia step 2 di processing e sia un force allo step 3 per il re-embedding di ricarico sul vector store dei passati manifesti sostituiti in cache.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_rag_chatbot_pipeline.md"
+  },
+  {
+    "category": "edge_case",
+    "query": "Come e con quale comando avvio separatamente lo store db e keepalive da shell Linux evitando che lo stdin e session logging vadano presi dal front e chiudano il processo a disconnessione nel Keepalive server project?",
+    "expected_answer": "Bisogna invocare la run per il server process lanciando prima il build e lo startup in background flaggato con detatch docker : `docker compose up -d --build`.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_keepalive.md"
+  },
+  {
+    "category": "edge_case",
+    "query": "Quanti task differenti FollyVintedBot esegue all'istante quando valuta di primo impatto la convenienza predetta per un'analisi fotografata inviata nell'AI visuale tra cui difettosamente è stata catalogato un item in Vinted?",
+    "expected_answer": "La Gemma model in parallelo riconoscerà che l'articolo corrisponde alla label/variante, cerca difetti, vede che caratteristiche d'hardware visivo combacino alle parole dichiarate su titolo, scartando categorizzazioni fatte a malizioso svio comparativo nei match del database.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_vinted_bot.md"
+  },
+  {
+    "category": "edge_case",
+    "query": "Avendo necessità manuali asincrone su FollyVinted, e avendolo deattivato per non sovracaricare i socket API con lo scanner automatico con '/autoscan', potrò richiedere ricerche impellenti e in tal caso, con che istruzioni?",
+    "expected_answer": "Disattivando lo scanning generale autonomo si è completamente in grado col bot di farlo invocando interattivamente i prompt in Telegram quali `/update` per imporre subito una scan manuale passiva mirata.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_vinted_bot.md"
+  }
+]

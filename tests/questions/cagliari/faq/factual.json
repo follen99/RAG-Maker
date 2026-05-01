@@ -1,0 +1,122 @@
+[
+  {
+    "category": "factual",
+    "query": "In quale via si trova il Centro Informazioni per il kit rifiuti?",
+    "expected_answer": "Via Ciusa 133.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "factual",
+    "query": "Quale è il numero verde del servizio?",
+    "expected_answer": "800.533.122.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "factual",
+    "query": "Quante abitazioni deve avere un condominio prima che diventi obbligatorio l'uso dei bidoni condominiali per tutte le frazioni?",
+    "expected_answer": "Da 10 abitazioni o più.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "factual",
+    "query": "Di quale colore è il contenitore della carta?",
+    "expected_answer": "Giallo.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "factual",
+    "query": "Di quale colore è il contenitore della plastica?",
+    "expected_answer": "Blu.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "factual",
+    "query": "Di quale colore è il contenitore del secco indifferenziato?",
+    "expected_answer": "Grigio.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "factual",
+    "query": "Di quale colore è il contenitore dell'umido?",
+    "expected_answer": "Marrone.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "factual",
+    "query": "In quale anno è diventata attiva la tariffa puntuale sui rifiuti per questo servizio?",
+    "expected_answer": "2021 (1 Gennaio).",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "factual",
+    "query": "Quale nome possiede l'App ufficiale della raccolta rifiuti di Cagliari?",
+    "expected_answer": "Aligapp",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "factual",
+    "query": "Quali sono le dimensioni spaccate dei bidoni condominiali?",
+    "expected_answer": "H 140 cm x L 62 cm x P 88 cm.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "factual",
+    "query": "Qual è il limite di mq per poter richiedere una compostiera da 400 litri?",
+    "expected_answer": "Area verde pari o superiore a 200 metri quadri.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "factual",
+    "query": "In quali vie sono presenti ecocentri o isole per sfalci menzionati in FAQ?",
+    "expected_answer": "Isola via Pisano angolo via Newton, ecocentro di Viale Borgo S.Elia e via San Paolo.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "factual",
+    "query": "Dove si trova l'ufficio al quale vanno presentate le radiografie?",
+    "expected_answer": "Via Ampere.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "factual",
+    "query": "Quale requisito (orario/strada) è necessario per esporre un bidone condominiale e limitarne il fermo immondizia, così come 'consiglia' la documentazione che parla delle orari?",
+    "expected_answer": "Dopo le 20.30.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "factual",
+    "query": "Quanti adesivi vengono consegnati col kit per i rifiuti ingombranti a domicilio?",
+    "expected_answer": "40 adesivi.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "factual",
+    "query": "A quanti litri ammontano i sacchi in raffia per sfalci distribuiti da Via Ciusa 133?",
+    "expected_answer": "100 litri.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "factual",
+    "query": "Quante volte in media a settimana si svolgerà il ritiro speciale pannolini/pannoloni?",
+    "expected_answer": "2 volte alla settimana, in aggiunta al ritiro del secco.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "factual",
+    "query": "Entro quale ora deve esser conferito il sacco per pannoloni?",
+    "expected_answer": "Entro le ore 13.00.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "factual",
+    "query": "Il sacco apposito per pannolini gratuiti da quanti litri è costituito?",
+    "expected_answer": "70 litri.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "factual",
+    "query": "A quali condomini, per numero di unità, è destinato il gancio fornito dal comune per i mastelli?",
+    "expected_answer": "Almeno 5 e meno di 10 unità immobiliari.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  }
+]

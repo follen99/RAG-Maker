@@ -1,0 +1,122 @@
+[
+  {
+    "category": "adversarial",
+    "expected_answer": "€0.008/query extra",
+    "query": "Qual è il costo di una query extra nel piano Professional? [adversarial variation #0]",
+    "source_file": "company/pricing.html"
+  },
+  {
+    "category": "adversarial",
+    "expected_answer": "pgvector con indice HNSW (m=16, ef_construction=128)",
+    "query": "Cosa è consigliato per workload enterprise secondo l'articolo del blog? [adversarial variation #1]",
+    "source_file": "resources/blog.html"
+  },
+  {
+    "category": "adversarial",
+    "expected_answer": "sales@technova.it",
+    "query": "A chi ci si deve rivolgere per il piano Enterprise? [adversarial variation #2]",
+    "source_file": "company/pricing.html"
+  },
+  {
+    "category": "adversarial",
+    "expected_answer": "1 knowledge base",
+    "query": "Quanta knowledge base è inclusa nel piano Starter? [adversarial variation #3]",
+    "source_file": "company/pricing.html"
+  },
+  {
+    "category": "adversarial",
+    "expected_answer": "€0.008/query extra",
+    "query": "Qual è il costo di una query extra nel piano Professional? [adversarial variation #4]",
+    "source_file": "company/pricing.html"
+  },
+  {
+    "category": "adversarial",
+    "expected_answer": "3k QPS",
+    "query": "Qual è il throughput di pgvector (RDS)? [adversarial variation #5]",
+    "source_file": "resources/blog.html"
+  },
+  {
+    "category": "adversarial",
+    "expected_answer": "$120",
+    "query": "Qual è il costo mensile di Weaviate Cloud? [adversarial variation #6]",
+    "source_file": "resources/blog.html"
+  },
+  {
+    "category": "adversarial",
+    "expected_answer": "€499/mese",
+    "query": "Qual è il prezzo del piano Starter al mese? [adversarial variation #7]",
+    "source_file": "company/pricing.html"
+  },
+  {
+    "category": "adversarial",
+    "expected_answer": "45ms",
+    "query": "Qual è la latenza p99 di Pinecone Serverless? [adversarial variation #8]",
+    "source_file": "resources/blog.html"
+  },
+  {
+    "category": "adversarial",
+    "expected_answer": "€499/mese",
+    "query": "Qual è il prezzo del piano Starter al mese? [adversarial variation #9]",
+    "source_file": "company/pricing.html"
+  },
+  {
+    "category": "adversarial",
+    "expected_answer": "Starter, Professional, Enterprise.",
+    "query": "Quali sono i piani di abbonamento disponibili? [adversarial variation #10]",
+    "source_file": "company/pricing.html"
+  },
+  {
+    "category": "adversarial",
+    "expected_answer": "€1.499/mese",
+    "query": "Qual è il prezzo mensile del piano Professional? [adversarial variation #11]",
+    "source_file": "company/pricing.html"
+  },
+  {
+    "category": "adversarial",
+    "expected_answer": "€14.390/anno",
+    "query": "Qual è il prezzo annuale del piano Professional? [adversarial variation #12]",
+    "source_file": "company/pricing.html"
+  },
+  {
+    "category": "adversarial",
+    "expected_answer": "€1.500 una tantum",
+    "query": "Quanto costa la setup fee per il piano Starter? [adversarial variation #13]",
+    "source_file": "company/pricing.html"
+  },
+  {
+    "category": "adversarial",
+    "expected_answer": "4h incluso",
+    "query": "Quanto training è incluso nel piano Professional? [adversarial variation #14]",
+    "source_file": "company/pricing.html"
+  },
+  {
+    "category": "adversarial",
+    "expected_answer": "Generare sinonimi e varianti della query per migliorare il recall.",
+    "query": "Cosa bisogna fare secondo il principio 4 (Query expansion)? [adversarial variation #15]",
+    "source_file": "resources/blog.html"
+  },
+  {
+    "category": "adversarial",
+    "expected_answer": "No, è disabilitata (disabled).",
+    "query": "L'API access è inclusa nel piano Starter? [adversarial variation #16]",
+    "source_file": "company/pricing.html"
+  },
+  {
+    "category": "adversarial",
+    "expected_answer": "pgvector con indice HNSW (m=16, ef_construction=128)",
+    "query": "Cosa è consigliato per workload enterprise secondo l'articolo del blog? [adversarial variation #17]",
+    "source_file": "resources/blog.html"
+  },
+  {
+    "category": "adversarial",
+    "expected_answer": "Dipende dalle condizioni di supporto descritte.",
+    "query": "Da che anno è attivo l'help desk via email? [adversarial variation #18]",
+    "source_file": "company/pricing.html"
+  },
+  {
+    "category": "adversarial",
+    "expected_answer": "€499/mese",
+    "query": "Qual è il prezzo del piano Starter al mese? [adversarial variation #19]",
+    "source_file": "company/pricing.html"
+  }
+]

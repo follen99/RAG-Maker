@@ -1,0 +1,122 @@
+[
+  {
+    "category": "standard",
+    "query": "Perché è stato adottato il sistema di raccolta porta a porta?",
+    "expected_answer": "Per responsabilizzare gli utenti e rendere i cittadini partecipi di una gestione dei rifiuti ambientalmente corretta, evitando i problemi dei sistemi non presidiati.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "standard",
+    "query": "Dove posso consultare l'Ecobolario?",
+    "expected_answer": "Sull’Ecobolario cartaceo, sul sito www.cagliariportaaporta.it e sull’applicazione per smartphone “Aligapp”.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "standard",
+    "query": "Dove devo posizionare i contenitori della raccolta se non ho il marciapiede?",
+    "expected_answer": "Vanno poggiati sulla sede stradale, aderenti alla facciata dell’edificio.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "standard",
+    "query": "Dove si trova il calendario di raccolta della mia abitazione?",
+    "expected_answer": "Può essere scaricato dal sito www.cagliariportaaporta.it e consegnato al momento del ritiro del kit.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "standard",
+    "query": "Ci sono sanzioni se sbaglio a conferire i rifiuti?",
+    "expected_answer": "Il contenitore non verrà svuotato e andrà esposto in modo corretto al turno successivo.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "standard",
+    "query": "Cosa fare se subisco il furto del mastello?",
+    "expected_answer": "Sporgere denuncia alle autorità, o compilare autodenuncia e consegnarla in via Ciusa 133 per avere un contenitore sostitutivo.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "standard",
+    "query": "Cosa succede in caso di cambio abitazione?",
+    "expected_answer": "Bisogna iscrivere il nuovo immobile, riconsegnare il vecchio kit al Centro di via Ciusa 133 e cancellare la vecchia utenza.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "standard",
+    "query": "Come ottenere una nuova Ecocard se la smarrisco?",
+    "expected_answer": "Presentando autocertificazione di smarrimento per richiedere gratuitamente quella nuova (che disabiliterà la vecchia) tramite i moduli online o al Centro Informazioni.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "standard",
+    "query": "Il vetro e le lattine necessitano di un sacchetto?",
+    "expected_answer": "No, si conferiscono sfusi all'interno del contenitore verde.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "standard",
+    "query": "La plastica in che tipo di sacchi va conferita?",
+    "expected_answer": "Nei sacchi di plastica semitrasparente da inserire nel contenitore blu.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "standard",
+    "query": "Come si raccoglie l'umido organico?",
+    "expected_answer": "Chiuso in sacchi compostabili da inserire nel contenitore marrone.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "standard",
+    "query": "Posso usare sacchi neri non trasparenti?",
+    "expected_answer": "No, devono essere usati sacchi semitrasparenti per permettere la verifica dei rifiuti.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "standard",
+    "query": "A chi verranno consegnati i bidoni condominiali?",
+    "expected_answer": "Ai condomini composti da 10 o più abitazioni, tramite l'amministratore.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "standard",
+    "query": "È prevista la consegna dei sacchetti per il porta a porta?",
+    "expected_answer": "No, gli utenti devono munirsene autonomamente, tranne per i sacchi in raffia per sfalci.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "standard",
+    "query": "Piatti e bicchieri di plastica dove vanno?",
+    "expected_answer": "Nel contenitore della plastica (blu) dopo aver rimosso i residui di cibo.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "standard",
+    "query": "Dove si conferiscono sfalci e potature?",
+    "expected_answer": "Nei sacchi di raffia da esporre col mastello organico o presso l'isola di via Pisano o ecocentri Viale Borgo S.Elia e San Paolo.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "standard",
+    "query": "Come e dove si prenota il ritiro degli ingombranti?",
+    "expected_answer": "Al numero verde 800.533.122, al centro di via Ciusa 133, o sito web sezione sportello online.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "standard",
+    "query": "Chi può richiedere la compostiera da 400 litri?",
+    "expected_answer": "Gli utenti con area verde di almeno 200 metri quadri.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "standard",
+    "query": "Esiste un servizio per pannolini e pannoloni?",
+    "expected_answer": "Sì, per famiglie con bambini fino a 3 anni o anziani con incontinenza certificata, prevede 2 ritiri extra settimanali.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "standard",
+    "query": "È previsto il kit porta a porta per i locali di sgombero?",
+    "expected_answer": "No, al momento non è prevista la consegna.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  }
+]

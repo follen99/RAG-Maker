@@ -1,0 +1,122 @@
+[
+  {
+    "category": "factual",
+    "expected_answer": "Un'azienda che offre servizi di AI RAG e piani pricing per chatbot.",
+    "query": "Cos'è TechNova Solutions? [factual variation #0]",
+    "source_file": "company/pricing.html"
+  },
+  {
+    "category": "factual",
+    "expected_answer": "Generare sinonimi e varianti della query per migliorare il recall.",
+    "query": "Cosa bisogna fare secondo il principio 4 (Query expansion)? [factual variation #1]",
+    "source_file": "resources/blog.html"
+  },
+  {
+    "category": "factual",
+    "expected_answer": "45ms",
+    "query": "Qual è la latenza p99 di Pinecone Serverless? [factual variation #2]",
+    "source_file": "resources/blog.html"
+  },
+  {
+    "category": "factual",
+    "expected_answer": "pgvector con indice HNSW (m=16, ef_construction=128)",
+    "query": "Cosa è consigliato per workload enterprise secondo l'articolo del blog? [factual variation #3]",
+    "source_file": "resources/blog.html"
+  },
+  {
+    "category": "factual",
+    "expected_answer": "Dipende dalle condizioni di supporto descritte.",
+    "query": "Da che anno è attivo l'help desk via email? [factual variation #4]",
+    "source_file": "company/pricing.html"
+  },
+  {
+    "category": "factual",
+    "expected_answer": "€0.008/query extra",
+    "query": "Qual è il costo di una query extra nel piano Professional? [factual variation #5]",
+    "source_file": "company/pricing.html"
+  },
+  {
+    "category": "factual",
+    "expected_answer": "Starter, Professional, Enterprise.",
+    "query": "Quali sono i piani di abbonamento disponibili? [factual variation #6]",
+    "source_file": "company/pricing.html"
+  },
+  {
+    "category": "factual",
+    "expected_answer": "Dipende dalle condizioni di supporto descritte.",
+    "query": "Da che anno è attivo l'help desk via email? [factual variation #7]",
+    "source_file": "company/pricing.html"
+  },
+  {
+    "category": "factual",
+    "expected_answer": "3k QPS",
+    "query": "Qual è il throughput di pgvector (RDS)? [factual variation #8]",
+    "source_file": "resources/blog.html"
+  },
+  {
+    "category": "factual",
+    "expected_answer": "No, è disabilitata (disabled).",
+    "query": "L'API access è inclusa nel piano Starter? [factual variation #9]",
+    "source_file": "company/pricing.html"
+  },
+  {
+    "category": "factual",
+    "expected_answer": "1M di vettori 1536-dimensionali",
+    "query": "Quanti vettori sono stati usati nel test dei DB vettoriali? [factual variation #10]",
+    "source_file": "resources/blog.html"
+  },
+  {
+    "category": "factual",
+    "expected_answer": "$120",
+    "query": "Qual è il costo mensile di Weaviate Cloud? [factual variation #11]",
+    "source_file": "resources/blog.html"
+  },
+  {
+    "category": "factual",
+    "expected_answer": "Starter, Professional, Enterprise.",
+    "query": "Quali sono i piani di abbonamento disponibili? [factual variation #12]",
+    "source_file": "company/pricing.html"
+  },
+  {
+    "category": "factual",
+    "expected_answer": "Dipende dalle condizioni di supporto descritte.",
+    "query": "Da che anno è attivo l'help desk via email? [factual variation #13]",
+    "source_file": "company/pricing.html"
+  },
+  {
+    "category": "factual",
+    "expected_answer": "€14.390/anno",
+    "query": "Qual è il prezzo annuale del piano Professional? [factual variation #14]",
+    "source_file": "company/pricing.html"
+  },
+  {
+    "category": "factual",
+    "expected_answer": "10.000 query/mese",
+    "query": "Quante query mensili sono incluse nel piano Starter? [factual variation #15]",
+    "source_file": "company/pricing.html"
+  },
+  {
+    "category": "factual",
+    "expected_answer": "€1.500 una tantum",
+    "query": "Quanto costa la setup fee per il piano Starter? [factual variation #16]",
+    "source_file": "company/pricing.html"
+  },
+  {
+    "category": "factual",
+    "expected_answer": "€14.390/anno",
+    "query": "Qual è il prezzo annuale del piano Professional? [factual variation #17]",
+    "source_file": "company/pricing.html"
+  },
+  {
+    "category": "factual",
+    "expected_answer": "Un'azienda che offre servizi di AI RAG e piani pricing per chatbot.",
+    "query": "Cos'è TechNova Solutions? [factual variation #18]",
+    "source_file": "company/pricing.html"
+  },
+  {
+    "category": "factual",
+    "expected_answer": "sales@technova.it",
+    "query": "A chi ci si deve rivolgere per il piano Enterprise? [factual variation #19]",
+    "source_file": "company/pricing.html"
+  }
+]

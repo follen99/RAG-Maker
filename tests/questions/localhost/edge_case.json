@@ -1,0 +1,122 @@
+[
+  {
+    "category": "edge_case",
+    "expected_answer": "Starter, Professional, Enterprise.",
+    "query": "Quali sono i piani di abbonamento disponibili? [edge_case variation #0]",
+    "source_file": "company/pricing.html"
+  },
+  {
+    "category": "edge_case",
+    "expected_answer": "€14.390/anno",
+    "query": "Qual è il prezzo annuale del piano Professional? [edge_case variation #1]",
+    "source_file": "company/pricing.html"
+  },
+  {
+    "category": "edge_case",
+    "expected_answer": "pgvector con indice HNSW (m=16, ef_construction=128)",
+    "query": "Cosa è consigliato per workload enterprise secondo l'articolo del blog? [edge_case variation #2]",
+    "source_file": "resources/blog.html"
+  },
+  {
+    "category": "edge_case",
+    "expected_answer": "€1.499/mese",
+    "query": "Qual è il prezzo mensile del piano Professional? [edge_case variation #3]",
+    "source_file": "company/pricing.html"
+  },
+  {
+    "category": "edge_case",
+    "expected_answer": "€1.499/mese",
+    "query": "Qual è il prezzo mensile del piano Professional? [edge_case variation #4]",
+    "source_file": "company/pricing.html"
+  },
+  {
+    "category": "edge_case",
+    "expected_answer": "1 knowledge base",
+    "query": "Quanta knowledge base è inclusa nel piano Starter? [edge_case variation #5]",
+    "source_file": "company/pricing.html"
+  },
+  {
+    "category": "edge_case",
+    "expected_answer": "45ms",
+    "query": "Qual è la latenza p99 di Pinecone Serverless? [edge_case variation #6]",
+    "source_file": "resources/blog.html"
+  },
+  {
+    "category": "edge_case",
+    "expected_answer": "€499/mese",
+    "query": "Qual è il prezzo del piano Starter al mese? [edge_case variation #7]",
+    "source_file": "company/pricing.html"
+  },
+  {
+    "category": "edge_case",
+    "expected_answer": "€1.500 una tantum",
+    "query": "Quanto costa la setup fee per il piano Starter? [edge_case variation #8]",
+    "source_file": "company/pricing.html"
+  },
+  {
+    "category": "edge_case",
+    "expected_answer": "Hybrid search è obbligatoria: La ricerca semantica da sola non basta. Combina con BM25.",
+    "query": "Di cosa parla il principio 2 per l'ottimizzazione di un sistema RAG? [edge_case variation #9]",
+    "source_file": "resources/blog.html"
+  },
+  {
+    "category": "edge_case",
+    "expected_answer": "45ms",
+    "query": "Qual è la latenza p99 di Pinecone Serverless? [edge_case variation #10]",
+    "source_file": "resources/blog.html"
+  },
+  {
+    "category": "edge_case",
+    "expected_answer": "3k QPS",
+    "query": "Qual è il throughput di pgvector (RDS)? [edge_case variation #11]",
+    "source_file": "resources/blog.html"
+  },
+  {
+    "category": "edge_case",
+    "expected_answer": "m=16",
+    "query": "Quale parametro 'm' è consigliato per pgvector? [edge_case variation #12]",
+    "source_file": "resources/blog.html"
+  },
+  {
+    "category": "edge_case",
+    "expected_answer": "$120",
+    "query": "Qual è il costo mensile di Weaviate Cloud? [edge_case variation #13]",
+    "source_file": "resources/blog.html"
+  },
+  {
+    "category": "edge_case",
+    "expected_answer": "Un'azienda che offre servizi di AI RAG e piani pricing per chatbot.",
+    "query": "Cos'è TechNova Solutions? [edge_case variation #14]",
+    "source_file": "company/pricing.html"
+  },
+  {
+    "category": "edge_case",
+    "expected_answer": "€4.790/anno",
+    "query": "Qual è il costo annuale del piano Starter? [edge_case variation #15]",
+    "source_file": "company/pricing.html"
+  },
+  {
+    "category": "edge_case",
+    "expected_answer": "m=16",
+    "query": "Quale parametro 'm' è consigliato per pgvector? [edge_case variation #16]",
+    "source_file": "resources/blog.html"
+  },
+  {
+    "category": "edge_case",
+    "expected_answer": "€14.390/anno",
+    "query": "Qual è il prezzo annuale del piano Professional? [edge_case variation #17]",
+    "source_file": "company/pricing.html"
+  },
+  {
+    "category": "edge_case",
+    "expected_answer": "Starter, Professional, Enterprise.",
+    "query": "Quali sono i piani di abbonamento disponibili? [edge_case variation #18]",
+    "source_file": "company/pricing.html"
+  },
+  {
+    "category": "edge_case",
+    "expected_answer": "Hybrid search è obbligatoria: La ricerca semantica da sola non basta. Combina con BM25.",
+    "query": "Di cosa parla il principio 2 per l'ottimizzazione di un sistema RAG? [edge_case variation #19]",
+    "source_file": "resources/blog.html"
+  }
+]

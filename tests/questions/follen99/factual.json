@@ -1,0 +1,122 @@
+[
+  {
+    "category": "factual",
+    "query": "Quale modello LLM viene utilizzato in modo predefinito dalla RAG Pipeline per la generazione del testo?",
+    "expected_answer": "Qwen2.5-0.8B",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_rag_chatbot_pipeline.md"
+  },
+  {
+    "category": "factual",
+    "query": "In Allen Paradise, quale database viene utilizzato per la ricerca semantica?",
+    "expected_answer": "MongoDB Atlas",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_allen_paradise.md"
+  },
+  {
+    "category": "factual",
+    "query": "Sotto quale licenza è rilasciato il progetto DeepBase?",
+    "expected_answer": "GPL 3",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_deepbase.md"
+  },
+  {
+    "category": "factual",
+    "query": "Quali due framework o librerie sono utilizzati in KeepAlive per la schedulazione dei task?",
+    "expected_answer": "Flask e APScheduler",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_keepalive.md"
+  },
+  {
+    "category": "factual",
+    "query": "Quale modello AI viene utilizzato da FollyVintedBot per l'analisi visiva degli annunci?",
+    "expected_answer": "Gemma 3 27B Vision",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_vinted_bot.md"
+  },
+  {
+    "category": "factual",
+    "query": "Quante query al massimo vengono passate come contesto nell'LLM per la RAG Pipeline (parametro RAG_MAX_CTX_CHUNKS)?",
+    "expected_answer": "4",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_rag_chatbot_pipeline.md"
+  },
+  {
+    "category": "factual",
+    "query": "In quale università sta studiando o ha studiato l'autore dei progetti (Giuliano Ranauro)?",
+    "expected_answer": "Università degli Studi del Sannio",
+    "source_file": "https___follen99_github_io_ranauro_giuliano.md"
+  },
+  {
+    "category": "factual",
+    "query": "Cosa significa la sigla 'ADR' nel progetto Allen Paradise?",
+    "expected_answer": "Architecture Decision Records",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_allen_paradise.md"
+  },
+  {
+    "category": "factual",
+    "query": "Quale algoritmo viene usato in Allen Paradise per analizzare lo storico dei commit e identificare decisioni passate?",
+    "expected_answer": "Algoritmo SAS",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_allen_paradise.md"
+  },
+  {
+    "category": "factual",
+    "query": "Quale database vettoriale viene impiegato nel progetto FollyVintedBot?",
+    "expected_answer": "ChromaDB",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_vinted_bot.md"
+  },
+  {
+    "category": "factual",
+    "query": "In OpenAndEat, in base a quali metodi di preparazione vengono indicati i tempi di cottura per ogni piatto?",
+    "expected_answer": "Microonde, Forno e Padella",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_vending_locator.md"
+  },
+  {
+    "category": "factual",
+    "query": "Che tipo di tool è DeepBase (es. web app, CLI, GUI)?",
+    "expected_answer": "DeepBase è un tool CLI",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_deepbase.md"
+  },
+  {
+    "category": "factual",
+    "query": "In DeepBase, come si chiama la modalità che estrae schemi semantici (classi, firme, docstring) per risparmiare token?",
+    "expected_answer": "TOON (Token Optimization)",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_deepbase.md"
+  },
+  {
+    "category": "factual",
+    "query": "A cosa serve il comando /audit nel progetto FollyVintedBot?",
+    "expected_answer": "Genera un report HTML interattivo del database con clustering degli annunci",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_vinted_bot.md"
+  },
+  {
+    "category": "factual",
+    "query": "Qual è il limite di default per MAX_INPUT_TOKENS nella configurazione della RAG Pipeline?",
+    "expected_answer": "6000",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_rag_chatbot_pipeline.md"
+  },
+  {
+    "category": "factual",
+    "query": "In DeepBase, in quale formato di file si possono definire configurazioni come directory da ignorare?",
+    "expected_answer": ".deepbase.toml",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_deepbase.md"
+  },
+  {
+    "category": "factual",
+    "query": "Nel RAG Pipeline, per identificare duplicati di pagine con contenuti vicini (near-duplicate) quale metodo è utilizzato?",
+    "expected_answer": "MinHash/LSH",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_rag_chatbot_pipeline.md"
+  },
+  {
+    "category": "factual",
+    "query": "Quale framework backend Python è impiegato nel progetto KeepAlive?",
+    "expected_answer": "Flask",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_keepalive.md"
+  },
+  {
+    "category": "factual",
+    "query": "Qual è il tempo di reazione stimato da FollyVintedBot per notificare un nuovo annuncio su Telegram?",
+    "expected_answer": "In meno di 5 minuti dalla pubblicazione",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_vinted_bot.md"
+  },
+  {
+    "category": "factual",
+    "query": "Qual è il nome del framework utilizzato da RAG Pipeline come orchestratore dello scraping?",
+    "expected_answer": "Crawl4AI",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_rag_chatbot_pipeline.md"
+  }
+]

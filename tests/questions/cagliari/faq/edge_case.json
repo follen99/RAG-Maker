@@ -1,0 +1,122 @@
+[
+  {
+    "category": "edge_case",
+    "query": "Cosa fare se la strada è troppo stretta per il passaggio?",
+    "expected_answer": "In casi di particolare difficoltà, è possibile concordare direttamente un luogo idoneo con gli operatori.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "edge_case",
+    "query": "Cestini stradali possono essere usati per rifiuti casalinghi?",
+    "expected_answer": "No, è vietato usarli per i rifiuti prodotti all'interno delle abitazioni.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "edge_case",
+    "query": "Come ci si deve comportare nei quartieri storici come Marina e Castello?",
+    "expected_answer": "Hanno particolari modalità di raccolta e orari e riceveranno uno specifico calendario e informazioni.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "edge_case",
+    "query": "Si può ritirare un mastello individuale se si abita in un maxi condominio di 15 appartamenti?",
+    "expected_answer": "Sì per la separazione in casa e per il secco indifferenziato (che va sempre in mastello individuale), ma per le altre frazioni vanno usati i bidoni condominiali all'esterno.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "edge_case",
+    "query": "Cosa accade se c'è uno scambio accidentale di mastelli tra vicini?",
+    "expected_answer": "Si consiglia di inserire un segno di riconoscimento. In caso di dubbi, recarsi in via Ciusa 133 col contenitore.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "edge_case",
+    "query": "La pioggia può danneggiare il microchip del mastello?",
+    "expected_answer": "No. In caso di guasti viene comunque rilevato dal gestore che lo sostituisce.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "edge_case",
+    "query": "Dove trovo i ganci per appendere i mastelli e a chi spettano?",
+    "expected_answer": "A condomini con 5-9 unità immobiliari, vanno richiesti in viale Ciusa 133 e l'installazione è a carico dell'utente.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "edge_case",
+    "query": "Si possono prendere più di 40 adesivi per gli ingombranti?",
+    "expected_answer": "Sì, se esauriti se ne possono chiedere degli altri gratuitamente in via Ciusa 133.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "edge_case",
+    "query": "Posso buttare le posate di plastica col resto delle plastiche (nel blu)?",
+    "expected_answer": "No, vanno conferite nel secco indifferenziato (grigio).",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "edge_case",
+    "query": "Una scatola di cartone molto grande deve entrare per forza nel mastello?",
+    "expected_answer": "No, può essere piegata, legata e posizionata a fianco al mastello.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "edge_case",
+    "query": "Cosa fare se i bidoni condominiali non trovano spazio neanche all'interno?",
+    "expected_answer": "L'amministratore richiede un sopralluogo per optare per soluzioni alternative (es. contenitori speciali all'esterno riservati ai condomini).",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "edge_case",
+    "query": "Cosa accade se in un grande condominio c'è immondizia errata nel carrellato?",
+    "expected_answer": "L'operatore mette un bollino, non svuota, e il condominio dovrà sistemare l'errore per il turno successivo. Multe se ripetuto.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "edge_case",
+    "query": "Cosa fare dei poliaccoppiati (es: tetrapak o carta plastificata di affettati)?",
+    "expected_answer": "Il tetrapak va nella carta; la carta degli affettati invece (se non separabile) va nel secco indifferenziato.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "edge_case",
+    "query": "Le deiezioni canine vanno nell'indifferenziato?",
+    "expected_answer": "No, possono finire nell'umido organico (con sacchetto compostabile) oppure nei cestini portarifiuti stradali.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "edge_case",
+    "query": "Cosa fare con la lettiera dei gatti?",
+    "expected_answer": "Se naturale va nell'umido, se sintetica va nell'indifferenziato.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "edge_case",
+    "query": "Posso smaltire diverse cassette di plastica sotto il mastello blu?",
+    "expected_answer": "Solo una cassetta di plastica per volta può essere messa sotto il mastello il giorno della raccolta plastica.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "edge_case",
+    "query": "Devo togliere l'etichetta dalle bottiglie di vetro?",
+    "expected_answer": "No, gli impianti sanno come separarle.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "edge_case",
+    "query": "Dove si conferiscono le vecchie radiografie?",
+    "expected_answer": "Uffici via Ampere dal lunedì al venerdì 9:00-12:00 e lun/mar 15:00-17:00.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "edge_case",
+    "query": "Come e con chi si gestisce il lavaggio dei carrellati condominiali?",
+    "expected_answer": "È a carico del condominio (assemblea decide se affidare a turni o ditta di pulizie).",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  },
+  {
+    "category": "edge_case",
+    "query": "Posate di plastica nel blu?",
+    "expected_answer": "No, a differenza di piatti e bicchieri vanno nel secco indifferenziato.",
+    "source_file": "https___cagliariportaaporta_it_faq.md"
+  }
+]

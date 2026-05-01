@@ -1,0 +1,122 @@
+[
+  {
+    "category": "adversarial",
+    "query": "DeepBase è in grado di funzionare come framework Node.js che interroga e connette database PostgreSQL per LLM?",
+    "expected_answer": "No. DeepBase è un tool CLI scritto in Python e dedicato a leggere file system del progetto convertendoli in context per LLM, anche se analizza schemi SQLite, non interagisce né fa query via rete a database PostgreSQL.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_deepbase.md"
+  },
+  {
+    "category": "adversarial",
+    "query": "Dato che nel progetto Appunti Universitari tutto il materiale è venduto a un prezzo stabilito in base al corso, come fa un un utente a scaricarne una Preview gratuità della sezione Triennale per Elettrotecnica?",
+    "expected_answer": "Falso. Il materiale del progetto Appunti Universitari è disponibile e fornito gratuitamente a scopo didattico tramite link di GitHub senza alcuno scopo di lucro e prezzi pre-impostati per i corsi o preview.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_appunti.md"
+  },
+  {
+    "category": "adversarial",
+    "query": "Per quale motivo la pipeline RAG usa il potente LLaMA-3 da 70 miliardi di parametri in cloud remoto nello step 2 di Crawler?",
+    "expected_answer": "Non lo fa. La soluzione pipeline usa al contrario modelli di embedding e local LLM di dimensioni molto ridotte, preferibilmente tramite LM Studio offline; e il testo della generazione di risposte e pulitura document è attuato localmente da 'Qwen2.5-0.8B'.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_rag_chatbot_pipeline.md"
+  },
+  {
+    "category": "adversarial",
+    "query": "Alien Paradise funge da sistema di controllo versioning al posto di Git, vero?",
+    "expected_answer": "Assolutamente no. Non sostituisce Git o sistemi di versioamento. Alien Paradise è un ecosistema di 'Architectural Knowledge Management' (ADR Ledger e assistente RAG) che usa i repository Git ed i CI/CD interfacciandosi ad essi come tool supplementare analitico.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_allen_paradise.md"
+  },
+  {
+    "category": "adversarial",
+    "query": "In KeepAlive posso generare diagrammi UML tramite la generazione di modelli AI incorporata o usa dashboard JS e MySQL per visualizzarli?",
+    "expected_answer": "Nessuna di queste cose è esatta. KeepAlive non possiede un'elaborazione modale per generare script AI per UML, non usa dashboard in JS complesso ed usa il database SQLite tramite back-end in Python Flask con l'interprete standard SQLAlchemy e APScheduler.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_keepalive.md"
+  },
+  {
+    "category": "adversarial",
+    "query": "Il FollyVintedBot usa Selenium o browser virtualizzati in cloud per compiere il prelievo degli oggetti a schermo e delle statistiche sui prezzi di Vinted per limitare l'API rate error?",
+    "expected_answer": "In parte errato. Il bot esegue principalmente la scansione veloce usando chiamate dirette all'API nativa (JSON) di Vinted e solo all'occorrenza di un fallback usa il tool proxy e headless di browser Selenium. Nessuna dipendenza per il scraping per default via cloud.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_vinted_bot.md"
+  },
+  {
+    "category": "adversarial",
+    "query": "OpenAndEat invia via corriere le consegne dei piatti scelti grazie alla tracciatura degli spedizionieri postali sulla dashboard mobile?",
+    "expected_answer": "Non è un applicativo hub per riders come Glovo o Deliveroo, ma si tratta di una mappa di distribuzione interattiva con vending-locator di distributori automatici intelligenti fisici dove il ritiro e check in locale lo fa l'utente dopo il pagamento coi QR.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_vending_locator.md"
+  },
+  {
+    "category": "adversarial",
+    "query": "Come mai Allen Paradise implementa ChatGPT4 nel suo codice proprietario se il costo in tokens con LangChain diviene esorbitante per ogni startup?",
+    "expected_answer": "Di fatto non lo usa. Allen Paradise per interrogare il base di documenti utilizza Google Gemini combinato all'engine basato nel modello RAG integrato al datatier MongoDB per la ricerca vettoriale senza accennare su ChatGPT4.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_allen_paradise.md"
+  },
+  {
+    "category": "adversarial",
+    "query": "Se Deepbase permette di riassumere architetture tramite TOON token mode, ciò implica che compili il firmware C++ dell'applicativo generandone il binario prima di estrarne l'abstract?",
+    "expected_answer": "No. Deepbase non svolge compilazione per linguaggi ma semplicemente opera analizzando parser o parsing semantici sui file tramite espressioni o sintassi regolari (nativo come TypeScript o Python JS LaTeX etc) generando mock-up ad albero o file log descrittivo.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_deepbase.md"
+  },
+  {
+    "category": "adversarial",
+    "query": "Per l'arricchimento e metadatazione in RAG, come mai lo step 3 (Embedder) utilizza il database relazionale Oracle come cache temporanea condivisa?",
+    "expected_answer": "Perchè il progetto RAG non usa Oracle DB per metadata e vector data, ma adopera da una parte SQLite locale per il registry file interscambiabile, e dall'altra usa ChromaDB nella directory /vectorstore/ come repository permanente d'embedding e vettori associati a testo.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_rag_chatbot_pipeline.md"
+  },
+  {
+    "category": "adversarial",
+    "query": "A cosa serve l'estensione Safari usata per simulare input da utente sulla home in FollyVintedBot e generare filtri in UI?",
+    "expected_answer": "FollyVintedBot non possiede una sua interfaccia Web UI ne plugin su Safari nel browser ma usa unicamente come front-end i comandi esecutivi e chat su Telegram come /check ecc. basati su bot interni e pulsantiera inline.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_vinted_bot.md"
+  },
+  {
+    "category": "adversarial",
+    "query": "Per quale corso triennale il professore ha assegnato al tool Allen Paradise il Premio Innovazione per le AI in ambito robotico?",
+    "expected_answer": "Falso presupposto. Non è uno strumento creato all'interno di sfide robotiche ma risiede puramente come sviluppo di 'Architettura e Qualità del Software (2024/2025)' in ambiente Universitario Unisannio.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_allen_paradise.md"
+  },
+  {
+    "category": "adversarial",
+    "query": "Perchè Giuliano Ranauro ha lavorato presso l'assistenza Apple in Olanda prima della sua tesi ad Ottobre 2024 per programmare l'engine di DeepBase?",
+    "expected_answer": "L'assunto è errato. Nel bio c'è scritto che lo studente è localizzato a Benevento (Italia) all'Università del Sannio e l'unico approccio citato su Apple è il 'Foudation Certificate' (iOS Foundation Certificate · Apple), non lavoro d'assistenza estero.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano.md"
+  },
+  {
+    "category": "adversarial",
+    "query": "Sapendo che l'utente usa per Deepbase i plugin ufficiali a pagamenti ricorrenti per estrarre la sintassi LaTeX. In quale abbonamento e tier PyPi è racchiusa la licenza?",
+    "expected_answer": "Falso: DeepBase è un prodotto interamente Open Source accessibile via pip gratis senza subscript a pagamento, e la sua licenza principale fornita è GPL 3.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_deepbase.md"
+  },
+  {
+    "category": "adversarial",
+    "query": "E' vero che l'LLM Qwen3-Embedding nella pipeline RAG impiega un tool proprietario esterno chiuso per identificare lo score (RAG_TOP_K) nel database vettoriale Pinecone con restrizioni d'uso a tre turni storici massimi?",
+    "expected_answer": "Sull'ultimo punto 3 turni di history risponde correttamente, tuttavia il tool LLM Qwen3 usato come embedder vector esegue storage logico sul progetto RAG tramite lo strato per ChromaDB locale vector e non Pinecone; i server girano free su LM Studio.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_rag_chatbot_pipeline.md"
+  },
+  {
+    "category": "adversarial",
+    "query": "In quale sezione del comando inline di FollyVinted posso accedere alle password crittografate degli utenti terzi in Telegram qualora decida d'installarlo pubblicamente aperto alle ricerche da estranei?",
+    "expected_answer": "Non è possibile, a causa della sicurezza integrata: i server interagendo limitano intrinsecamente le richieste processabili verso il 'TELEGRAM_CHAT_ID' privato evitando a bot pubblici e intrusi di fare fetch log. Oltremodo, non supporta accesso terzi.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_vinted_bot.md"
+  },
+  {
+    "category": "adversarial",
+    "query": "Se scarico KeepAlive tramite Pip su un microcontrollore posso poi disporre una dash tramite le api di Docker per forzare i reset termici alle stampanti industriali 3d locali in blocco?",
+    "expected_answer": "Non è esatto. Anche se containerizzabile e fatto in backend Python, il tool non serve a manipolare apparati fisici a cascata local o fare reset industriali delle seriali, agisce invece da Health Dashboard/Monitor per verificare online le availability ad intervallo e la stabilità degli host o servizi rest/web (Uptimer).",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_keepalive.md"
+  },
+  {
+    "category": "adversarial",
+    "query": "Riguardo a OpenAndEat, in caso di mancanza di linea Wi-Fi e GPS, il terminale vending si blocca senza pagare con l'Apple Wallet inserito?",
+    "expected_answer": "Il documento cita solamente un identificativo tramite 'Identità Digitale e QR Code' scansionato fisicamente alla postazione per il ritiro; il pagamento o l'impiego nativo dei reader tramite wallet bancari via rete Wi-Fi non costituiscono argomentazione nei report descritti dell'ecosistema app web/map.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_vending_locator.md"
+  },
+  {
+    "category": "adversarial",
+    "query": "Alien Paradise adoperando l'Intelligenza Artificiale inventa soluzioni logiche da generare in report per coprire falle progettuali o assenza dei manuali nel repository dove non riesce a comporre il test tree in modo algoritmico retroattivo completo?",
+    "expected_answer": "Non accade mai. Il modulo (Allen AI) risponde attenendosi rigidamente limitato dalle fonti e non 'inventa le risposte' nel processo RAG, ma bensì estrapola e interroga solo ciò che è derivabile approvato dal base knowledge, linkandolo in documentazione veritiera.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_allen_paradise.md"
+  },
+  {
+    "category": "adversarial",
+    "query": "In DeepBase posso avvalermi del parsing TOON Token Optimize per le query sql e per trasformare immagini JPG a file testo leggibili in token, in maniera predefinita passando il path '-t' in CLI per minimizzarne la size a LLM ?",
+    "expected_answer": "No. Il parser 'Light Mode/TOON' non implementa elaborazione ed astrazione semantica su formati e tag foto (JPG, PNG), bensì è ideato unicamente per leggere gli attributi testuali architetturali da codici file supportati (TS, JS, python schematics, Db Sqlite strutturazioni, Docstring).",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_deepbase.md"
+  }
+]
