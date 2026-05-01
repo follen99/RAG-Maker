@@ -132,13 +132,14 @@ class RAGChatbot:
         answer_text = await self._call_ollama(messages)
         self._update_history(user_query, answer_text)
 
-        seen_urls: set[str] = set()
+        seen_chunks: set[str] = set()
         sources = []
         for c in ctx_chunks:
-            if c.source_url and c.source_url not in seen_urls:
-                seen_urls.add(c.source_url)
+            chunk_id = getattr(c, "chunk_id", "unknown")
+            if chunk_id not in seen_chunks:
+                seen_chunks.add(chunk_id)
                 sources.append({
-                    "title": c.title or "Documento",
+                    "title": c.title or chunk_id,
                     "url":   c.source_url,
                     "score": round(c.score * 100, 1),
                     "text":  getattr(c, "text", ""),
