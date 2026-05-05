@@ -16,6 +16,7 @@ import argparse
 import sys
 import os
 import logging
+import time
 from typing import Any
 from urllib.parse import urlparse
 
@@ -101,6 +102,14 @@ class ThinkingRequest(BaseModel):
 
 class SystemUpdateRequest(BaseModel):
     updates: dict[str, Any]
+
+
+class OpenAIChatRequest(BaseModel):
+    model: str | None = None
+    messages: list[dict[str, Any]]
+    stream: bool | None = False
+    temperature: float | None = None
+    max_tokens: int | None = None
 
 
 # ── Endpoint ──────────────────────────────────────────────────────────────────
@@ -210,6 +219,13 @@ def _ollama_base_url() -> str:
     return f"{parsed.scheme}://{parsed.netloc}"
 
 
+def _extract_last_user_message(messages: list[dict[str, Any]]) -> str:
+    for msg in reversed(messages):
+        if msg.get("role") == "user" and isinstance(msg.get("content"), str):
+            return msg["content"].strip()
+    return ""
+
+
 async def _fetch_ollama_models() -> list[str]:
     base_url = _ollama_base_url().rstrip("/")
     tags_url = f"{base_url}/api/tags"
@@ -279,6 +295,38 @@ async def system_update(req: SystemUpdateRequest) -> dict:
         "applied": applied,
         "soft_restarted": True,
         "items": _system_info_items(model_options),
+    }
+
+
+@app.post("/v1/chat/completions")
+async def openai_chat_completions(req: OpenAIChatRequest) -> dict:
+    if req.stream:
+        raise HTTPException(status_code=400, detail="Streaming non supportato")
+
+    user_message = _extract_last_user_message(req.messages)
+    if not user_message:
+        raise HTTPException(status_code=400, detail="Nessun messaggio utente valido")
+
+    try:
+        answer_text = await get_chatbot().answer(user_message)
+    except Exception as exc:
+        logger.exception("Errore durante openai_chat_completions")
+        raise HTTPException(status_code=500, detail=str(exc))
+
+    created_ts = int(time.time())
+    return {
+        "id": f"chatcmpl-{created_ts}",
+        "object": "chat.completion",
+        "created": created_ts,
+        "model": req.model or config.OLLAMA_MODEL,
+        "choices": [
+            {
+                "index": 0,
+                "message": {"role": "assistant", "content": answer_text},
+                "finish_reason": "stop",
+            }
+        ],
+        "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
     }
 
 
