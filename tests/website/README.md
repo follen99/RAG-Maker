@@ -6,11 +6,14 @@ in particolare per sistemi RAG (Retrieval Augmented Generation).
 ## 📋 Ground Truth - Cosa Contiene Questo Sito
 
 ### Pagine Web (8 totali)
-1. **index.html** - Homepage con contenuti dinamici
-2. **tech/stack.html** - Stack tecnologico (Livello 2)
-3. **tech/api.html** - Documentazione API (Livello 2)
-4. **resources/blog.html** - Blog tecnico (Livello 2)
-5. **resources/webinars.html** - Webinar passati (Livello 2)
+1. **index.html** - Homepage con contenuti dinamici, accordion, tab, lazy loading, tabelle, modal
+2. **company/pricing.html** - Listino prezzi con toggle fatturazione (Livello 2)
+3. **company/careers.html** - Offerte di lavoro con lazy loading (Livello 2)
+4. **company/case-studies.html** - Casi di successo con filtri dinamici (Livello 2)
+5. **tech/stack.html** - Stack tecnologico (Livello 2)
+6. **tech/api.html** - Documentazione API (Livello 2)
+7. **resources/blog.html** - Blog tecnico con tabelle dati (Livello 2)
+8. **resources/webinars.html** - Webinar passati (Livello 2)
 
 ### Documenti PDF (5 totali)
 1. `whitepaper-ai-2024.pdf` - Whitepaper 24 pagine

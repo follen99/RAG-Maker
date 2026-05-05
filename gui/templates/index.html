@@ -48,6 +48,10 @@
     header .status-dot.error   { background: var(--red);   box-shadow: 0 0 6px var(--red); }
     @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
     header .status-label { font-size: 11px; color: var(--text-dim); }
+    header .header-spacer { flex: 1; }
+    header .header-actions { display: flex; align-items: center; gap: 8px; }
+    .header-btn { background: var(--bg-card); border: 1px solid var(--border); color: var(--text-dim); padding: 6px 10px; border-radius: 4px; font-family: var(--mono); font-size: 11px; cursor: pointer; transition: all 0.15s; }
+    .header-btn:hover { border-color: var(--border-lit); color: #fff; background: var(--bg-hover); }
 
     .main { display: grid; grid-template-columns: 340px 1fr; overflow: hidden; }
 
@@ -85,6 +89,7 @@
     .btn-danger { background: var(--red-dim); border-color: var(--red); color: #fecaca; }
     .btn-danger:hover { background: #761b18; color: #fff; }
     .btn-sm { padding: 5px 10px; font-size: 11px; margin-bottom: 0; width: auto; }
+    .btn-inline { width: auto; margin-bottom: 0; }
 
     /* Content / tabs */
     .content { display: flex; flex-direction: column; overflow: hidden; }
@@ -182,6 +187,17 @@
     .modal-close { background: none; border: none; color: var(--text-dim); cursor: pointer; font-size: 18px; flex-shrink: 0; }
     .modal-close:hover { color: var(--text); }
     .modal-body { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
+
+    /* System info modal */
+    .info-modal { background: var(--bg-panel); border: 1px solid var(--border-lit); border-radius: 6px; width: 760px; max-width: 96vw; height: 78vh; display: flex; flex-direction: column; overflow: hidden; }
+    .info-body { flex: 1; overflow-y: auto; padding: 18px 20px; }
+    .info-list { display: flex; flex-direction: column; gap: 10px; }
+    .info-row { display: grid; grid-template-columns: 160px 1fr auto auto; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-card); }
+    .info-label { font-size: 11px; color: var(--text-dim); }
+    .info-value { font-size: 12px; color: var(--text); word-break: break-all; }
+    .info-row input, .info-row select { margin-bottom: 0; }
+    .info-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 20px; border-top: 1px solid var(--border); background: var(--bg-panel); font-size: 11px; color: var(--text-dim); }
+    .info-status { min-height: 16px; }
 
     /* Markdown rendered */
     .modal-md-rendered { overflow-y: auto; padding: 20px 28px; flex: 1; }
@@ -398,6 +414,10 @@
     <div class="logo">RAG<span>Pipeline</span></div>
     <div class="status-dot" id="statusDot"></div>
     <div class="status-label" id="statusLabel">inattivo</div>
+    <div class="header-spacer"></div>
+    <div class="header-actions">
+      <button class="header-btn" id="btnSystemInfo" onclick="openSystemInfoModal()" title="Info sistema">ℹ Info</button>
+    </div>
   </header>
 
   <div class="main">
@@ -550,6 +570,24 @@
   </div>
 </div>
 
+<!-- Modal info sistema -->
+<div class="modal-overlay" id="systemInfoModal" onclick="closeSystemInfoModal(event)">
+  <div class="info-modal">
+    <div class="modal-header">
+      <div class="modal-title">Info sistema</div>
+      <div class="modal-header-actions">
+        <button class="modal-mode-btn" onclick="refreshSystemInfo()">↻ Ricarica</button>
+      </div>
+      <button class="modal-close" onclick="closeSystemInfoModal()">✕</button>
+    </div>
+    <div class="info-body" id="systemInfoBody"></div>
+    <div class="info-footer">
+      <span class="info-status" id="systemInfoStatus">Pronto</span>
+      <button class="btn btn-sm btn-inline" onclick="applyAllSystemUpdates()">Applica modifiche</button>
+    </div>
+  </div>
+</div>
+
 <!-- Tooltip per site map (HTML div) -->
 <div id="siteMapTooltip" class="site-map-tooltip" style="display:none" onmouseenter="if(tooltipHideTimeout) { clearTimeout(tooltipHideTimeout); tooltipHideTimeout = null; }" onmouseleave="scheduleTooltipHide()">
   <div class="tooltip-url-text" id="tooltipUrlText"></div>
@@ -576,6 +614,8 @@ let chatBoundUrl            = '';
 let chatBoundDomain         = '';
 let chatTransitionInProgress = false;
 let chatLogCursor           = 0;
+let systemInfoCache         = [];
+let systemInfoDirtyKeys     = new Set();
 
 // Stato del modal corrente
 let modal = { filename: '', content: '', isDirty: false, mode: 'view' };
@@ -617,6 +657,196 @@ function isOverwrite()  { return document.getElementById('overwrite').checked; }
 function isInteractiveCrawl() { return document.getElementById('interactiveCrawl').checked; }
 function getMaxDepth()  { return parseInt(document.getElementById('maxDepth').value) || 3; }
 function toggleCheck(id) { const el = document.getElementById(id); el.checked = !el.checked; updateAll(); }
+
+function setSystemInfoStatus(message, isError = false) {
+  const el = document.getElementById('systemInfoStatus');
+  if (!el) return;
+  el.textContent = message;
+  el.style.color = isError ? 'var(--red)' : 'var(--text-dim)';
+}
+
+async function readJsonResponse(response) {
+  const text = await response.text();
+  if (!text) return {};
+  try {
+    return JSON.parse(text);
+  } catch (e) {
+    return { detail: text };
+  }
+}
+
+function openSystemInfoModal() {
+  const modalEl = document.getElementById('systemInfoModal');
+  if (!modalEl) return;
+  modalEl.classList.add('open');
+  refreshSystemInfo();
+}
+
+function closeSystemInfoModal(e) {
+  if (e && e.target !== document.getElementById('systemInfoModal')) return;
+  const modalEl = document.getElementById('systemInfoModal');
+  if (!modalEl) return;
+  modalEl.classList.remove('open');
+}
+
+async function refreshSystemInfo() {
+  const body = document.getElementById('systemInfoBody');
+  if (!body) return;
+  body.innerHTML = '<div class="empty-state"><div class="icon"><span class="spinner"></span></div><div class="msg">Caricamento info...</div></div>';
+  setSystemInfoStatus('Caricamento...', false);
+
+  try {
+    const r = await fetch(CHAT_API_BASE + '/system-info');
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const data = await r.json();
+    systemInfoCache = Array.isArray(data.items) ? data.items : [];
+    systemInfoDirtyKeys.clear();
+    renderSystemInfo(systemInfoCache);
+    setSystemInfoStatus('Pronto', false);
+  } catch (e) {
+    body.innerHTML = '<div class="empty-state"><div class="icon">⚠️</div><div class="msg">Impossibile leggere le info di sistema. Avvia il server chat.</div></div>';
+    setSystemInfoStatus('Errore di caricamento', true);
+  }
+}
+
+function renderSystemInfo(items) {
+  const body = document.getElementById('systemInfoBody');
+  if (!body) return;
+  if (!items || !items.length) {
+    body.innerHTML = '<div class="empty-state"><div class="icon">ℹ️</div><div class="msg">Nessuna info disponibile</div></div>';
+    return;
+  }
+
+  const rows = items.map(item => {
+    const key = esc(item.key);
+    const label = esc(item.label);
+    const value = item.value === null || item.value === undefined ? '' : item.value;
+    const valueText = esc(value);
+    const editable = Boolean(item.editable);
+    const inputType = item.input_type || 'text';
+    let valueHtml = `<div class="info-value" data-role="value" data-type="${esc(inputType)}">${valueText}</div>`;
+
+    if (editable) {
+      const options = Array.isArray(item.options) ? item.options : [];
+      if (options.length > 0) {
+        const normalized = options.slice();
+        if (value && !normalized.includes(value)) normalized.unshift(value);
+        const optionHtml = normalized.map(opt => {
+          const optText = esc(opt);
+          const selected = opt === value ? 'selected' : '';
+          return `<option value="${optText}" ${selected}>${optText}</option>`;
+        }).join('');
+        valueHtml = `<select data-role="value" data-type="text" onchange="markSystemInfoDirty('${key}')">${optionHtml}</select>`;
+      } else if (inputType === 'bool') {
+        const checked = value ? 'checked' : '';
+        valueHtml = `<label class="toggle" style="margin:0" onclick="event.stopPropagation()">
+            <input type="checkbox" data-role="value" data-type="bool" ${checked} onchange="markSystemInfoDirty('${key}')">
+            <span class="toggle-track"></span>
+          </label>`;
+      } else if (inputType === 'number') {
+        valueHtml = `<input type="number" data-role="value" data-type="number" value="${valueText}" oninput="markSystemInfoDirty('${key}')">`;
+      } else {
+        valueHtml = `<input type="text" data-role="value" data-type="text" value="${valueText}" oninput="markSystemInfoDirty('${key}')">`;
+      }
+    }
+
+    const applyDisabled = editable && !systemInfoDirtyKeys.has(item.key) ? 'disabled' : '';
+    const applyBtn = editable ? `<button class="btn btn-sm btn-inline" data-role="apply" ${applyDisabled} onclick="applySystemUpdate('${key}')">Applica</button>` : '<span></span>';
+
+    return `<div class="info-row" data-key="${key}">
+        <div class="info-label">${label}</div>
+        ${valueHtml}
+        <button class="btn btn-sm btn-inline" onclick="copySystemInfoValue('${key}')">Copia</button>
+        ${applyBtn}
+      </div>`;
+  }).join('');
+
+  body.innerHTML = `<div class="info-list">${rows}</div>`;
+}
+
+function markSystemInfoDirty(key) {
+  systemInfoDirtyKeys.add(key);
+  const row = document.querySelector(`.info-row[data-key="${CSS.escape(key)}"]`);
+  if (row) {
+    const btn = row.querySelector('[data-role="apply"]');
+    if (btn) btn.disabled = false;
+  }
+  setSystemInfoStatus('Modifiche in sospeso', false);
+}
+
+function getSystemInfoValue(key) {
+  const row = document.querySelector(`.info-row[data-key="${CSS.escape(key)}"]`);
+  if (!row) return null;
+  const input = row.querySelector('[data-role="value"]');
+  if (!input) return null;
+  const type = input.dataset.type || 'text';
+  if (type === 'bool') return input.checked;
+  if (type === 'number') {
+    const n = parseInt(input.value, 10);
+    return Number.isNaN(n) ? input.value : n;
+  }
+  return input.value;
+}
+
+async function applySystemUpdate(key) {
+  const value = getSystemInfoValue(key);
+  if (value === null) return;
+  setSystemInfoStatus('Applicazione in corso...', false);
+
+  try {
+    const r = await fetch(CHAT_API_BASE + '/system-update', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ updates: { [key]: value } }),
+    });
+    const data = await readJsonResponse(r);
+    if (!r.ok) throw new Error(data?.detail || `HTTP ${r.status}`);
+    systemInfoCache = Array.isArray(data.items) ? data.items : systemInfoCache;
+    systemInfoDirtyKeys.delete(key);
+    renderSystemInfo(systemInfoCache);
+    setSystemInfoStatus('Aggiornato con successo', false);
+  } catch (e) {
+    setSystemInfoStatus('Errore: ' + e.message, true);
+  }
+}
+
+async function applyAllSystemUpdates() {
+  if (systemInfoDirtyKeys.size === 0) {
+    setSystemInfoStatus('Nessuna modifica da applicare', false);
+    return;
+  }
+  const updates = {};
+  systemInfoDirtyKeys.forEach((key) => {
+    updates[key] = getSystemInfoValue(key);
+  });
+  setSystemInfoStatus('Applicazione modifiche...', false);
+
+  try {
+    const r = await fetch(CHAT_API_BASE + '/system-update', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ updates }),
+    });
+    const data = await readJsonResponse(r);
+    if (!r.ok) throw new Error(data?.detail || `HTTP ${r.status}`);
+    systemInfoCache = Array.isArray(data.items) ? data.items : systemInfoCache;
+    systemInfoDirtyKeys.clear();
+    renderSystemInfo(systemInfoCache);
+    setSystemInfoStatus('Aggiornato con successo', false);
+  } catch (e) {
+    setSystemInfoStatus('Errore: ' + e.message, true);
+  }
+}
+
+function copySystemInfoValue(key) {
+  const value = getSystemInfoValue(key);
+  if (value === null || value === undefined) return;
+  navigator.clipboard.writeText(String(value)).then(() => {
+    setSystemInfoStatus('Copiato negli appunti', false);
+  }).catch(() => {
+    setSystemInfoStatus('Errore copia negli appunti', true);
+  });
+}
 
 function getDeleteSelectionCount() {
   return deleteSet.size;

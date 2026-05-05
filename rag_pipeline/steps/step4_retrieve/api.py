@@ -16,8 +16,11 @@ import argparse
 import sys
 import os
 import logging
+from typing import Any
+from urllib.parse import urlparse
 
 import uvicorn
+import httpx
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
@@ -27,6 +30,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 
 from steps.step4_retrieve.chatbot import RAGChatbot
 from steps.step4_retrieve.commands import get as get_command
+import config
 
 logger = logging.getLogger(__name__)
 
@@ -43,12 +47,14 @@ app.add_middleware(
 
 # Istanza globale del chatbot (inizializzata all'avvio tramite lifespan o CLI)
 _chatbot: RAGChatbot | None = None
+_sitemap_url: str | None = None
 
 
 def init_chatbot(sitemap_url: str) -> None:
     """Inizializza il chatbot globale. Chiamata all'avvio del server."""
-    global _chatbot
+    global _chatbot, _sitemap_url
     logger.info(f"Inizializzazione RAGChatbot per: {sitemap_url}")
+    _sitemap_url = sitemap_url
     _chatbot = RAGChatbot(sitemap_url)
 
 
@@ -56,6 +62,13 @@ def get_chatbot() -> RAGChatbot:
     if _chatbot is None:
         raise RuntimeError("Chatbot non inizializzato. Chiama init_chatbot() prima di avviare il server.")
     return _chatbot
+
+
+def _soft_restart_chatbot() -> None:
+    if not _sitemap_url:
+        raise RuntimeError("Impossibile riavviare il chatbot: sitemap_url mancante")
+    logger.info("Soft-restart RAGChatbot in corso...")
+    init_chatbot(_sitemap_url)
 
 
 # ── Schemi ────────────────────────────────────────────────────────────────────
@@ -84,6 +97,10 @@ class StatusResponse(BaseModel):
 
 class ThinkingRequest(BaseModel):
     enabled: bool
+
+
+class SystemUpdateRequest(BaseModel):
+    updates: dict[str, Any]
 
 
 # ── Endpoint ──────────────────────────────────────────────────────────────────
@@ -117,6 +134,152 @@ async def status() -> StatusResponse:
     chatbot = get_chatbot()
     info    = chatbot.retriever.info()
     return StatusResponse(status="ok", info=info, thinking=chatbot.thinking)
+
+
+def _system_info_items(model_options: list[str] | None = None) -> list[dict[str, Any]]:
+    fields = [
+        {
+            "key": "ollama_model",
+            "label": "LLM model",
+            "attr": "OLLAMA_MODEL",
+            "editable": True,
+            "input_type": "text",
+            "options": model_options or [],
+        },
+        {
+            "key": "ollama_url",
+            "label": "URL Ollama",
+            "attr": "OLLAMA_URL",
+            "editable": True,
+            "input_type": "text",
+        },
+        {
+            "key": "embedding_model",
+            "label": "Embedding model",
+            "attr": "EMBEDDING_MODEL",
+            "editable": False,
+            "input_type": "text",
+        },
+        {
+            "key": "rag_top_k",
+            "label": "RAG top-k",
+            "attr": "RAG_TOP_K",
+            "editable": True,
+            "input_type": "number",
+        },
+        {
+            "key": "rag_thinking",
+            "label": "Thinking mode",
+            "attr": "RAG_THINKING",
+            "editable": True,
+            "input_type": "bool",
+        },
+    ]
+
+    items: list[dict[str, Any]] = []
+    for field in fields:
+        value = getattr(config, field["attr"])
+        items.append({
+            "key": field["key"],
+            "label": field["label"],
+            "value": value,
+            "editable": field["editable"],
+            "input_type": field["input_type"],
+            "options": field.get("options", []),
+            "attr": field["attr"],
+        })
+    return items
+
+
+def _coerce_value(value: Any, input_type: str) -> Any:
+    if input_type == "number":
+        if isinstance(value, (int, float)):
+            return int(value)
+        return int(str(value).strip())
+    if input_type == "bool":
+        if isinstance(value, bool):
+            return value
+        return str(value).strip().lower() in {"1", "true", "yes", "on"}
+    return str(value)
+
+
+def _ollama_base_url() -> str:
+    parsed = urlparse(config.OLLAMA_URL)
+    if not parsed.scheme or not parsed.netloc:
+        return "http://localhost:11434"
+    return f"{parsed.scheme}://{parsed.netloc}"
+
+
+async def _fetch_ollama_models() -> list[str]:
+    base_url = _ollama_base_url().rstrip("/")
+    tags_url = f"{base_url}/api/tags"
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            resp = await client.get(tags_url)
+            if resp.status_code != 200:
+                return []
+            data = resp.json()
+    except Exception:
+        return []
+
+    models = data.get("models") if isinstance(data, dict) else None
+    if not isinstance(models, list):
+        return []
+    names = [m.get("name") for m in models if isinstance(m, dict) and m.get("name")]
+    return sorted(set(_filter_ollama_models(names)))
+
+
+def _filter_ollama_models(model_names: list[str]) -> list[str]:
+    filtered: list[str] = []
+    for name in model_names:
+        lowered = name.lower()
+        if "embed" in lowered or "embedding" in lowered:
+            continue
+        filtered.append(name)
+    return filtered
+
+
+@app.get("/api/system-info")
+async def system_info() -> dict:
+    model_options = await _fetch_ollama_models()
+    return {"items": _system_info_items(model_options)}
+
+
+@app.post("/api/system-update")
+async def system_update(req: SystemUpdateRequest) -> dict:
+    if not req.updates:
+        raise HTTPException(status_code=400, detail="Nessun aggiornamento fornito")
+
+    field_map = {item["key"]: item for item in _system_info_items()}
+    applied: dict[str, Any] = {}
+
+    for key, raw_value in req.updates.items():
+        if key not in field_map:
+            raise HTTPException(status_code=400, detail=f"Chiave non supportata: {key}")
+        meta = field_map[key]
+        if not meta["editable"]:
+            raise HTTPException(status_code=400, detail=f"Chiave non modificabile: {key}")
+        try:
+            value = _coerce_value(raw_value, meta["input_type"])
+        except Exception:
+            raise HTTPException(status_code=400, detail=f"Valore non valido per {key}")
+        setattr(config, meta["attr"], value)
+        applied[key] = value
+
+    # Soft-restart per applicare i cambi in modo coerente
+    try:
+        _soft_restart_chatbot()
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc))
+    model_options = await _fetch_ollama_models()
+    return {
+        "status": "ok",
+        "applied": applied,
+        "soft_restarted": True,
+        "items": _system_info_items(model_options),
+    }
 
 
 # ── Entrypoint standalone ──────────────────────────────────────────────────────
