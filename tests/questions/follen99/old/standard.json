@@ -1,0 +1,122 @@
+[
+  {
+    "category": "standard",
+    "query": "Cosa è e a che serve il progetto Allen Paradise?",
+    "expected_answer": "È un ecosistema di Architectural Knowledge Management (AKM) che usa l'Intelligenza Artificiale (RAG) per trasformare documentazione ADR passiva in un assistente attivo e interrogabile, contrastando l'Amnesia Architetturale.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_allen_paradise.md"
+  },
+  {
+    "category": "standard",
+    "query": "Come funziona il sistema di notifica di FollyVintedBot?",
+    "expected_answer": "Controlla l'API di Vinted ogni 4-5 minuti, usa l'intelligenza artificiale per analizzare il prodotto (se è un affare vero scartando spam) e poi invia una notifica su Telegram con un margine stimato del bene.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_vinted_bot.md"
+  },
+  {
+    "category": "standard",
+    "query": "Quale problema cerca di risolvere DeepBase?",
+    "expected_answer": "AIuta a inserire il codice sorgente o il contesto di un intero progetto come input per i Language Model (LLM) estraendo la struttura del file system e sintetizzandola per minimizzare i token usati.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_deepbase.md"
+  },
+  {
+    "category": "standard",
+    "query": "Quali sono i quattro step principali eseguiti dalla RAG Pipeline?",
+    "expected_answer": "1. Scraping e Crawling del sito. 2. Pulizia, Normalizzazione ed Estrazione con LLM. 3. Embedding e Database Vettoriale. 4. Retrieval e chatbot RAG per interagire con l'utente.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_rag_chatbot_pipeline.md"
+  },
+  {
+    "category": "standard",
+    "query": "Cosa offre l'interfaccia di amministrazione (Admin Panel) di OpenAndEat?",
+    "expected_answer": "Permette agli admin di gestire il catalogo dei piatti, configurare distributori sulla mappa, monitorarne lo stato e aggiornare o rifornire l'inventario e lo stock in tempo reale con tasti '+' e '-'.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_vending_locator.md"
+  },
+  {
+    "category": "standard",
+    "query": "Cosa si trova nel repository Appunti Universitari?",
+    "expected_answer": "Una raccolta gratuita di appunti e materiale di studio per i vari corsi di Ingegneria Informatica della Triennale e Magistrale all'Università degli Studi del Sannio.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_appunti.md"
+  },
+  {
+    "category": "standard",
+    "query": "A cosa serve l'algoritmo SZZ in Allen Paradise?",
+    "expected_answer": "Viene utilizzato dal Centro Analisi per identificare l'origine dei bug, collegando i commit di correzione a quelli in cui è stato introdotto il difetto inizialmente.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_allen_paradise.md"
+  },
+  {
+    "category": "standard",
+    "query": "Qual è l'obiettivo del tool KeepAlive?",
+    "expected_answer": "Monitorare in background la disponibilità e la salute di server web o host remoti, offrendo una dashboard che mostra i tempi di risposta (uptime tracking).",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_keepalive.md"
+  },
+  {
+    "category": "standard",
+    "query": "Quali linguaggi sono supportati nativamente dal parser di DeepBase?",
+    "expected_answer": "Python, JavaScript, TypeScript, React (JSX/TSX), Markdown, JSON e LaTeX (oltre al database SQLite).",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_deepbase.md"
+  },
+  {
+    "category": "standard",
+    "query": "Come fa OpenAndEat a rendere il ritiro dal distributore fisico un processo istantaneo?",
+    "expected_answer": "Implementa un QR Code integrato nell'app legato al profilo utente, che permette l'identificazione veloce in loco alla macchina.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_vending_locator.md"
+  },
+  {
+    "category": "standard",
+    "query": "Perché FollyVintedBot è in grado di capire il valore di mercato degli articoli così efficacemente?",
+    "expected_answer": "Costruisce nel tempo un database vettoriale usando l'AI per confrontare i prezzi di articoli con DNA del prodotto simile (modello esatto, difetti, tipo processore) e non semplici corrispondenze testuali per titoli.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_vinted_bot.md"
+  },
+  {
+    "category": "standard",
+    "query": "In quale Step della RAG Pipeline si utilizzano i modelli LLM, e cosa fanno in quello step limitato?",
+    "expected_answer": "Nel Step 2 per la 'Pulizia LLM': l'LLM elimina i rumori residui HTML dal testo estrato e riformatta il contenuto in markdown preservando la logica tramite 'SmartChunker'.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_rag_chatbot_pipeline.md"
+  },
+  {
+    "category": "standard",
+    "query": "Cosa è la 'Light Mode' implementata da DeepBase?",
+    "expected_answer": "È una modalità ottimizzata per l'uso minimale dei token in cui estrapola e include solo le firme di metodi, funzioni o classi colte dai file sorgenti assieme ai commenti principali e basta.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_deepbase.md"
+  },
+  {
+    "category": "standard",
+    "query": "È possibile con FollyVintedBot analizzare il prezzo corretto se trovo un annuncio senza fargli scansione autonoma?",
+    "expected_answer": "Sì, usando la funzionalità del comando '/check' su Telegram per stimare subito il valore di mercato.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_vinted_bot.md"
+  },
+  {
+    "category": "standard",
+    "query": "Come fa Alien Paradise a generare aggiornamenti e bozze della documentazione ADR quando un programmatore altera il codice?",
+    "expected_answer": "Usa una integrazione Sincronizzata CI/CD su Github Actions che crea bozze per documentare istantaneamente ad ogni variazione architetturale rilevante o commit ai file del progetto.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_allen_paradise.md"
+  },
+  {
+    "category": "standard",
+    "query": "In ambito di studio magistrale presente in Appunti Universitari, la materia dove l'Ingegneria di Rete necessita fondamenti basici su cui è incentrata la progettazione, come si intitola il corso primario magistrale citato che è basato sulla connettività informatica?",
+    "expected_answer": "Probabilmente Programmazione Sistemi in Rete, un corso condiviso spesso nella sezione ma menzionato assieme a Misure Sulle Reti.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_appunti.md"
+  },
+  {
+    "category": "standard",
+    "query": "Cosa contiene il file 'pipeline_registry.py' implementato nella RAG Pipeline tra lo step 2 e 3?",
+    "expected_answer": "Un database SQLite contenente il registro core delle estrazioni (tabella files) e tabulazione dei Chunk (tabella chunks) per consentire checkpoint ed embedding incrementale sicuro dai crash o sovrascritture parziali.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_rag_chatbot_pipeline.md"
+  },
+  {
+    "category": "standard",
+    "query": "Chi può usare teoricamente i comandi interattivi per cercare vendite su FollyVintedBot?",
+    "expected_answer": "Il bot è uno strumento privato di uso personale, strettamente limitato all'amministratore che lo instanzia usando l'ID univoco TELEGRAM_CHAT_ID della propria sessione.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_vinted_bot.md"
+  },
+  {
+    "category": "standard",
+    "query": "FollyVintedBot valuta anche il costo di spedizione prima di dare uno score del margine o no?",
+    "expected_answer": "Il bot stima il 'margine reale' tenendo di conto del prezzo e della 'service fee' extra applicata da Vinted (circa 7%), e da quelle ne crea il costo finale reale per il compratore limitrofo.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_vinted_bot.md"
+  },
+  {
+    "category": "standard",
+    "query": "Quale ruolo svolge la classe MetadataEnricher descritta per la RAG Pipeline, per preparare l'inserimento dei file nei Vector DB?",
+    "expected_answer": "Genera metadati e prefissi e li inserisce all'interno di ogni testo dei frammenti e salva il lavoro sul file del registro unificato, permettendo all'embedding di mantenere contesto parentale.",
+    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_rag_chatbot_pipeline.md"
+  }
+]

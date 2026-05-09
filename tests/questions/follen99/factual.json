@@ -1,122 +1,122 @@
 [
   {
     "category": "factual",
-    "query": "Quale modello LLM viene utilizzato in modo predefinito dalla RAG Pipeline per la generazione del testo?",
-    "expected_answer": "Qwen2.5-0.8B",
-    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_rag_chatbot_pipeline.md"
+    "expected_answer": "1.8.0",
+    "query": "Qual è l'ultimo numero di versione di DeepBase riportato nel changelog?",
+    "source_file": "ranauro_giuliano_projects_deepbase.md"
   },
   {
     "category": "factual",
-    "query": "In Allen Paradise, quale database viene utilizzato per la ricerca semantica?",
-    "expected_answer": "MongoDB Atlas",
-    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_allen_paradise.md"
+    "expected_answer": "2024-02-12",
+    "query": "In quale data è stata pubblicata la versione 1.8.0 di DeepBase?",
+    "source_file": "ranauro_giuliano_projects_deepbase.md"
   },
   {
     "category": "factual",
-    "query": "Sotto quale licenza è rilasciato il progetto DeepBase?",
-    "expected_answer": "GPL 3",
-    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_deepbase.md"
+    "expected_answer": "Python 3.8+",
+    "query": "Quale versione minima di Python è richiesta per eseguire DeepBase?",
+    "source_file": "ranauro_giuliano_projects_deepbase.md"
   },
   {
     "category": "factual",
-    "query": "Quali due framework o librerie sono utilizzati in KeepAlive per la schedulazione dei task?",
-    "expected_answer": "Flask e APScheduler",
-    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_keepalive.md"
+    "expected_answer": "1024",
+    "query": "Qual è la dimensione dei vettori di embedding generati dal modello Qwen3-Embedding-0.6B?",
+    "source_file": "ranauro_giuliano_projects_rag_chatbot_pipeline.md"
   },
   {
     "category": "factual",
-    "query": "Quale modello AI viene utilizzato da FollyVintedBot per l'analisi visiva degli annunci?",
-    "expected_answer": "Gemma 3 27B Vision",
-    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_vinted_bot.md"
+    "expected_answer": "8",
+    "query": "Qual è il valore della costante RAG_TOP_K nella configurazione della RAG pipeline?",
+    "source_file": "ranauro_giuliano_projects_rag_chatbot_pipeline.md"
   },
   {
     "category": "factual",
-    "query": "Quante query al massimo vengono passate come contesto nell'LLM per la RAG Pipeline (parametro RAG_MAX_CTX_CHUNKS)?",
     "expected_answer": "4",
-    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_rag_chatbot_pipeline.md"
+    "query": "Quanti chunk vengono effettivamente utilizzati come contesto (RAG_MAX_CTX_CHUNKS) nella RAG pipeline?",
+    "source_file": "ranauro_giuliano_projects_rag_chatbot_pipeline.md"
   },
   {
     "category": "factual",
-    "query": "In quale università sta studiando o ha studiato l'autore dei progetti (Giuliano Ranauro)?",
-    "expected_answer": "Università degli Studi del Sannio",
-    "source_file": "https___follen99_github_io_ranauro_giuliano.md"
+    "expected_answer": "0.25",
+    "query": "Qual è la soglia di similarità (RAG_SCORE_THRESHOLD) sotto la quale un chunk viene scartato nella RAG pipeline?",
+    "source_file": "ranauro_giuliano_projects_rag_chatbot_pipeline.md"
   },
   {
     "category": "factual",
-    "query": "Cosa significa la sigla 'ADR' nel progetto Allen Paradise?",
-    "expected_answer": "Architecture Decision Records",
-    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_allen_paradise.md"
+    "expected_answer": "ogni 4-5 minuti",
+    "query": "Con quale frequenza FollyVintedBot controlla la presenza di nuovi annunci su Vinted?",
+    "source_file": "ranauro_giuliano_projects_vinted_bot.md"
   },
   {
     "category": "factual",
-    "query": "Quale algoritmo viene usato in Allen Paradise per analizzare lo storico dei commit e identificare decisioni passate?",
-    "expected_answer": "Algoritmo SAS",
-    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_allen_paradise.md"
+    "expected_answer": "circa 7%",
+    "query": "Quale percentuale di commissione applicata da Vinted viene inclusa nel calcolo del margine reale da FollyVintedBot?",
+    "source_file": "ranauro_giuliano_projects_vinted_bot.md"
   },
   {
     "category": "factual",
-    "query": "Quale database vettoriale viene impiegato nel progetto FollyVintedBot?",
-    "expected_answer": "ChromaDB",
-    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_vinted_bot.md"
+    "expected_answer": "da 0 a 100",
+    "query": "Su quale intervallo di valori è espresso lo 'score affare' in FollyVintedBot?",
+    "source_file": "ranauro_giuliano_projects_vinted_bot.md"
   },
   {
     "category": "factual",
-    "query": "In OpenAndEat, in base a quali metodi di preparazione vengono indicati i tempi di cottura per ogni piatto?",
-    "expected_answer": "Microonde, Forno e Padella",
-    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_vending_locator.md"
+    "expected_answer": "5000",
+    "query": "Su quale porta TCP è accessibile l'applicazione KeepAlive dopo l'avvio con Docker?",
+    "source_file": "ranauro_giuliano_projects_keepalive.md"
   },
   {
     "category": "factual",
-    "query": "Che tipo di tool è DeepBase (es. web app, CLI, GUI)?",
-    "expected_answer": "DeepBase è un tool CLI",
-    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_deepbase.md"
+    "expected_answer": "ottobre 2024",
+    "query": "In che mese e anno Giuliano Ranauro ha conseguito la laurea triennale?",
+    "source_file": "ranauro_giuliano.md"
   },
   {
     "category": "factual",
-    "query": "In DeepBase, come si chiama la modalità che estrae schemi semantici (classi, firme, docstring) per risparmiare token?",
-    "expected_answer": "TOON (Token Optimization)",
-    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_deepbase.md"
+    "expected_answer": "Evoluzione e Qualità del Software",
+    "query": "Qual è il nome esatto del corso universitario per cui è stato sviluppato il progetto Allen Paradise?",
+    "source_file": "ranauro_giuliano_projects_allen_paradise.md"
   },
   {
     "category": "factual",
-    "query": "A cosa serve il comando /audit nel progetto FollyVintedBot?",
-    "expected_answer": "Genera un report HTML interattivo del database con clustering degli annunci",
-    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_vinted_bot.md"
+    "expected_answer": "2024/2025",
+    "query": "A quale anno accademico è associato il progetto Allen Paradise?",
+    "source_file": "ranauro_giuliano_projects_allen_paradise.md"
   },
   {
     "category": "factual",
-    "query": "Qual è il limite di default per MAX_INPUT_TOKENS nella configurazione della RAG Pipeline?",
+    "expected_answer": "2048",
+    "query": "Qual è la dimensione in token prevista per ogni singolo chunk (CHUNK_SIZE_TOKENS) nella RAG pipeline?",
+    "source_file": "ranauro_giuliano_projects_rag_chatbot_pipeline.md"
+  },
+  {
+    "category": "factual",
     "expected_answer": "6000",
-    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_rag_chatbot_pipeline.md"
+    "query": "Qual è il valore massimo in token che il modello può ricevere in input (MAX_INPUT_TOKENS) nella RAG pipeline?",
+    "source_file": "ranauro_giuliano_projects_rag_chatbot_pipeline.md"
   },
   {
     "category": "factual",
-    "query": "In DeepBase, in quale formato di file si possono definire configurazioni come directory da ignorare?",
+    "expected_answer": "/autoscan",
+    "query": "Quale comando Telegram si usa per attivare o disattivare la scansione automatica in FollyVintedBot?",
+    "source_file": "ranauro_giuliano_projects_vinted_bot.md"
+  },
+  {
+    "category": "factual",
     "expected_answer": ".deepbase.toml",
-    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_deepbase.md"
+    "query": "Come si chiama il file di configurazione personalizzabile per DeepBase?",
+    "source_file": "ranauro_giuliano_projects_deepbase.md"
   },
   {
     "category": "factual",
-    "query": "Nel RAG Pipeline, per identificare duplicati di pagine con contenuti vicini (near-duplicate) quale metodo è utilizzato?",
-    "expected_answer": "MinHash/LSH",
-    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_rag_chatbot_pipeline.md"
+    "expected_answer": "3 turni (6 messaggi)",
+    "query": "Quanti turni di conversazione passata conserva il chatbot RAG (RAG_MAX_HISTORY_TURNS) per mantenere il contesto?",
+    "source_file": "ranauro_giuliano_projects_rag_chatbot_pipeline.md"
   },
   {
     "category": "factual",
-    "query": "Quale framework backend Python è impiegato nel progetto KeepAlive?",
-    "expected_answer": "Flask",
-    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_keepalive.md"
-  },
-  {
-    "category": "factual",
-    "query": "Qual è il tempo di reazione stimato da FollyVintedBot per notificare un nuovo annuncio su Telegram?",
-    "expected_answer": "In meno di 5 minuti dalla pubblicazione",
-    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_vinted_bot.md"
-  },
-  {
-    "category": "factual",
-    "query": "Qual è il nome del framework utilizzato da RAG Pipeline come orchestratore dello scraping?",
-    "expected_answer": "Crawl4AI",
-    "source_file": "https___follen99_github_io_ranauro_giuliano_projects_rag_chatbot_pipeline.md"
+    "expected_answer": "0.6",
+    "query": "Qual è il valore del parametro di temperatura usato dal chatbot RAG per la generazione delle risposte?",
+    "source_file": "ranauro_giuliano_projects_rag_chatbot_pipeline.md"
   }
 ]

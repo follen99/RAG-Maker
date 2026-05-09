@@ -1,0 +1,122 @@
+[
+  {
+    "category": "reformulation",
+    "expected_answer": "1.8.0",
+    "query": "Qual è l'ultima release stabile documentata per lo strumento DeepBase?",
+    "source_file": "ranauro_giuliano_projects_deepbase.md"
+  },
+  {
+    "category": "reformulation",
+    "expected_answer": "2024-02-12",
+    "query": "In che data è stata distribuita la versione 1.8.0 di DeepBase, secondo le note di versione?",
+    "source_file": "ranauro_giuliano_projects_deepbase.md"
+  },
+  {
+    "category": "reformulation",
+    "expected_answer": "Python 3.8+",
+    "query": "A partire da quale edizione di Python è garantita la compatibilità con DeepBase?",
+    "source_file": "ranauro_giuliano_projects_deepbase.md"
+  },
+  {
+    "category": "reformulation",
+    "expected_answer": "1024",
+    "query": "Quanti componenti ha il vettore restituito dal modello Qwen3-Embedding-0.6B per ogni testo?",
+    "source_file": "ranauro_giuliano_projects_rag_chatbot_pipeline.md"
+  },
+  {
+    "category": "reformulation",
+    "expected_answer": "8",
+    "query": "Quanti frammenti estrae dal database vettoriale il sistema RAG prima di selezionare quelli definitivi?",
+    "source_file": "ranauro_giuliano_projects_rag_chatbot_pipeline.md"
+  },
+  {
+    "category": "reformulation",
+    "expected_answer": "4",
+    "query": "A quanti pezzi di informazione attinge effettivamente il modello linguistico per comporre la risposta finale?",
+    "source_file": "ranauro_giuliano_projects_rag_chatbot_pipeline.md"
+  },
+  {
+    "category": "reformulation",
+    "expected_answer": "0.25",
+    "query": "Sotto quale livello di affinità un risultato di ricerca viene ignorato nella costruzione del prompt?",
+    "source_file": "ranauro_giuliano_projects_rag_chatbot_pipeline.md"
+  },
+  {
+    "category": "reformulation",
+    "expected_answer": "ogni 4-5 minuti",
+    "query": "Con quale intervallo temporale il bot di Vinted ispeziona le nuove inserzioni?",
+    "source_file": "ranauro_giuliano_projects_vinted_bot.md"
+  },
+  {
+    "category": "reformulation",
+    "expected_answer": "circa 7%",
+    "query": "Qual è l'incidenza della tariffa di intermediazione di Vinted sul costo totale secondo il bot?",
+    "source_file": "ranauro_giuliano_projects_vinted_bot.md"
+  },
+  {
+    "category": "reformulation",
+    "expected_answer": "da 0 a 100",
+    "query": "Entro quali limiti numerici viene misurata la convenienza di un annuncio da FollyVintedBot?",
+    "source_file": "ranauro_giuliano_projects_vinted_bot.md"
+  },
+  {
+    "category": "reformulation",
+    "expected_answer": "5000",
+    "query": "Quale numero di porta bisogna digitare nel browser per raggiungere l'interfaccia di KeepAlive dopo aver avviato i container?",
+    "source_file": "ranauro_giuliano_projects_keepalive.md"
+  },
+  {
+    "category": "reformulation",
+    "expected_answer": "ottobre 2024",
+    "query": "Quando Giuliano ha portato a termine il suo percorso di laurea triennale?",
+    "source_file": "ranauro_giuliano.md"
+  },
+  {
+    "category": "reformulation",
+    "expected_answer": "Evoluzione e Qualità del Software",
+    "query": "In quale materia universitaria è stato realizzato il sistema Allen Paradise?",
+    "source_file": "ranauro_giuliano_projects_allen_paradise.md"
+  },
+  {
+    "category": "reformulation",
+    "expected_answer": "2024/2025",
+    "query": "A quale periodo didattico risale lo sviluppo di Allen Paradise?",
+    "source_file": "ranauro_giuliano_projects_allen_paradise.md"
+  },
+  {
+    "category": "reformulation",
+    "expected_answer": "2048",
+    "query": "Qual è la capienza massima di token per ciascun blocco di testo nella pipeline RAG?",
+    "source_file": "ranauro_giuliano_projects_rag_chatbot_pipeline.md"
+  },
+  {
+    "category": "reformulation",
+    "expected_answer": "6000",
+    "query": "Quanti token al massimo vengono presentati in una singola richiesta al modello linguistico durante l'elaborazione?",
+    "source_file": "ranauro_giuliano_projects_rag_chatbot_pipeline.md"
+  },
+  {
+    "category": "reformulation",
+    "expected_answer": "/autoscan",
+    "query": "Con quale istruzione su Telegram si può abilitare o bloccare il controllo automatico delle inserzioni?",
+    "source_file": "ranauro_giuliano_projects_vinted_bot.md"
+  },
+  {
+    "category": "reformulation",
+    "expected_answer": ".deepbase.toml",
+    "query": "Come si denomina il file attraverso cui personalizzare le impostazioni di DeepBase?",
+    "source_file": "ranauro_giuliano_projects_deepbase.md"
+  },
+  {
+    "category": "reformulation",
+    "expected_answer": "3 turni (6 messaggi)",
+    "query": "Fino a quante domande e risposte precedenti il chatbot RAG tiene in memoria per capire il contesto?",
+    "source_file": "ranauro_giuliano_projects_rag_chatbot_pipeline.md"
+  },
+  {
+    "category": "reformulation",
+    "expected_answer": "0.6",
+    "query": "Quanto è impostata la variabilità delle risposte del chatbot RAG?",
+    "source_file": "ranauro_giuliano_projects_rag_chatbot_pipeline.md"
+  }
+]

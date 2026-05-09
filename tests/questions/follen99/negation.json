@@ -1,0 +1,122 @@
+[
+  {
+    "category": "negation",
+    "expected_answer": "Questa informazione non è disponibile nei documenti forniti.",
+    "query": "Qual è il prezzo medio di un piatto su OpenAndEat?",
+    "source_file": "ranauro_giuliano_projects_vending_locator.md"
+  },
+  {
+    "category": "negation",
+    "expected_answer": "Questa informazione non è disponibile nei documenti forniti.",
+    "query": "Quanti download ha totalizzato DeepBase su PyPI?",
+    "source_file": "ranauro_giuliano_projects_deepbase.md"
+  },
+  {
+    "category": "negation",
+    "expected_answer": "Questa informazione non è disponibile nei documenti forniti.",
+    "query": "Chi è il docente titolare del corso 'Evoluzione e Qualità del Software'?",
+    "source_file": "ranauro_giuliano_projects_allen_paradise.md"
+  },
+  {
+    "category": "negation",
+    "expected_answer": "Questa informazione non è disponibile nei documenti forniti.",
+    "query": "Qual è il tempo medio di risposta dell'assistente Allen AI?",
+    "source_file": "ranauro_giuliano_projects_allen_paradise.md"
+  },
+  {
+    "category": "negation",
+    "expected_answer": "Questa informazione non è disponibile nei documenti forniti.",
+    "query": "In quale linguaggio di programmazione è sviluppato il backend di OpenAndEat?",
+    "source_file": "ranauro_giuliano_projects_vending_locator.md"
+  },
+  {
+    "category": "negation",
+    "expected_answer": "Questa informazione non è disponibile nei documenti forniti.",
+    "query": "Quanti sviluppatori hanno contribuito al progetto KeepAlive?",
+    "source_file": "ranauro_giuliano_projects_keepalive.md"
+  },
+  {
+    "category": "negation",
+    "expected_answer": "Questa informazione non è disponibile nei documenti forniti.",
+    "query": "Qual è il costo della API key di Google Gemini utilizzata nel Vinted Bot?",
+    "source_file": "ranauro_giuliano_projects_vinted_bot.md"
+  },
+  {
+    "category": "negation",
+    "expected_answer": "Questa informazione non è disponibile nei documenti forniti.",
+    "query": "Quale versione specifica di Python è consigliata per eseguire FollyVintedBot?",
+    "source_file": "ranauro_giuliano_projects_vinted_bot.md"
+  },
+  {
+    "category": "negation",
+    "expected_answer": "Questa informazione non è disponibile nei documenti forniti.",
+    "query": "Qual è la dimensione media in megabyte del database vettoriale per un sito web elaborato dalla RAG pipeline?",
+    "source_file": "ranauro_giuliano_projects_rag_chatbot_pipeline.md"
+  },
+  {
+    "category": "negation",
+    "expected_answer": "Questa informazione non è disponibile nei documenti forniti.",
+    "query": "DeepBase richiede un sistema operativo specifico per funzionare?",
+    "source_file": "ranauro_giuliano_projects_deepbase.md"
+  },
+  {
+    "category": "negation",
+    "expected_answer": "Questa informazione non è disponibile nei documenti forniti.",
+    "query": "Di quanto tempo viene ridotto l'onboarding di un nuovo sviluppatore grazie ad Allen Paradise?",
+    "source_file": "ranauro_giuliano_projects_allen_paradise.md"
+  },
+  {
+    "category": "negation",
+    "expected_answer": "Questa informazione non è disponibile nei documenti forniti.",
+    "query": "Qual è il tasso di errore del modello Qwen2.5-0.8B nella fase di pulizia dei testi?",
+    "source_file": "ranauro_giuliano_projects_rag_chatbot_pipeline.md"
+  },
+  {
+    "category": "negation",
+    "expected_answer": "Questa informazione non è disponibile nei documenti forniti.",
+    "query": "OpenAndEat ha ottenuto qualche certificazione di sicurezza?",
+    "source_file": "ranauro_giuliano_projects_vending_locator.md"
+  },
+  {
+    "category": "negation",
+    "expected_answer": "Questa informazione non è disponibile nei documenti forniti.",
+    "query": "Con quanti ristoranti o fornitori collabora OpenAndEat?",
+    "source_file": "ranauro_giuliano_projects_vending_locator.md"
+  },
+  {
+    "category": "negation",
+    "expected_answer": "Questa informazione non è disponibile nei documenti forniti.",
+    "query": "Qual è la data di rilascio iniziale di KeepAlive?",
+    "source_file": "ranauro_giuliano_projects_keepalive.md"
+  },
+  {
+    "category": "negation",
+    "expected_answer": "Questa informazione non è disponibile nei documenti forniti.",
+    "query": "Quali metodi di pagamento sono accettati dall'app OpenAndEat?",
+    "source_file": "ranauro_giuliano_projects_vending_locator.md"
+  },
+  {
+    "category": "negation",
+    "expected_answer": "Questa informazione non è disponibile nei documenti forniti.",
+    "query": "Qual è l'indirizzo email di contatto di Giuliano Ranauro?",
+    "source_file": "ranauro_giuliano.md"
+  },
+  {
+    "category": "negation",
+    "expected_answer": "Questa informazione non è disponibile nei documenti forniti.",
+    "query": "Che versione di ChromaDB viene utilizzata nel Vinted Bot?",
+    "source_file": "ranauro_giuliano_projects_vinted_bot.md"
+  },
+  {
+    "category": "negation",
+    "expected_answer": "Questa informazione non è disponibile nei documenti forniti.",
+    "query": "Qual è il prezzo della versione premium di FollyVintedBot?",
+    "source_file": "ranauro_giuliano_projects_vinted_bot.md"
+  },
+  {
+    "category": "negation",
+    "expected_answer": "Questa informazione non è disponibile nei documenti forniti.",
+    "query": "Come si chiama il professore che tiene il corso di 'Misure Sulle Reti'?",
+    "source_file": "ranauro_giuliano_projects_appunti.md"
+  }
+]

@@ -1,0 +1,122 @@
+[
+  {
+    "category": "multi_hop",
+    "expected_answer": "Il progetto appartiene al percorso di laurea magistrale (M.Sc.), poiché il corso 'Evoluzione e Qualità del Software (2024/2025)' è seguito durante la magistrale, il cui completamento è previsto per settembre 2026.",
+    "query": "Allen Paradise è un progetto svolto durante il percorso di laurea triennale o magistrale? Giustifica la risposta con le informazioni accademiche di Giuliano Ranauro e del progetto stesso.",
+    "source_file": "ranauro_giuliano_projects_allen_paradise.md"
+  },
+  {
+    "category": "multi_hop",
+    "expected_answer": "DeepBase ha aggiunto il supporto per l'analisi di database SQLite nella versione 1.8.0; KeepAlive utilizza SQLite come database.",
+    "query": "Quale progetto offre una funzionalità di analisi per database SQLite e quale altro progetto utilizza proprio SQLite per la persistenza dei dati?",
+    "source_file": "ranauro_giuliano_projects_deepbase.md"
+  },
+  {
+    "category": "multi_hop",
+    "expected_answer": "No, sono diversi: il Vinted Bot utilizza Google Gemini Embedding, mentre la RAG pipeline utilizza il modello Qwen3-Embedding-0.6B.",
+    "query": "Il Vinted Bot e la RAG pipeline impiegano lo stesso modello di embedding? In caso contrario, quali modelli utilizzano rispettivamente?",
+    "source_file": "ranauro_giuliano_projects_vinted_bot.md"
+  },
+  {
+    "category": "multi_hop",
+    "expected_answer": "Condivide appunti per corsi di Ingegneria Informatica (triennale e magistrale) presso l'Università degli Studi del Sannio, come indicato nella sua pagina principale e nella raccolta 'Appunti Universitari'.",
+    "query": "Per quale corso di studi e presso quale ateneo Giuliano Ranauro mette a disposizione i suoi appunti universitari?",
+    "source_file": "ranauro_giuliano_projects_appunti.md"
+  },
+  {
+    "category": "multi_hop",
+    "expected_answer": "Allen Paradise usa MongoDB Atlas con Vector Search; la RAG pipeline usa ChromaDB.",
+    "query": "Entrambi i progetti Allen Paradise e RAG pipeline implementano un'architettura RAG, ma quale database vettoriale viene impiegato in ciascuno di essi?",
+    "source_file": "ranauro_giuliano_projects_allen_paradise.md"
+  },
+  {
+    "category": "multi_hop",
+    "expected_answer": "Entrambi utilizzano SQLite con WAL mode per garantire letture concorrenti sicure e assenza di lock persistenti dopo un crash.",
+    "query": "Quale tecnologia di database e quale modalità specifica accomunano il Vinted Bot e la RAG pipeline per la gestione sicura della concorrenza?",
+    "source_file": "ranauro_giuliano_projects_vinted_bot.md"
+  },
+  {
+    "category": "multi_hop",
+    "expected_answer": "DeepBase è lo strumento CLI che genera contesto per LLM; FollyVintedBot offre il comando /audit per analizzare il database e generare un report HTML.",
+    "query": "Quale progetto è un tool a riga di comando per creare contesto per modelli linguistici, e quale bot Telegram fornisce un comando per esaminare il proprio database con clustering?",
+    "source_file": "ranauro_giuliano_projects_deepbase.md"
+  },
+  {
+    "category": "multi_hop",
+    "expected_answer": "KeepAlive è l'applicazione web per il monitoraggio di host; OpenAndEat è l'app mobile per localizzare distributori automatici di cibo gourmet.",
+    "query": "Quale tra i progetti descritti è focalizzato sull'uptime monitoring di server, e quale invece permette di geolocalizzare distributori di cibo?",
+    "source_file": "ranauro_giuliano_projects_keepalive.md"
+  },
+  {
+    "category": "multi_hop",
+    "expected_answer": "Gli autori sono Giuliano Ranauro e Lorenzo Maio, entrambi studenti dell'Università degli Studi del Sannio, come conferma il profilo di Giuliano.",
+    "query": "Chi ha collaborato con Giuliano Ranauro alla realizzazione di Allen Paradise e qual è l'istituzione accademica che li accomuna?",
+    "source_file": "ranauro_giuliano_projects_allen_paradise.md"
+  },
+  {
+    "category": "multi_hop",
+    "expected_answer": "DeepBase fornisce una 'Light Mode' ultra-leggera per ridurre i token; la RAG pipeline utilizza il modello Qwen2.5-0.8B che ha una finestra di contesto pratica di circa 8000 token.",
+    "query": "Quale dei progetti possiede una modalità specifica per minimizzare ulteriormente l'uso di token e quale progetto impiega un modello linguistico con una finestra di contesto pratica di circa 8000 token?",
+    "source_file": "ranauro_giuliano_projects_deepbase.md"
+  },
+  {
+    "category": "multi_hop",
+    "expected_answer": "KeepAlive fornisce un dashboard web per lo stato degli host; FollyVintedBot invia notifiche su Telegram per affari su Vinted.",
+    "query": "Quale progetto mette a disposizione un'interfaccia web per il monitoraggio e quale, invece, si appoggia a Telegram per comunicare con l'utente?",
+    "source_file": "ranauro_giuliano_projects_keepalive.md"
+  },
+  {
+    "category": "multi_hop",
+    "expected_answer": "Allen Paradise integra una dashboard di Software Intelligence con l'algoritmo SZZ; DeepBase possiede un sistema di plugin per parser personalizzati.",
+    "query": "In quale progetto è presente una funzionalità di analisi dei bug tramite l'algoritmo SZZ, e quale offre invece un'architettura a plugin per estendere il parsing di nuovi linguaggi?",
+    "source_file": "ranauro_giuliano_projects_allen_paradise.md"
+  },
+  {
+    "category": "multi_hop",
+    "expected_answer": "Benevento, Italia (come indicato nella biografia e come sede dell'Università del Sannio).",
+    "query": "In quale città si trova l'università presso cui Giuliano ha conseguito la laurea triennale e di cui condivide gli appunti?",
+    "source_file": "ranauro_giuliano.md"
+  },
+  {
+    "category": "multi_hop",
+    "expected_answer": "Il Vinted Bot può impiegare fino a 4-5 minuti per analizzare un nuovo annuncio; la RAG pipeline usa una dimensione massima di chunk pari a 2048 token.",
+    "query": "Qual è il tempo massimo di latenza nell'analisi di un annuncio da parte del bot Vinted, e qual è invece il limite in token imposto ai frammenti di testo nella RAG pipeline?",
+    "source_file": "ranauro_giuliano_projects_vinted_bot.md"
+  },
+  {
+    "category": "multi_hop",
+    "expected_answer": "KeepAlive si avvia con 'docker compose up -d --build'; DeepBase si installa con 'pip install deepbase'.",
+    "query": "Quale comando Docker si utilizza per avviare KeepAlive e quale comando pip è necessario per installare DeepBase?",
+    "source_file": "ranauro_giuliano_projects_keepalive.md"
+  },
+  {
+    "category": "multi_hop",
+    "expected_answer": "La RAG pipeline usa Qwen2.5-0.8B per la generazione; il Vinted Bot utilizza Gemma 3 27B per le analisi AI.",
+    "query": "Quali sono i modelli linguistici impiegati per la generazione di testo, rispettivamente, nella RAG pipeline e nel FollyVintedBot?",
+    "source_file": "ranauro_giuliano_projects_rag_chatbot_pipeline.md"
+  },
+  {
+    "category": "multi_hop",
+    "expected_answer": "Allen Paradise utilizza un'interfaccia basata su Glassmorphism; OpenAndEat mostra un menu suddiviso nelle categorie Primi, Secondi, Contorni e Fritti.",
+    "query": "Quale progetto adotta uno stile visivo 'Glassmorphism' nella UI e quale app organizza la propria offerta culinaria in quattro sezioni tra cui Contorni e Fritti?",
+    "source_file": "ranauro_giuliano_projects_allen_paradise.md"
+  },
+  {
+    "category": "multi_hop",
+    "expected_answer": "Giuliano ha ottenuto il certificato 'iOS Foundation Certificate' da Apple; il bot Vinted offre il comando '/autoadd' per generare una ricerca automaticamente con AI.",
+    "query": "Oltre alle lauree, quale certificazione professionale è menzionata nel profilo di Giuliano, e quale comando del bot Vinted sfrutta l'AI per creare configurazioni di ricerca?",
+    "source_file": "ranauro_giuliano.md"
+  },
+  {
+    "category": "multi_hop",
+    "expected_answer": "Tra gli appunti del corso di laurea magistrale compare 'Misure Sulle Reti'; DeepBase supporta il parsing di file LaTeX.",
+    "query": "Quale insegnamento della magistrale è presente nella raccolta di appunti, e quale tool CLI offre un parser nativo per documenti LaTeX?",
+    "source_file": "ranauro_giuliano_projects_appunti.md"
+  },
+  {
+    "category": "multi_hop",
+    "expected_answer": "KeepAlive può essere distribuito tramite Docker; OpenAndEat include una mappa per mostrare la posizione dei distributori.",
+    "query": "Quale dei progetti prevede esplicitamente l'uso di Docker per il deploy, e quale integra una mappa per localizzare fisicamente le macchine?",
+    "source_file": "ranauro_giuliano_projects_keepalive.md"
+  }
+]
