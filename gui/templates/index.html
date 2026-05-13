@@ -192,7 +192,7 @@
     .info-modal { background: var(--bg-panel); border: 1px solid var(--border-lit); border-radius: 6px; width: 760px; max-width: 96vw; height: 78vh; display: flex; flex-direction: column; overflow: hidden; }
     .info-body { flex: 1; overflow-y: auto; padding: 18px 20px; }
     .info-list { display: flex; flex-direction: column; gap: 10px; }
-    .info-row { display: grid; grid-template-columns: 160px 1fr auto auto; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-card); }
+    .info-row { display: grid; grid-template-columns: 160px 1fr auto; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-card); }
     .info-label { font-size: 11px; color: var(--text-dim); }
     .info-value { font-size: 12px; color: var(--text); word-break: break-all; }
     .info-row input, .info-row select { margin-bottom: 0; }
@@ -659,11 +659,19 @@ function isInteractiveCrawl() { return document.getElementById('interactiveCrawl
 function getMaxDepth()  { return parseInt(document.getElementById('maxDepth').value) || 3; }
 function toggleCheck(id) { const el = document.getElementById(id); el.checked = !el.checked; updateAll(); }
 
-function setSystemInfoStatus(message, isError = false) {
+function setSystemInfoStatus(message, isError = false, tone = 'normal') {
   const el = document.getElementById('systemInfoStatus');
   if (!el) return;
   el.textContent = message;
-  el.style.color = isError ? 'var(--red)' : 'var(--text-dim)';
+  if (isError) {
+    el.style.color = 'var(--red)';
+    return;
+  }
+  if (tone === 'warning') {
+    el.style.color = 'var(--amber)';
+    return;
+  }
+  el.style.color = 'var(--text-dim)';
 }
 
 async function readJsonResponse(response) {
@@ -725,6 +733,9 @@ function renderSystemInfo(items) {
     const valueText = esc(value);
     const editable = Boolean(item.editable);
     const inputType = item.input_type || 'text';
+    const isSecret = Boolean(item.secret);
+    const isProviderItem = key === 'llm_provider';
+    const dataScope = key === 'ollama_url' ? 'ollama' : (key === 'openai_api_key' ? 'openai' : (key === 'google_api_key' ? 'google' : 'all'));
     let valueHtml = `<div class="info-value" data-role="value" data-type="${esc(inputType)}" data-raw="${valueText}">${valueText}</div>`;
 
     if (editable) {
@@ -749,7 +760,7 @@ function renderSystemInfo(items) {
       } else {
         valueHtml = `<input type="text" data-role="value" data-type="text" value="${valueText}" oninput="markSystemInfoDirty('${key}')">`;
       }
-    } else if (item.secret) {
+    } else if (isSecret) {
       const masked = valueText ? '••••••' : '';
       valueHtml = `<div class="info-secret">
           <div class="info-value" data-role="value" data-type="${esc(inputType)}" data-raw="${valueText}" data-revealed="false">${masked}</div>
@@ -757,28 +768,27 @@ function renderSystemInfo(items) {
         </div>`;
     }
 
-    const applyDisabled = editable && !systemInfoDirtyKeys.has(item.key) ? 'disabled' : '';
-    const applyBtn = editable ? `<button class="btn btn-sm btn-inline" data-role="apply" ${applyDisabled} onclick="applySystemUpdate('${key}')">Applica</button>` : '<span></span>';
+    const copyBtn = isSecret ? '' : `<button class="btn btn-sm btn-inline" onclick="copySystemInfoValue('${key}')">Copia</button>`;
 
-    return `<div class="info-row" data-key="${key}">
+    return `<div class="info-row" data-key="${key}" data-scope="${dataScope}" data-provider-item="${isProviderItem}">
         <div class="info-label">${label}</div>
         ${valueHtml}
-        <button class="btn btn-sm btn-inline" onclick="copySystemInfoValue('${key}')">Copia</button>
-        ${applyBtn}
+        ${copyBtn}
       </div>`;
   }).join('');
 
   body.innerHTML = `<div class="info-list">${rows}</div>`;
+  applyProviderLocks();
 }
 
 function markSystemInfoDirty(key) {
   systemInfoDirtyKeys.add(key);
-  const row = document.querySelector(`.info-row[data-key="${CSS.escape(key)}"]`);
-  if (row) {
-    const btn = row.querySelector('[data-role="apply"]');
-    if (btn) btn.disabled = false;
+  if (key === 'llm_provider') {
+    setSystemInfoStatus('Modifiche in sospeso: applica per aggiornare i modelli.', false, 'warning');
+  } else {
+    setSystemInfoStatus('Modifiche in sospeso', false, 'warning');
   }
-  setSystemInfoStatus('Modifiche in sospeso', false);
+  if (key === 'llm_provider') applyProviderLocks();
 }
 
 function getSystemInfoValue(key) {
@@ -795,6 +805,30 @@ function getSystemInfoValue(key) {
   if (input.dataset.raw !== undefined && input.dataset.raw !== '') return input.dataset.raw;
   if (input.value !== undefined) return input.value;
   return input.textContent;
+}
+
+function applyProviderLocks() {
+  const providerRow = document.querySelector('.info-row[data-provider-item="true"]');
+  const providerInput = providerRow ? providerRow.querySelector('[data-role="value"]') : null;
+  const provider = providerInput ? String(providerInput.value || providerInput.textContent || '').trim().toLowerCase() : 'ollama';
+
+  document.querySelectorAll('.info-row').forEach(row => {
+    const scope = row.dataset.scope || 'all';
+    const isProvider = row.dataset.providerItem === 'true';
+    const disable = !isProvider && scope !== 'all' && scope !== provider;
+
+    row.querySelectorAll('input, select, textarea, button').forEach(el => {
+      if (el.dataset.role === 'toggle-secret') return;
+      if (el.closest('.info-secret')) return;
+      if (el.dataset.role === 'value') {
+        if (disable) el.setAttribute('disabled', 'disabled');
+        else el.removeAttribute('disabled');
+      }
+    });
+
+    if (disable) row.classList.add('disabled');
+    else row.classList.remove('disabled');
+  });
 }
 
 function toggleSystemSecret(key) {
@@ -861,6 +895,8 @@ async function applyAllSystemUpdates() {
 }
 
 function copySystemInfoValue(key) {
+  const row = document.querySelector(`.info-row[data-key="${CSS.escape(key)}"]`);
+  if (row && row.dataset.scope !== 'all' && row.classList.contains('disabled')) return;
   const value = getSystemInfoValue(key);
   if (value === null || value === undefined) return;
   navigator.clipboard.writeText(String(value)).then(() => {

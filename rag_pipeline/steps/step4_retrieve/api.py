@@ -238,6 +238,8 @@ def _system_info_items(provider: str, model_options: list[str]) -> list[dict[str
     items: list[dict[str, Any]] = []
     for field in fields:
         value = getattr(config, field["attr"])
+        if field["key"] == "llm_provider":
+            value = _normalize_provider(str(value))
         items.append({
             "key": field["key"],
             "label": field["label"],
