@@ -145,15 +145,49 @@ async def status() -> StatusResponse:
     return StatusResponse(status="ok", info=info, thinking=chatbot.thinking)
 
 
-def _system_info_items(model_options: list[str] | None = None) -> list[dict[str, Any]]:
+def _normalize_provider(value: str | None) -> str:
+    provider = (value or "ollama").strip().lower()
+    if provider in {"openai", "openai-compatible", "openrouter"}:
+        return "openai"
+    if provider in {"google", "gemini"}:
+        return "google"
+    return "ollama"
+
+
+def _model_attr_for_provider(provider: str) -> str:
+    if provider == "openai":
+        return "OPENAI_MODEL"
+    if provider == "google":
+        return "GOOGLE_MODEL"
+    return "OLLAMA_MODEL"
+
+
+def _model_options_for_provider(provider: str, ollama_options: list[str]) -> list[str]:
+    if provider == "openai":
+        return list(config.OPENAI_MODELS)
+    if provider == "google":
+        return list(config.GOOGLE_MODELS)
+    return ollama_options
+
+
+def _system_info_items(provider: str, model_options: list[str]) -> list[dict[str, Any]]:
+    model_attr = _model_attr_for_provider(provider)
     fields = [
         {
-            "key": "ollama_model",
-            "label": "LLM model",
-            "attr": "OLLAMA_MODEL",
+            "key": "llm_provider",
+            "label": "LLM provider",
+            "attr": "LLM_PROVIDER",
             "editable": True,
             "input_type": "text",
-            "options": model_options or [],
+            "options": ["ollama", "openai", "google"],
+        },
+        {
+            "key": "llm_model",
+            "label": "LLM model",
+            "attr": model_attr,
+            "editable": True,
+            "input_type": "text",
+            "options": model_options,
         },
         {
             "key": "ollama_url",
@@ -161,6 +195,22 @@ def _system_info_items(model_options: list[str] | None = None) -> list[dict[str,
             "attr": "OLLAMA_URL",
             "editable": True,
             "input_type": "text",
+        },
+        {
+            "key": "openai_api_key",
+            "label": "OpenAI-compatible API key",
+            "attr": "OPENAI_API_KEY",
+            "editable": False,
+            "input_type": "text",
+            "secret": True,
+        },
+        {
+            "key": "google_api_key",
+            "label": "Google API key",
+            "attr": "GOOGLE_API_KEY",
+            "editable": False,
+            "input_type": "text",
+            "secret": True,
         },
         {
             "key": "embedding_model",
@@ -195,6 +245,7 @@ def _system_info_items(model_options: list[str] | None = None) -> list[dict[str,
             "editable": field["editable"],
             "input_type": field["input_type"],
             "options": field.get("options", []),
+            "secret": field.get("secret", False),
             "attr": field["attr"],
         })
     return items
@@ -257,8 +308,10 @@ def _filter_ollama_models(model_names: list[str]) -> list[str]:
 
 @app.get("/api/system-info")
 async def system_info() -> dict:
-    model_options = await _fetch_ollama_models()
-    return {"items": _system_info_items(model_options)}
+    provider = _normalize_provider(config.LLM_PROVIDER)
+    ollama_options = await _fetch_ollama_models()
+    model_options = _model_options_for_provider(provider, ollama_options)
+    return {"items": _system_info_items(provider, model_options)}
 
 
 @app.post("/api/system-update")
@@ -266,10 +319,27 @@ async def system_update(req: SystemUpdateRequest) -> dict:
     if not req.updates:
         raise HTTPException(status_code=400, detail="Nessun aggiornamento fornito")
 
-    field_map = {item["key"]: item for item in _system_info_items()}
+    provider = _normalize_provider(config.LLM_PROVIDER)
+    field_map = {item["key"]: item for item in _system_info_items(provider, [])}
     applied: dict[str, Any] = {}
 
+    if "llm_provider" in req.updates:
+        meta = field_map.get("llm_provider")
+        if not meta or not meta["editable"]:
+            raise HTTPException(status_code=400, detail="LLM provider non modificabile")
+        try:
+            value = _coerce_value(req.updates["llm_provider"], meta["input_type"])
+        except Exception:
+            raise HTTPException(status_code=400, detail="Valore non valido per llm_provider")
+        setattr(config, meta["attr"], value)
+        applied["llm_provider"] = value
+        provider = _normalize_provider(value)
+
+    field_map = {item["key"]: item for item in _system_info_items(provider, [])}
+
     for key, raw_value in req.updates.items():
+        if key == "llm_provider":
+            continue
         if key not in field_map:
             raise HTTPException(status_code=400, detail=f"Chiave non supportata: {key}")
         meta = field_map[key]
@@ -289,12 +359,13 @@ async def system_update(req: SystemUpdateRequest) -> dict:
         raise HTTPException(status_code=409, detail=str(exc))
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc))
-    model_options = await _fetch_ollama_models()
+    ollama_options = await _fetch_ollama_models()
+    model_options = _model_options_for_provider(provider, ollama_options)
     return {
         "status": "ok",
         "applied": applied,
         "soft_restarted": True,
-        "items": _system_info_items(model_options),
+        "items": _system_info_items(provider, model_options),
     }
 
 

@@ -113,6 +113,17 @@ async def handle_status(retriever, args: list[str]) -> str:
     import config
     info = retriever.info()
 
+    provider = (config.LLM_PROVIDER or "ollama").strip().lower()
+    if provider in {"openai", "openai-compatible", "openrouter"}:
+        provider = "openai"
+        model = config.OPENAI_MODEL
+    elif provider in {"google", "gemini"}:
+        provider = "google"
+        model = config.GOOGLE_MODEL
+    else:
+        provider = "ollama"
+        model = config.OLLAMA_MODEL
+
     if "error" in info:
         db_section = f"  ⚠  Errore vector store: {info['error']}"
     else:
@@ -127,7 +138,8 @@ async def handle_status(retriever, args: list[str]) -> str:
         "── Vector Store ─────────────────────────────\n"
         f"{db_section}\n\n"
         "── Modello LLM ──────────────────────────────\n"
-        f"  Modello       : {config.OLLAMA_MODEL}\n"
+        f"  Provider      : {provider}\n"
+        f"  Modello       : {model or '—'}\n"
         f"  URL           : {config.OLLAMA_BASE_URL}\n"
         f"  Temperatura   : {config.RAG_TEMPERATURE}\n"
         f"  Max tokens    : {config.RAG_MAX_TOKENS}\n"

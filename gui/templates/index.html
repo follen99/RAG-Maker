@@ -196,6 +196,7 @@
     .info-label { font-size: 11px; color: var(--text-dim); }
     .info-value { font-size: 12px; color: var(--text); word-break: break-all; }
     .info-row input, .info-row select { margin-bottom: 0; }
+    .info-secret { display: flex; align-items: center; gap: 8px; min-width: 0; }
     .info-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 20px; border-top: 1px solid var(--border); background: var(--bg-panel); font-size: 11px; color: var(--text-dim); }
     .info-status { min-height: 16px; }
 
@@ -724,7 +725,7 @@ function renderSystemInfo(items) {
     const valueText = esc(value);
     const editable = Boolean(item.editable);
     const inputType = item.input_type || 'text';
-    let valueHtml = `<div class="info-value" data-role="value" data-type="${esc(inputType)}">${valueText}</div>`;
+    let valueHtml = `<div class="info-value" data-role="value" data-type="${esc(inputType)}" data-raw="${valueText}">${valueText}</div>`;
 
     if (editable) {
       const options = Array.isArray(item.options) ? item.options : [];
@@ -748,6 +749,12 @@ function renderSystemInfo(items) {
       } else {
         valueHtml = `<input type="text" data-role="value" data-type="text" value="${valueText}" oninput="markSystemInfoDirty('${key}')">`;
       }
+    } else if (item.secret) {
+      const masked = valueText ? '••••••' : '';
+      valueHtml = `<div class="info-secret">
+          <div class="info-value" data-role="value" data-type="${esc(inputType)}" data-raw="${valueText}" data-revealed="false">${masked}</div>
+          <button class="btn btn-sm btn-inline" data-role="toggle-secret" onclick="toggleSystemSecret('${key}')">Mostra</button>
+        </div>`;
     }
 
     const applyDisabled = editable && !systemInfoDirtyKeys.has(item.key) ? 'disabled' : '';
@@ -785,7 +792,22 @@ function getSystemInfoValue(key) {
     const n = parseInt(input.value, 10);
     return Number.isNaN(n) ? input.value : n;
   }
-  return input.value;
+  if (input.dataset.raw !== undefined && input.dataset.raw !== '') return input.dataset.raw;
+  if (input.value !== undefined) return input.value;
+  return input.textContent;
+}
+
+function toggleSystemSecret(key) {
+  const row = document.querySelector(`.info-row[data-key="${CSS.escape(key)}"]`);
+  if (!row) return;
+  const valueEl = row.querySelector('[data-role="value"]');
+  const toggleBtn = row.querySelector('[data-role="toggle-secret"]');
+  if (!valueEl || !toggleBtn) return;
+  const raw = valueEl.dataset.raw || '';
+  const revealed = valueEl.dataset.revealed === 'true';
+  valueEl.dataset.revealed = revealed ? 'false' : 'true';
+  valueEl.textContent = revealed ? (raw ? '••••••' : '') : raw;
+  toggleBtn.textContent = revealed ? 'Mostra' : 'Nascondi';
 }
 
 async function applySystemUpdate(key) {

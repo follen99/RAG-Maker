@@ -79,6 +79,14 @@ class RAGChatbot:
             },
         }
 
+    def _provider(self) -> str:
+        provider = (config.LLM_PROVIDER or "ollama").strip().lower()
+        if provider in {"openai", "openai-compatible", "openrouter"}:
+            return "openai"
+        if provider in {"google", "gemini"}:
+            return "google"
+        return "ollama"
+
     def _parse_response(self, data: dict) -> str:
         """Estrae il testo dalla risposta Ollama."""
         content = data.get("message", {}).get("content", "").strip()
@@ -105,6 +113,97 @@ class RAGChatbot:
             resp.raise_for_status()
             return self._parse_response(resp.json())
 
+    async def _call_openai_compatible(self, messages: list[Message]) -> str:
+        model = (config.OPENAI_MODEL or "").strip()
+        api_key = (config.OPENAI_API_KEY or "").strip()
+        if not api_key:
+            raise ValueError("OPENAI_API_KEY mancante")
+        if not model:
+            raise ValueError("OPENAI_MODEL mancante")
+
+        base_url = (config.OPENAI_BASE_URL or "").rstrip("/")
+        if not base_url:
+            raise ValueError("OPENAI_BASE_URL mancante")
+
+        payload = {
+            "model": model,
+            "messages": messages,
+            "stream": False,
+            "temperature": config.RAG_TEMPERATURE,
+            "max_tokens": config.RAG_MAX_TOKENS,
+        }
+        headers = {
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+        }
+        url = f"{base_url}/chat/completions"
+        logger.info(f"LLM call — provider=openai model={model}")
+        async with httpx.AsyncClient(timeout=config.RAG_LLM_TIMEOUT) as client:
+            resp = await client.post(url, json=payload, headers=headers)
+            resp.raise_for_status()
+            data = resp.json()
+        content = data.get("choices", [{}])[0].get("message", {}).get("content", "")
+        content = content.strip()
+        return content or "⚠️ [Il modello ha restituito una risposta vuota]"
+
+    async def _call_google(self, messages: list[Message]) -> str:
+        model = (config.GOOGLE_MODEL or "").strip()
+        api_key = (config.GOOGLE_API_KEY or "").strip()
+        if not api_key:
+            raise ValueError("GOOGLE_API_KEY mancante")
+        if not model:
+            raise ValueError("GOOGLE_MODEL mancante")
+
+        system_prompt = ""
+        contents = []
+        for msg in messages:
+            role = msg.get("role")
+            content = (msg.get("content") or "").strip()
+            if not content:
+                continue
+            if role == "system" and not system_prompt:
+                system_prompt = content
+                continue
+            mapped_role = "model" if role == "assistant" else "user"
+            contents.append({"role": mapped_role, "parts": [{"text": content}]})
+
+        if not contents:
+            raise ValueError("Nessun contenuto valido per Google")
+
+        payload: dict[str, object] = {
+            "contents": contents,
+            "generationConfig": {
+                "temperature": config.RAG_TEMPERATURE,
+                "maxOutputTokens": config.RAG_MAX_TOKENS,
+            },
+        }
+        if system_prompt:
+            payload["systemInstruction"] = {"parts": [{"text": system_prompt}]}
+
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        logger.info(f"LLM call — provider=google model={model}")
+        async with httpx.AsyncClient(timeout=config.RAG_LLM_TIMEOUT) as client:
+            resp = await client.post(url, params={"key": api_key}, json=payload)
+            resp.raise_for_status()
+            data = resp.json()
+
+        candidates = data.get("candidates") or []
+        if not candidates:
+            return "⚠️ [Il modello ha restituito una risposta vuota]"
+        parts = candidates[0].get("content", {}).get("parts", [])
+        if not parts:
+            return "⚠️ [Il modello ha restituito una risposta vuota]"
+        text = parts[0].get("text", "").strip()
+        return text or "⚠️ [Il modello ha restituito una risposta vuota]"
+
+    async def _call_llm(self, messages: list[Message]) -> str:
+        provider = self._provider()
+        if provider == "openai":
+            return await self._call_openai_compatible(messages)
+        if provider == "google":
+            return await self._call_google(messages)
+        return await self._call_ollama(messages)
+
     # ── API pubblica ──────────────────────────────────────────────────────────
 
     async def answer(self, user_query: str) -> str:
@@ -116,7 +215,7 @@ class RAGChatbot:
         )
         ctx_chunks  = chunks[: config.RAG_MAX_CTX_CHUNKS]
         messages    = self._build_messages(user_query, self._build_context(ctx_chunks))
-        answer_text = await self._call_ollama(messages)
+        answer_text = await self._call_llm(messages)
         self._update_history(user_query, answer_text)
         return answer_text
 
@@ -129,7 +228,7 @@ class RAGChatbot:
         )
         ctx_chunks  = chunks[: config.RAG_MAX_CTX_CHUNKS]
         messages    = self._build_messages(user_query, self._build_context(ctx_chunks))
-        answer_text = await self._call_ollama(messages)
+        answer_text = await self._call_llm(messages)
         self._update_history(user_query, answer_text)
 
         seen_chunks: set[str] = set()
