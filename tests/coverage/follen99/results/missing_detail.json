@@ -1,0 +1,44 @@
+[
+  {
+    "source": "deepbase.md",
+    "missing_sections": [
+      "oppure",
+      "oppure",
+      "schema completo",
+      "schema in modalità toon (solo struttura)",
+      "focus su tabelle specifiche",
+      "solo struttura (default)",
+      "struttura + contenuto completo",
+      "modalità toon",
+      "directory aggiuntive da ignorare",
+      "estensioni/filename aggiuntivi da includere",
+      "directory sempre incluse (anche se matchano ignore_dirs)",
+      "project context: myproject",
+      "file contents (light — signatures only)",
+      "install in editable mode",
+      "run tests",
+      "run specific test"
+    ],
+    "missing_entities": [
+      "https://github.com/follen99\">giuliano",
+      "https://github.com/follen99/deepbase/issues\">🐛",
+      "https://github.com/follen99/deepbase/stargazers\">⭐",
+      "https://img.shields.io/badge/license-gpl%203-purple?style=for-the-badge\"",
+      "https://img.shields.io/badge/pypi-ready-orange?style=for-the-badge&logo=pypi&logocolor=white\"",
+      "https://img.shields.io/badge/python-3.8+-brightgreen?style=for-the-badge&logo=python&logocolor=white\"",
+      "https://img.shields.io/badge/version-1.8.0-blue?style=for-the-badge&logo=github\"",
+      "https://img.shields.io/badge/⚡%20toon-optimized-4ecdc4?style=flat-square\"",
+      "https://img.shields.io/badge/🔍%20smart%20parsing-45b7d1?style=flat-square\"",
+      "https://img.shields.io/badge/🧠%20llm-ready-ff6b6b?style=flat-square\"",
+      "https://pypi.org/project/deepbase/\">📦"
+    ]
+  },
+  {
+    "source": "vending-locator.md",
+    "missing_sections": [],
+    "missing_entities": [
+      "30%",
+      "33%"
+    ]
+  }
+]

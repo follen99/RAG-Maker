@@ -1,0 +1,85 @@
+[
+  {
+    "source": "careers.md",
+    "missing_sections": [
+      "senior ai engineer",
+      "responsabilità",
+      "requisiti",
+      "mlops engineer",
+      "dettagli"
+    ],
+    "missing_entities": [
+      "3.000",
+      "55.000",
+      "65.000",
+      "70.000",
+      "85.000",
+      "€3.000",
+      "€55.000",
+      "€65.000",
+      "€70.000",
+      "€85.000"
+    ]
+  },
+  {
+    "source": "case-studies.md",
+    "missing_sections": [
+      "banca nazionale – automazione customer service",
+      "ospedale san raffaele – analisi documentale",
+      "retailgiant – recommendation engine",
+      "autotech – manutenzione predittiva",
+      "assicurazione futura – claims processing",
+      "farmacia online – consultazione farmaci"
+    ],
+    "missing_entities": [
+      "3.000",
+      "40%",
+      "60%",
+      "75%",
+      "90%",
+      "94%",
+      "98.5%",
+      "€2",
+      "€50"
+    ]
+  },
+  {
+    "source": "index.md",
+    "missing_sections": [
+      "🔬 testsite pro",
+      "finanza – finalytics pro",
+      "sanità – mediscan ai",
+      "retail – retailmind",
+      "🌟 testimonial clienti"
+    ],
+    "missing_entities": [
+      "10.000",
+      "70%",
+      "94.7%",
+      "99.97%"
+    ]
+  },
+  {
+    "source": "pricing.md",
+    "missing_sections": [
+      "💰 listino prezzi",
+      "professional (più popolare)",
+      "📊 calcolatore roi"
+    ],
+    "missing_entities": [
+      "0.008",
+      "20%",
+      "€0.008"
+    ]
+  },
+  {
+    "source": "webinars.md",
+    "missing_sections": [
+      "🎥 webinar passati",
+      "introduzione ai large language models per il business",
+      "costruire un rag production-ready",
+      "come banca nazionale ha automatizzato il customer service"
+    ],
+    "missing_entities": []
+  }
+]

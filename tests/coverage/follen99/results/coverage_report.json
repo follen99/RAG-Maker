@@ -1,0 +1,126 @@
+{
+  "results": [
+    {
+      "source": "allen-paradise.md",
+      "status": "OK",
+      "token_recall": 0.9947,
+      "rouge1_recall": 1.0,
+      "entity_recall": 1.0,
+      "section_coverage": 1.0,
+      "missing_entities": [],
+      "missing_sections": [],
+      "oracle_tokens": 536,
+      "scraped_tokens": 555
+    },
+    {
+      "source": "appunti.md",
+      "status": "OK",
+      "token_recall": 0.9706,
+      "rouge1_recall": 1.0,
+      "entity_recall": 1.0,
+      "section_coverage": 1.0,
+      "missing_entities": [],
+      "missing_sections": [],
+      "oracle_tokens": 140,
+      "scraped_tokens": 159
+    },
+    {
+      "source": "deepbase.md",
+      "status": "OK",
+      "token_recall": 0.8839,
+      "rouge1_recall": 0.7481,
+      "entity_recall": 0.5417,
+      "section_coverage": 0.5676,
+      "missing_entities": [
+        "https://github.com/follen99\">giuliano",
+        "https://github.com/follen99/deepbase/issues\">🐛",
+        "https://github.com/follen99/deepbase/stargazers\">⭐",
+        "https://img.shields.io/badge/license-gpl%203-purple?style=for-the-badge\"",
+        "https://img.shields.io/badge/pypi-ready-orange?style=for-the-badge&logo=pypi&logocolor=white\"",
+        "https://img.shields.io/badge/python-3.8+-brightgreen?style=for-the-badge&logo=python&logocolor=white\"",
+        "https://img.shields.io/badge/version-1.8.0-blue?style=for-the-badge&logo=github\"",
+        "https://img.shields.io/badge/⚡%20toon-optimized-4ecdc4?style=flat-square\"",
+        "https://img.shields.io/badge/🔍%20smart%20parsing-45b7d1?style=flat-square\"",
+        "https://img.shields.io/badge/🧠%20llm-ready-ff6b6b?style=flat-square\"",
+        "https://pypi.org/project/deepbase/\">📦"
+      ],
+      "missing_sections": [
+        "oppure",
+        "oppure",
+        "schema completo",
+        "schema in modalità toon (solo struttura)",
+        "focus su tabelle specifiche",
+        "solo struttura (default)",
+        "struttura + contenuto completo",
+        "modalità toon",
+        "directory aggiuntive da ignorare",
+        "estensioni/filename aggiuntivi da includere",
+        "directory sempre incluse (anche se matchano ignore_dirs)",
+        "project context: myproject",
+        "file contents (light — signatures only)",
+        "install in editable mode",
+        "run tests",
+        "run specific test"
+      ],
+      "oracle_tokens": 974,
+      "scraped_tokens": 992
+    },
+    {
+      "source": "keepalive.md",
+      "status": "OK",
+      "token_recall": 0.973,
+      "rouge1_recall": 1.0,
+      "entity_recall": 1.0,
+      "section_coverage": 1.0,
+      "missing_entities": [],
+      "missing_sections": [],
+      "oracle_tokens": 125,
+      "scraped_tokens": 134
+    },
+    {
+      "source": "rag-chatbot.md",
+      "status": "OK",
+      "token_recall": 0.9988,
+      "rouge1_recall": 1.0,
+      "entity_recall": 1.0,
+      "section_coverage": 1.0,
+      "missing_entities": [],
+      "missing_sections": [],
+      "oracle_tokens": 1765,
+      "scraped_tokens": 1779
+    },
+    {
+      "source": "vending-locator.md",
+      "status": "OK",
+      "token_recall": 0.9266,
+      "rouge1_recall": 0.8514,
+      "entity_recall": 0.0,
+      "section_coverage": 1.0,
+      "missing_entities": [
+        "30%",
+        "33%"
+      ],
+      "missing_sections": [],
+      "oracle_tokens": 402,
+      "scraped_tokens": 390
+    },
+    {
+      "source": "vinted-bot.md",
+      "status": "OK",
+      "token_recall": 0.9938,
+      "rouge1_recall": 1.0,
+      "entity_recall": 1.0,
+      "section_coverage": 1.0,
+      "missing_entities": [],
+      "missing_sections": [],
+      "oracle_tokens": 1397,
+      "scraped_tokens": 1433
+    }
+  ],
+  "aggregated": {
+    "token_recall": 0.9631,
+    "rouge1_recall": 0.9428,
+    "entity_recall": 0.7917,
+    "section_coverage": 0.9382
+  }
+}
