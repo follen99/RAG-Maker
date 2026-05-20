@@ -1,122 +1,122 @@
 [
   {
     "category": "standard",
-    "expected_answer": "1 knowledge base",
-    "query": "Quanta knowledge base è inclusa nel piano Starter? [standard variation #0]",
-    "source_file": "company/pricing.html"
+    "expected_answer": "TechNova Solutions S.p.A.",
+    "query": "Qual è il nome dell'azienda?",
+    "source_file": "index.md"
   },
   {
     "category": "standard",
-    "expected_answer": "Generare sinonimi e varianti della query per migliorare il recall.",
-    "query": "Cosa bisogna fare secondo il principio 4 (Query expansion)? [standard variation #1]",
-    "source_file": "resources/blog.html"
+    "expected_answer": "15 Marzo 2018",
+    "query": "In quale data è stata fondata TechNova Solutions?",
+    "source_file": "index.md"
   },
   {
     "category": "standard",
-    "expected_answer": "1 knowledge base",
-    "query": "Quanta knowledge base è inclusa nel piano Starter? [standard variation #2]",
-    "source_file": "company/pricing.html"
+    "expected_answer": "Via dell'Innovazione 42, 20134 Milano, Italia",
+    "query": "Qual è l'indirizzo della sede principale?",
+    "source_file": "index.md"
   },
   {
     "category": "standard",
-    "expected_answer": "Generare sinonimi e varianti della query per migliorare il recall.",
-    "query": "Cosa bisogna fare secondo il principio 4 (Query expansion)? [standard variation #3]",
-    "source_file": "resources/blog.html"
+    "expected_answer": "IT12345678901",
+    "query": "Qual è la Partita IVA di TechNova Solutions?",
+    "source_file": "index.md"
   },
   {
     "category": "standard",
-    "expected_answer": "Hybrid search è obbligatoria: La ricerca semantica da sola non basta. Combina con BM25.",
-    "query": "Di cosa parla il principio 2 per l'ottimizzazione di un sistema RAG? [standard variation #4]",
-    "source_file": "resources/blog.html"
+    "expected_answer": "150",
+    "query": "Quanti dipendenti ha l'azienda?",
+    "source_file": "index.md"
   },
   {
     "category": "standard",
-    "expected_answer": "Generare sinonimi e varianti della query per migliorare il recall.",
-    "query": "Cosa bisogna fare secondo il principio 4 (Query expansion)? [standard variation #5]",
-    "source_file": "resources/blog.html"
+    "expected_answer": "Intelligenza Artificiale e Automazione",
+    "query": "In quale settore opera TechNova Solutions?",
+    "source_file": "index.md"
   },
   {
     "category": "standard",
-    "expected_answer": "€1.500 una tantum",
-    "query": "Quanto costa la setup fee per il piano Starter? [standard variation #6]",
-    "source_file": "company/pricing.html"
+    "expected_answer": "Da EUR 5.000",
+    "query": "Da quale prezzo parte la consulenza AI strategica?",
+    "source_file": "index.md"
   },
   {
     "category": "standard",
-    "expected_answer": "Generare sinonimi e varianti della query per migliorare il recall.",
-    "query": "Cosa bisogna fare secondo il principio 4 (Query expansion)? [standard variation #7]",
-    "source_file": "resources/blog.html"
+    "expected_answer": "GPT-4, Claude, Llama",
+    "query": "Quali modelli LLM sono citati per l'integrazione dei chatbot avanzati?",
+    "source_file": "index.md"
   },
   {
     "category": "standard",
-    "expected_answer": "€14.390/anno",
-    "query": "Qual è il prezzo annuale del piano Professional? [standard variation #8]",
-    "source_file": "company/pricing.html"
+    "expected_answer": "Monitoraggio 24/7",
+    "query": "Quale funzionalita di monitoraggio e inclusa nell'automazione processi?",
+    "source_file": "index.md"
   },
   {
     "category": "standard",
-    "expected_answer": "€14.390/anno",
-    "query": "Qual è il prezzo annuale del piano Professional? [standard variation #9]",
-    "source_file": "company/pricing.html"
+    "expected_answer": "85%",
+    "query": "Qual è l'accuracy indicata per FinAlytics Pro?",
+    "source_file": "index.md"
   },
   {
     "category": "standard",
-    "expected_answer": "1M di vettori 1536-dimensionali",
-    "query": "Quanti vettori sono stati usati nel test dei DB vettoriali? [standard variation #10]",
-    "source_file": "resources/blog.html"
+    "expected_answer": "Dispositivo medico classe IIa",
+    "query": "Come e classificato MediScan AI dal punto di vista CE?",
+    "source_file": "index.md"
   },
   {
     "category": "standard",
-    "expected_answer": "1M di vettori 1536-dimensionali",
-    "query": "Quanti vettori sono stati usati nel test dei DB vettoriali? [standard variation #11]",
-    "source_file": "resources/blog.html"
+    "expected_answer": "Dynamic pricing engine",
+    "query": "Quale funzionalita di pricing offre RetailMind?",
+    "source_file": "index.md"
   },
   {
     "category": "standard",
-    "expected_answer": "4h incluso",
-    "query": "Quanto training è incluso nel piano Professional? [standard variation #12]",
-    "source_file": "company/pricing.html"
+    "expected_answer": "5",
+    "query": "Quanti documenti PDF scaricabili sono elencati?",
+    "source_file": "index.md"
   },
   {
     "category": "standard",
-    "expected_answer": "$120",
-    "query": "Qual è il costo mensile di Weaviate Cloud? [standard variation #13]",
-    "source_file": "resources/blog.html"
+    "expected_answer": "Riduzione dei tempi di risposta del 70%",
+    "query": "Quale risultato e citato nel testimonial di Laura Bianchi (RetailGiant)?",
+    "source_file": "index.md"
   },
   {
     "category": "standard",
-    "expected_answer": "Un'azienda che offre servizi di AI RAG e piani pricing per chatbot.",
-    "query": "Cos'è TechNova Solutions? [standard variation #14]",
-    "source_file": "company/pricing.html"
+    "expected_answer": "EUR 12.5M",
+    "query": "Qual è il fatturato 2024 indicato nella tabella performance?",
+    "source_file": "index.md"
   },
   {
     "category": "standard",
-    "expected_answer": "m=16",
-    "query": "Quale parametro 'm' è consigliato per pgvector? [standard variation #15]",
-    "source_file": "resources/blog.html"
+    "expected_answer": "EUR 500.000 i.v.",
+    "query": "Qual è il capitale sociale dell'azienda?",
+    "source_file": "index.md"
   },
   {
     "category": "standard",
-    "expected_answer": "Dipende dalle condizioni di supporto descritte.",
-    "query": "Da che anno è attivo l'help desk via email? [standard variation #16]",
-    "source_file": "company/pricing.html"
+    "expected_answer": "47",
+    "query": "Quanti modelli sono riportati come deployati nel Web Component?",
+    "source_file": "index.md"
   },
   {
     "category": "standard",
-    "expected_answer": "€4.790/anno",
-    "query": "Qual è il costo annuale del piano Starter? [standard variation #17]",
-    "source_file": "company/pricing.html"
+    "expected_answer": "AES-256",
+    "query": "Quale algoritmo di cifratura at rest viene dichiarato nello status sicurezza?",
+    "source_file": "index.md"
   },
   {
     "category": "standard",
-    "expected_answer": "4h incluso",
-    "query": "Quanto training è incluso nel piano Professional? [standard variation #18]",
-    "source_file": "company/pricing.html"
+    "expected_answer": "30 giorni hot",
+    "query": "Qual è la retention hot dei backup secondo la FAQ?",
+    "source_file": "index.md"
   },
   {
     "category": "standard",
-    "expected_answer": "Generare sinonimi e varianti della query per migliorare il recall.",
-    "query": "Cosa bisogna fare secondo il principio 4 (Query expansion)? [standard variation #19]",
-    "source_file": "resources/blog.html"
+    "expected_answer": "Snowflake",
+    "query": "Quale partner ha la certificazione Elite Partner nella tabella?",
+    "source_file": "index.md"
   }
 ]

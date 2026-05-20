@@ -140,7 +140,16 @@ class RAGChatbot:
         logger.info(f"LLM call — provider=openai model={model}")
         async with httpx.AsyncClient(timeout=config.RAG_LLM_TIMEOUT) as client:
             resp = await client.post(url, json=payload, headers=headers)
-            resp.raise_for_status()
+            try:
+                resp.raise_for_status()
+            except httpx.HTTPStatusError as exc:
+                detail = ""
+                try:
+                    payload_err = resp.json()
+                    detail = payload_err.get("error", {}).get("message") or payload_err.get("message") or str(payload_err)
+                except Exception:
+                    detail = resp.text
+                raise RuntimeError(f"OpenAI-compatible error {resp.status_code}: {detail}") from exc
             data = resp.json()
         content = data.get("choices", [{}])[0].get("message", {}).get("content", "")
         content = content.strip()
@@ -184,7 +193,16 @@ class RAGChatbot:
         logger.info(f"LLM call — provider=google model={model}")
         async with httpx.AsyncClient(timeout=config.RAG_LLM_TIMEOUT) as client:
             resp = await client.post(url, params={"key": api_key}, json=payload)
-            resp.raise_for_status()
+            try:
+                resp.raise_for_status()
+            except httpx.HTTPStatusError as exc:
+                detail = ""
+                try:
+                    payload_err = resp.json()
+                    detail = payload_err.get("error", {}).get("message") or payload_err.get("message") or str(payload_err)
+                except Exception:
+                    detail = resp.text
+                raise RuntimeError(f"Google error {resp.status_code}: {detail}") from exc
             data = resp.json()
 
         candidates = data.get("candidates") or []

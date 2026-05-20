@@ -1,122 +1,122 @@
 [
   {
     "category": "factual",
-    "expected_answer": "Un'azienda che offre servizi di AI RAG e piani pricing per chatbot.",
-    "query": "Cos'è TechNova Solutions? [factual variation #0]",
-    "source_file": "company/pricing.html"
+    "expected_answer": "https://api.technova.ai/v1",
+    "query": "Qual è il Base URL delle API TechNova?",
+    "source_file": "api.md"
   },
   {
     "category": "factual",
-    "expected_answer": "Generare sinonimi e varianti della query per migliorare il recall.",
-    "query": "Cosa bisogna fare secondo il principio 4 (Query expansion)? [factual variation #1]",
-    "source_file": "resources/blog.html"
+    "expected_answer": "Authorization: Bearer <token>",
+    "query": "Quale header di autenticazione e richiesto per le richieste API?",
+    "source_file": "api.md"
   },
   {
     "category": "factual",
-    "expected_answer": "45ms",
-    "query": "Qual è la latenza p99 di Pinecone Serverless? [factual variation #2]",
-    "source_file": "resources/blog.html"
+    "expected_answer": "100 richieste/ora",
+    "query": "Qual è il rate limit del Free tier?",
+    "source_file": "api.md"
   },
   {
     "category": "factual",
-    "expected_answer": "pgvector con indice HNSW (m=16, ef_construction=128)",
-    "query": "Cosa è consigliato per workload enterprise secondo l'articolo del blog? [factual variation #3]",
-    "source_file": "resources/blog.html"
+    "expected_answer": "10.000 richieste/ora",
+    "query": "Qual è il rate limit del Pro tier?",
+    "source_file": "api.md"
   },
   {
     "category": "factual",
-    "expected_answer": "Dipende dalle condizioni di supporto descritte.",
-    "query": "Da che anno è attivo l'help desk via email? [factual variation #4]",
-    "source_file": "company/pricing.html"
+    "expected_answer": "15 Gennaio 2024",
+    "query": "In quale data e stato pubblicato il post su ottimizzazione RAG?",
+    "source_file": "blog.md"
   },
   {
     "category": "factual",
-    "expected_answer": "€0.008/query extra",
-    "query": "Qual è il costo di una query extra nel piano Professional? [factual variation #5]",
-    "source_file": "company/pricing.html"
+    "expected_answer": "7",
+    "query": "Quanti principi fondamentali sono elencati nel post sull'ottimizzazione RAG?",
+    "source_file": "blog.md"
   },
   {
     "category": "factual",
-    "expected_answer": "Starter, Professional, Enterprise.",
-    "query": "Quali sono i piani di abbonamento disponibili? [factual variation #6]",
-    "source_file": "company/pricing.html"
+    "expected_answer": "28ms",
+    "query": "Qual è la latency p99 di pgvector nel confronto dei vector DB?",
+    "source_file": "blog.md"
   },
   {
     "category": "factual",
-    "expected_answer": "Dipende dalle condizioni di supporto descritte.",
-    "query": "Da che anno è attivo l'help desk via email? [factual variation #7]",
-    "source_file": "company/pricing.html"
+    "expected_answer": "1.5k QPS",
+    "query": "Qual è il throughput di Weaviate Cloud nel confronto?",
+    "source_file": "blog.md"
   },
   {
     "category": "factual",
-    "expected_answer": "3k QPS",
-    "query": "Qual è il throughput di pgvector (RDS)? [factual variation #8]",
-    "source_file": "resources/blog.html"
+    "expected_answer": "m=16, ef_construction=128",
+    "query": "Quali parametri HNSW sono consigliati per pgvector?",
+    "source_file": "blog.md"
   },
   {
     "category": "factual",
-    "expected_answer": "No, è disabilitata (disabled).",
-    "query": "L'API access è inclusa nel piano Starter? [factual variation #9]",
-    "source_file": "company/pricing.html"
+    "expected_answer": "EUR 65.000 - EUR 85.000",
+    "query": "Qual è la RAL indicata per il ruolo Senior AI Engineer?",
+    "source_file": "careers.md"
   },
   {
     "category": "factual",
-    "expected_answer": "1M di vettori 1536-dimensionali",
-    "query": "Quanti vettori sono stati usati nel test dei DB vettoriali? [factual variation #10]",
-    "source_file": "resources/blog.html"
+    "expected_answer": "Remoto (Italia)",
+    "query": "Qual è la location per il ruolo MLOps Engineer?",
+    "source_file": "careers.md"
   },
   {
     "category": "factual",
-    "expected_answer": "$120",
-    "query": "Qual è il costo mensile di Weaviate Cloud? [factual variation #11]",
-    "source_file": "resources/blog.html"
+    "expected_answer": "EUR 3.000/anno",
+    "query": "Qual è il budget formazione annuale tra i benefit?",
+    "source_file": "careers.md"
   },
   {
     "category": "factual",
-    "expected_answer": "Starter, Professional, Enterprise.",
-    "query": "Quali sono i piani di abbonamento disponibili? [factual variation #12]",
-    "source_file": "company/pricing.html"
+    "expected_answer": "10M",
+    "query": "Quanti utenti attivi ha il progetto di recommendation in migrazione a GCP?",
+    "source_file": "careers.md"
   },
   {
     "category": "factual",
-    "expected_answer": "Dipende dalle condizioni di supporto descritte.",
-    "query": "Da che anno è attivo l'help desk via email? [factual variation #13]",
-    "source_file": "company/pricing.html"
+    "expected_answer": "340%",
+    "query": "Qual è il ROI del case study Banca Nazionale?",
+    "source_file": "case-studies.md"
   },
   {
     "category": "factual",
-    "expected_answer": "€14.390/anno",
-    "query": "Qual è il prezzo annuale del piano Professional? [factual variation #14]",
-    "source_file": "company/pricing.html"
+    "expected_answer": "99.2%",
+    "query": "Qual è l'accuracy nel case study Ospedale San Raffaele?",
+    "source_file": "case-studies.md"
   },
   {
     "category": "factual",
-    "expected_answer": "10.000 query/mese",
-    "query": "Quante query mensili sono incluse nel piano Starter? [factual variation #15]",
-    "source_file": "company/pricing.html"
+    "expected_answer": "+45%",
+    "query": "Di quanto aumenta la conversione nel case study RetailGiant?",
+    "source_file": "case-studies.md"
   },
   {
     "category": "factual",
-    "expected_answer": "€1.500 una tantum",
-    "query": "Quanto costa la setup fee per il piano Starter? [factual variation #16]",
-    "source_file": "company/pricing.html"
+    "expected_answer": "-60%",
+    "query": "Qual è la riduzione del downtime nel caso AutoTech?",
+    "source_file": "case-studies.md"
   },
   {
     "category": "factual",
-    "expected_answer": "€14.390/anno",
-    "query": "Qual è il prezzo annuale del piano Professional? [factual variation #17]",
-    "source_file": "company/pricing.html"
+    "expected_answer": "3.000",
+    "query": "Qual è il backlog di pratiche nel caso Assicurazione Futura?",
+    "source_file": "case-studies.md"
   },
   {
     "category": "factual",
-    "expected_answer": "Un'azienda che offre servizi di AI RAG e piani pricing per chatbot.",
-    "query": "Cos'è TechNova Solutions? [factual variation #18]",
-    "source_file": "company/pricing.html"
+    "expected_answer": "85%",
+    "query": "Quale percentuale di query viene gestita automaticamente nel caso FarmaClick?",
+    "source_file": "case-studies.md"
   },
   {
     "category": "factual",
-    "expected_answer": "sales@technova.it",
-    "query": "A chi ci si deve rivolgere per il piano Enterprise? [factual variation #19]",
-    "source_file": "company/pricing.html"
+    "expected_answer": "EUR 499/mese",
+    "query": "Qual è il prezzo mensile del piano Starter?",
+    "source_file": "pricing.md"
   }
 ]

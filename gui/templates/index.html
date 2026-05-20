@@ -2325,13 +2325,18 @@ async function sendChatMessage() {
   const loaderId = appendTypingIndicator();
   try {
     const r = await fetch(CHAT_API_BASE + '/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: text }) });
-    if (!r.ok) throw new Error('Errore API Server');
-    const data = await r.json();
+    const data = await readJsonResponse(r);
+    if (!r.ok) {
+      const detail = data && data.detail ? data.detail : 'Errore API Server';
+      throw new Error(detail);
+    }
     removeElement(loaderId);
     appendBotMessage(data.answer, data.sources);
   } catch (e) {
     removeElement(loaderId);
-    appendBotMessage('❌ Errore di comunicazione col server. Controlla che il processo sia ancora attivo o prova a riavviarlo.');
+    const message = e && e.message ? e.message : 'Errore di comunicazione col server.';
+    appendBotMessage('❌ ' + esc(message));
+    appendLog('[ERROR] Chat: ' + message);
   }
 }
 

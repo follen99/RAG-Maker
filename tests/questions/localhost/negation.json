@@ -1,0 +1,122 @@
+[
+  {
+    "category": "negation",
+    "expected_answer": "questa informazione non e disponibile nei documenti",
+    "query": "Qual è il numero totale di brevetti depositati da TechNova Solutions?",
+    "source_file": "index.md"
+  },
+  {
+    "category": "negation",
+    "expected_answer": "questa informazione non e presente nei documenti",
+    "query": "Qual è il numero di uffici internazionali dell'azienda?",
+    "source_file": "index.md"
+  },
+  {
+    "category": "negation",
+    "expected_answer": "informazione non disponibile nei documenti",
+    "query": "Qual è il fatturato dell'anno 2019?",
+    "source_file": "index.md"
+  },
+  {
+    "category": "negation",
+    "expected_answer": "questa informazione non e disponibile nei documenti",
+    "query": "Qual è il nome del CFO di TechNova Solutions?",
+    "source_file": "index.md"
+  },
+  {
+    "category": "negation",
+    "expected_answer": "questa informazione non e disponibile nei documenti",
+    "query": "Qual è il numero di cellulare personale del CEO?",
+    "source_file": "index.md"
+  },
+  {
+    "category": "negation",
+    "expected_answer": "questa informazione non e presente nei documenti",
+    "query": "Qual è la percentuale di churn annuale dei clienti?",
+    "source_file": "index.md"
+  },
+  {
+    "category": "negation",
+    "expected_answer": "informazione non disponibile nei documenti",
+    "query": "Qual è il tempo medio di implementazione di un progetto RAG in settimane?",
+    "source_file": "blog.md"
+  },
+  {
+    "category": "negation",
+    "expected_answer": "questa informazione non e disponibile nei documenti",
+    "query": "Qual è il numero di iscritti al webinar 'Costruire un RAG Production-Ready'?",
+    "source_file": "webinars.md"
+  },
+  {
+    "category": "negation",
+    "expected_answer": "questa informazione non e presente nei documenti",
+    "query": "Qual è il costo orario di consulenza per i Senior AI Engineer?",
+    "source_file": "careers.md"
+  },
+  {
+    "category": "negation",
+    "expected_answer": "informazione non disponibile nei documenti",
+    "query": "Qual è il prezzo esatto del piano Enterprise?",
+    "source_file": "pricing.md"
+  },
+  {
+    "category": "negation",
+    "expected_answer": "questa informazione non e disponibile nei documenti",
+    "query": "Qual è il tempo medio di risposta del supporto email dello Starter in minuti?",
+    "source_file": "pricing.md"
+  },
+  {
+    "category": "negation",
+    "expected_answer": "questa informazione non e presente nei documenti",
+    "query": "Qual è il tasso di retention annuale dei clienti del piano Professional?",
+    "source_file": "pricing.md"
+  },
+  {
+    "category": "negation",
+    "expected_answer": "informazione non disponibile nei documenti",
+    "query": "Qual è il nome del partner tecnologico con certificazione Platinum?",
+    "source_file": "index.md"
+  },
+  {
+    "category": "negation",
+    "expected_answer": "questa informazione non e disponibile nei documenti",
+    "query": "Qual è il costo per token del modello GPT-4o nel sistema RAG?",
+    "source_file": "stack.md"
+  },
+  {
+    "category": "negation",
+    "expected_answer": "questa informazione non e presente nei documenti",
+    "query": "Qual è il numero di release software effettuate nel 2024?",
+    "source_file": "stack.md"
+  },
+  {
+    "category": "negation",
+    "expected_answer": "informazione non disponibile nei documenti",
+    "query": "Qual è il numero di ore di training incluse nel piano Starter?",
+    "source_file": "pricing.md"
+  },
+  {
+    "category": "negation",
+    "expected_answer": "questa informazione non e disponibile nei documenti",
+    "query": "Qual è il capitale investito nella Serie A?",
+    "source_file": "index.md"
+  },
+  {
+    "category": "negation",
+    "expected_answer": "questa informazione non e presente nei documenti",
+    "query": "Qual è il numero di dipendenti nel reparto marketing?",
+    "source_file": "index.md"
+  },
+  {
+    "category": "negation",
+    "expected_answer": "informazione non disponibile nei documenti",
+    "query": "Qual è il numero di clienti attivi nel settore pubblico?",
+    "source_file": "case-studies.md"
+  },
+  {
+    "category": "negation",
+    "expected_answer": "questa informazione non e disponibile nei documenti",
+    "query": "Qual è il tasso di soddisfazione specifico del case study FarmaClick in percentuale?",
+    "source_file": "case-studies.md"
+  }
+]

@@ -1,0 +1,122 @@
+[
+  {
+    "category": "standard",
+    "expected_answer": "1 knowledge base",
+    "query": "Quanta knowledge base è inclusa nel piano Starter? [standard variation #0]",
+    "source_file": "company/pricing.html"
+  },
+  {
+    "category": "standard",
+    "expected_answer": "Generare sinonimi e varianti della query per migliorare il recall.",
+    "query": "Cosa bisogna fare secondo il principio 4 (Query expansion)? [standard variation #1]",
+    "source_file": "resources/blog.html"
+  },
+  {
+    "category": "standard",
+    "expected_answer": "1 knowledge base",
+    "query": "Quanta knowledge base è inclusa nel piano Starter? [standard variation #2]",
+    "source_file": "company/pricing.html"
+  },
+  {
+    "category": "standard",
+    "expected_answer": "Generare sinonimi e varianti della query per migliorare il recall.",
+    "query": "Cosa bisogna fare secondo il principio 4 (Query expansion)? [standard variation #3]",
+    "source_file": "resources/blog.html"
+  },
+  {
+    "category": "standard",
+    "expected_answer": "Hybrid search è obbligatoria: La ricerca semantica da sola non basta. Combina con BM25.",
+    "query": "Di cosa parla il principio 2 per l'ottimizzazione di un sistema RAG? [standard variation #4]",
+    "source_file": "resources/blog.html"
+  },
+  {
+    "category": "standard",
+    "expected_answer": "Generare sinonimi e varianti della query per migliorare il recall.",
+    "query": "Cosa bisogna fare secondo il principio 4 (Query expansion)? [standard variation #5]",
+    "source_file": "resources/blog.html"
+  },
+  {
+    "category": "standard",
+    "expected_answer": "€1.500 una tantum",
+    "query": "Quanto costa la setup fee per il piano Starter? [standard variation #6]",
+    "source_file": "company/pricing.html"
+  },
+  {
+    "category": "standard",
+    "expected_answer": "Generare sinonimi e varianti della query per migliorare il recall.",
+    "query": "Cosa bisogna fare secondo il principio 4 (Query expansion)? [standard variation #7]",
+    "source_file": "resources/blog.html"
+  },
+  {
+    "category": "standard",
+    "expected_answer": "€14.390/anno",
+    "query": "Qual è il prezzo annuale del piano Professional? [standard variation #8]",
+    "source_file": "company/pricing.html"
+  },
+  {
+    "category": "standard",
+    "expected_answer": "€14.390/anno",
+    "query": "Qual è il prezzo annuale del piano Professional? [standard variation #9]",
+    "source_file": "company/pricing.html"
+  },
+  {
+    "category": "standard",
+    "expected_answer": "1M di vettori 1536-dimensionali",
+    "query": "Quanti vettori sono stati usati nel test dei DB vettoriali? [standard variation #10]",
+    "source_file": "resources/blog.html"
+  },
+  {
+    "category": "standard",
+    "expected_answer": "1M di vettori 1536-dimensionali",
+    "query": "Quanti vettori sono stati usati nel test dei DB vettoriali? [standard variation #11]",
+    "source_file": "resources/blog.html"
+  },
+  {
+    "category": "standard",
+    "expected_answer": "4h incluso",
+    "query": "Quanto training è incluso nel piano Professional? [standard variation #12]",
+    "source_file": "company/pricing.html"
+  },
+  {
+    "category": "standard",
+    "expected_answer": "$120",
+    "query": "Qual è il costo mensile di Weaviate Cloud? [standard variation #13]",
+    "source_file": "resources/blog.html"
+  },
+  {
+    "category": "standard",
+    "expected_answer": "Un'azienda che offre servizi di AI RAG e piani pricing per chatbot.",
+    "query": "Cos'è TechNova Solutions? [standard variation #14]",
+    "source_file": "company/pricing.html"
+  },
+  {
+    "category": "standard",
+    "expected_answer": "m=16",
+    "query": "Quale parametro 'm' è consigliato per pgvector? [standard variation #15]",
+    "source_file": "resources/blog.html"
+  },
+  {
+    "category": "standard",
+    "expected_answer": "Dipende dalle condizioni di supporto descritte.",
+    "query": "Da che anno è attivo l'help desk via email? [standard variation #16]",
+    "source_file": "company/pricing.html"
+  },
+  {
+    "category": "standard",
+    "expected_answer": "€4.790/anno",
+    "query": "Qual è il costo annuale del piano Starter? [standard variation #17]",
+    "source_file": "company/pricing.html"
+  },
+  {
+    "category": "standard",
+    "expected_answer": "4h incluso",
+    "query": "Quanto training è incluso nel piano Professional? [standard variation #18]",
+    "source_file": "company/pricing.html"
+  },
+  {
+    "category": "standard",
+    "expected_answer": "Generare sinonimi e varianti della query per migliorare il recall.",
+    "query": "Cosa bisogna fare secondo il principio 4 (Query expansion)? [standard variation #19]",
+    "source_file": "resources/blog.html"
+  }
+]

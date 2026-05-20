@@ -1,2 +1,0 @@
-ignore_dirs = ["data", "__pycache__", ".venv", "test-venv"]
-# "step1_crawl", "step2_extract", "step3_embed"

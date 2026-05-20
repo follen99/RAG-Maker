@@ -1,4 +1,4 @@
-il tuo compito è analizzare la codebase in [CARTELLA-KNOWLEDGE-BASE] ed estrarre delle informazioni in modo da creare delle domande-risposte che verranno usate come oracolo per il testing di un sistema RAG; devi produrre un file json nel seguente formato adattando le domande alla conoscenza di base presente all'interno della cartella (files md, html, etc):
+il tuo compito è analizzare i documenti in tests/coverage/localhost/data/oracle ed estrarre delle informazioni in modo da creare delle domande-risposte che verranno usate come oracolo per il testing di un sistema RAG; devi produrre un file json nel seguente formato adattando le domande alla conoscenza di base presente all'interno della cartella (files md, html, etc):
 
 ```json
 [

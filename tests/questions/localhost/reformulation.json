@@ -1,0 +1,122 @@
+[
+  {
+    "category": "reformulation",
+    "expected_answer": "https://api.technova.ai/v1",
+    "query": "Quale indirizzo base devono usare i client per le chiamate alle API?",
+    "source_file": "api.md"
+  },
+  {
+    "category": "reformulation",
+    "expected_answer": "Authorization: Bearer <token>",
+    "query": "Con quale intestazione si invia il token bearer nelle richieste?",
+    "source_file": "api.md"
+  },
+  {
+    "category": "reformulation",
+    "expected_answer": "100 richieste/ora",
+    "query": "Qual è la soglia oraria prevista per il piano gratuito?",
+    "source_file": "api.md"
+  },
+  {
+    "category": "reformulation",
+    "expected_answer": "10.000 richieste/ora",
+    "query": "Quante richieste all'ora consente il piano Pro delle API?",
+    "source_file": "api.md"
+  },
+  {
+    "category": "reformulation",
+    "expected_answer": "15 Gennaio 2024",
+    "query": "Quando e stato pubblicato l'articolo sulle lezioni apprese dai deployment RAG?",
+    "source_file": "blog.md"
+  },
+  {
+    "category": "reformulation",
+    "expected_answer": "7",
+    "query": "Quanti punti guida sono elencati nella lista dei principi?",
+    "source_file": "blog.md"
+  },
+  {
+    "category": "reformulation",
+    "expected_answer": "28ms",
+    "query": "Nel confronto dei database vettoriali, quale p99 ha pgvector?",
+    "source_file": "blog.md"
+  },
+  {
+    "category": "reformulation",
+    "expected_answer": "1.5k QPS",
+    "query": "Qual è la capacita di throughput dichiarata per Weaviate Cloud?",
+    "source_file": "blog.md"
+  },
+  {
+    "category": "reformulation",
+    "expected_answer": "m=16, ef_construction=128",
+    "query": "Quali valori di m ed ef_construction sono suggeriti per l'indice HNSW?",
+    "source_file": "blog.md"
+  },
+  {
+    "category": "reformulation",
+    "expected_answer": "EUR 65.000 - EUR 85.000",
+    "query": "Qual è la fascia retributiva annua per il ruolo Senior AI Engineer?",
+    "source_file": "careers.md"
+  },
+  {
+    "category": "reformulation",
+    "expected_answer": "Remoto (Italia)",
+    "query": "Dove si svolge il lavoro per il ruolo MLOps Engineer?",
+    "source_file": "careers.md"
+  },
+  {
+    "category": "reformulation",
+    "expected_answer": "EUR 3.000/anno",
+    "query": "A quanto ammonta il budget di formazione annuale?",
+    "source_file": "careers.md"
+  },
+  {
+    "category": "reformulation",
+    "expected_answer": "10M",
+    "query": "Su quanti utenti attivi opera il sistema di recommendation in migrazione?",
+    "source_file": "careers.md"
+  },
+  {
+    "category": "reformulation",
+    "expected_answer": "340%",
+    "query": "Qual è il ritorno sull'investimento del progetto Banca Nazionale?",
+    "source_file": "case-studies.md"
+  },
+  {
+    "category": "reformulation",
+    "expected_answer": "99.2%",
+    "query": "Qual è la percentuale di accuratezza dichiarata per San Raffaele?",
+    "source_file": "case-studies.md"
+  },
+  {
+    "category": "reformulation",
+    "expected_answer": "+45%",
+    "query": "Di quanto cresce la conversione per RetailGiant?",
+    "source_file": "case-studies.md"
+  },
+  {
+    "category": "reformulation",
+    "expected_answer": "-60%",
+    "query": "Quanto si riducono i fermi macchina nel caso AutoTech?",
+    "source_file": "case-studies.md"
+  },
+  {
+    "category": "reformulation",
+    "expected_answer": "3.000",
+    "query": "Quante pratiche erano in arretrato per Assicurazione Futura?",
+    "source_file": "case-studies.md"
+  },
+  {
+    "category": "reformulation",
+    "expected_answer": "85%",
+    "query": "Quale quota di richieste viene gestita automaticamente per FarmaClick?",
+    "source_file": "case-studies.md"
+  },
+  {
+    "category": "reformulation",
+    "expected_answer": "EUR 499/mese",
+    "query": "Qual è il canone mensile del piano Starter?",
+    "source_file": "pricing.md"
+  }
+]

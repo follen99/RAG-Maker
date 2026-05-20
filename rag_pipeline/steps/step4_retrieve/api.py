@@ -123,7 +123,7 @@ async def chat(req: ChatRequest) -> ChatResponse:
         return ChatResponse(**result)
     except Exception as exc:
         logger.exception("Errore durante answer_for_ui")
-        raise HTTPException(status_code=500, detail=str(exc))
+        raise HTTPException(status_code=502, detail=str(exc))
 
 
 @app.post("/api/reset")
