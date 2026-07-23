@@ -142,10 +142,6 @@ class CrawlerStep:
         max_depth: Optional[int] = None,
         url_filter: Optional[List[str]] = None,
     ):
-        if max_depth is not None:
-            import steps.step1_crawl.config as cfg
-            cfg.BFS_MAX_DEPTH = max_depth
-
         # ── Scoperta URL ──────────────────────────────────────────────────────
         urls: List[str] = []
 
@@ -166,7 +162,7 @@ class CrawlerStep:
 
             elif self.bfs_start_url:
                 logger.info(f"[CRAWL] BFS da: {self.bfs_start_url}")
-                urls = await self.discoverer.crawl_links_bfs(self.bfs_start_url)
+                urls = await self.discoverer.crawl_links_bfs(self.bfs_start_url, max_depth=max_depth)
 
                 # Se il BFS statico non ha trovato nulla di utile (SPA/JS-heavy),
                 # ri-tenta con il BFS dinamico (crawl4ai).
@@ -175,13 +171,13 @@ class CrawlerStep:
                         f"[CRAWL] BFS statico ha trovato solo {len(urls)} URL — "
                         f"attivo BFS dinamico (crawl4ai) per siti JS-heavy."
                     )
-                    urls = await self.discoverer.crawl_links_bfs_dynamic(self.bfs_start_url)
+                    urls = await self.discoverer.crawl_links_bfs_dynamic(self.bfs_start_url, max_depth=max_depth)
 
             else:
                 urls = await self.discoverer.get_urls_from_sitemap()
                 if len(urls) < _SITEMAP_MIN_URLS:
                     logger.info(f"[CRAWL] Sitemap povera ({len(urls)} URL) → BFS statico...")
-                    bfs_urls = await self.discoverer.crawl_links_bfs(self.base_url)
+                    bfs_urls = await self.discoverer.crawl_links_bfs(self.base_url, max_depth=max_depth)
 
                     # Se anche il BFS statico è deludente, prova quello dinamico
                     if len(bfs_urls) <= _BFS_STATIC_MIN_URLS:
@@ -189,7 +185,7 @@ class CrawlerStep:
                             f"[CRAWL] BFS statico ha trovato solo {len(bfs_urls)} URL — "
                             f"attivo BFS dinamico (crawl4ai)."
                         )
-                        bfs_urls = await self.discoverer.crawl_links_bfs_dynamic(self.base_url)
+                        bfs_urls = await self.discoverer.crawl_links_bfs_dynamic(self.base_url, max_depth=max_depth)
 
                     urls += bfs_urls
 
@@ -527,10 +523,6 @@ class CrawlerStep:
         ritorna (urls, site_map_path) senza avviare il crawl.
         Usato dalla GUI in modalità --interactive-crawl.
         """
-        if max_depth is not None:
-            import steps.step1_crawl.config as cfg
-            cfg.BFS_MAX_DEPTH = max_depth
-
         # ── Scoperta URL (identica a run()) ──────────────────────────────────
         urls: List[str] = []
 
@@ -540,7 +532,7 @@ class CrawlerStep:
 
         elif self.bfs_start_url:
             logger.info(f"[CRAWL] BFS da: {self.bfs_start_url}")
-            urls = await self.discoverer.crawl_links_bfs(self.bfs_start_url)
+            urls = await self.discoverer.crawl_links_bfs(self.bfs_start_url, max_depth=max_depth)
 
             # Se il BFS statico non ha trovato nulla di utile (SPA/JS-heavy),
             # ri-tenta con il BFS dinamico (crawl4ai).
@@ -549,13 +541,13 @@ class CrawlerStep:
                     f"[CRAWL] BFS statico ha trovato solo {len(urls)} URL — "
                     f"attivo BFS dinamico (crawl4ai) per siti JS-heavy."
                 )
-                urls = await self.discoverer.crawl_links_bfs_dynamic(self.bfs_start_url)
+                urls = await self.discoverer.crawl_links_bfs_dynamic(self.bfs_start_url, max_depth=max_depth)
 
         else:
             urls = await self.discoverer.get_urls_from_sitemap()
             if len(urls) < _SITEMAP_MIN_URLS:
                 logger.info(f"[CRAWL] Sitemap povera ({len(urls)} URL) → BFS statico...")
-                bfs_urls = await self.discoverer.crawl_links_bfs(self.base_url)
+                bfs_urls = await self.discoverer.crawl_links_bfs(self.base_url, max_depth=max_depth)
 
                 # Se anche il BFS statico è deludente, prova quello dinamico
                 if len(bfs_urls) <= _BFS_STATIC_MIN_URLS:
@@ -563,7 +555,7 @@ class CrawlerStep:
                         f"[CRAWL] BFS statico ha trovato solo {len(bfs_urls)} URL — "
                         f"attivo BFS dinamico (crawl4ai)."
                     )
-                    bfs_urls = await self.discoverer.crawl_links_bfs_dynamic(self.base_url)
+                    bfs_urls = await self.discoverer.crawl_links_bfs_dynamic(self.base_url, max_depth=max_depth)
 
                 urls += bfs_urls
 

@@ -1,13 +1,20 @@
 import re
+import hashlib
 from urllib.parse import urlparse, urlunparse, urlencode, parse_qs, urldefrag
 
 def get_site_name(url: str) -> str:
-    netloc = urlparse(url).netloc.replace("www.", "")
-    return netloc.replace(":", "_") # Gestisce le porte come localhost:8000
+    netloc = urlparse(url).netloc
+    # Rimuove solo il prefisso "www." iniziale (non una sottostringa qualsiasi).
+    if netloc.startswith("www."):
+        netloc = netloc[4:]
+    return netloc.replace(":", "_")  # Gestisce le porte come localhost:8000
 
 def url_to_filename(url: str) -> str:
+    # Sanitizzazione dell'URL + suffisso hash per evitare collisioni tra URL
+    # distinti che si normalizzano allo stesso prefisso (o vengono troncati).
     clean = re.sub(r'[^a-zA-Z0-9]', '_', url)
-    return clean[:150]
+    digest = hashlib.md5(url.encode("utf-8")).hexdigest()[:8]
+    return f"{clean[:140]}_{digest}"
 
 def canonicalize_url(url: str) -> str:
     url, _ = urldefrag(url)

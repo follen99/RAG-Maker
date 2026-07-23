@@ -603,6 +603,20 @@
 // Usa il proxy GUI verso il backend RAG (evita CORS e porta 5000 non esposta al browser).
 const CHAT_API_BASE = window.location.protocol + '//' + window.location.host + '/api';
 
+// Session id persistente per isolare la history di questo browser da altri client.
+const CHAT_SESSION_ID = (() => {
+  try {
+    let sid = localStorage.getItem('ragSessionId');
+    if (!sid) {
+      sid = (crypto.randomUUID ? crypto.randomUUID() : 'sess-' + Date.now() + '-' + Math.random().toString(16).slice(2));
+      localStorage.setItem('ragSessionId', sid);
+    }
+    return sid;
+  } catch (e) {
+    return 'web';
+  }
+})();
+
 // ── State ─────────────────────────────────────────────────────────────────────
 let currentDomain           = '';
 let allFiles                = [];
@@ -2324,7 +2338,7 @@ async function sendChatMessage() {
   appendUserMessage(text);
   const loaderId = appendTypingIndicator();
   try {
-    const r = await fetch(CHAT_API_BASE + '/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: text }) });
+    const r = await fetch(CHAT_API_BASE + '/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: text, session_id: CHAT_SESSION_ID }) });
     const data = await readJsonResponse(r);
     if (!r.ok) {
       const detail = data && data.detail ? data.detail : 'Errore API Server';

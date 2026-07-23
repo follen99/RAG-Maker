@@ -31,26 +31,43 @@ def build_line_blacklist(files_content: Dict[str, str], min_files: int) -> Set[s
     return blacklist
 
 def apply_static_clean(text: str, blacklist: Set[str]) -> str:
-    """Rimuove le righe nella blacklist E rimuove righe duplicate nello stesso file."""
+    """
+    Rimuove le righe boilerplate (blacklist globale) e i duplicati esatti interni
+    al file, PRESERVANDO le righe vuote come separatori di paragrafo.
+
+    Nota: mantenere i confini di paragrafo è essenziale, perché il chunker semantico
+    divide per paragrafi su `\\n{2,}`. Le righe vuote consecutive vengono compattate
+    a una sola per evitare accumuli.
+    """
     result = []
     seen_in_file = set()
-    
+
     for line in text.splitlines():
         clean_line = line.strip()
+
+        # Riga vuota → separatore di paragrafo (compatta i vuoti consecutivi)
         if not clean_line:
+            if result and result[-1] != "":
+                result.append("")
             continue
-        
+
         # 1. Salta se è boilerplate globale
         if clean_line in blacklist:
             continue
-            
+
         # 2. Salta se è un duplicato esatto interno al file (Intra-file dedup)
         if clean_line in seen_in_file:
             continue
-            
+
         seen_in_file.add(clean_line)
-        result.append(line) # Mantieni la formattazione originale (indentazioni)
-        
+        result.append(line)  # Mantieni la formattazione originale (indentazioni)
+
+    # Rimuove eventuali righe vuote iniziali/finali
+    while result and result[0] == "":
+        result.pop(0)
+    while result and result[-1] == "":
+        result.pop()
+
     return "\n".join(result)
 
 

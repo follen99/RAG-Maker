@@ -9,8 +9,6 @@ Effettua ricerca ibrida tramite FastEmbed (BM25) + Embeddings locali.
 import logging
 import os
 import uuid
-from collections import defaultdict
-from typing import Dict, List
 
 from qdrant_client import QdrantClient
 from qdrant_client.http import models as qdrant_models
@@ -95,13 +93,6 @@ class EmbeddingStep:
         logger.info(f"Salvataggio di {total} chunk su Qdrant (batch_size={config.EMBEDDING_BATCH_SIZE})…")
 
         # ── Elaborazione a Batch (per mantenere il salvataggio incrementale) ──
-        file_chunk_totals: Dict[str, int] = {}
-        for doc in pending_docs:
-            sf = doc.metadata.get("source_file", "")
-            if sf:
-                file_chunk_totals[sf] = int(doc.metadata.get("total_chunks", 1))
-
-        file_embedded_counts: Dict[str, int] = defaultdict(int)
         batch_size = config.EMBEDDING_BATCH_SIZE
 
         # Verifica se la collection esiste già
@@ -154,12 +145,8 @@ class EmbeddingStep:
                 vectorstore.add_documents(documents=batch_docs, ids=vector_ids)
 
                 # ── Checkpoint su SQLite ──────────────────────────────────────
-                self._registry.mark_chunks_embedded(batch_ids)
-
-                for doc in batch_docs:
-                    sf = doc.metadata.get("source_file", "")
-                    if sf:
-                        file_embedded_counts[sf] += 1
+                # Segna come embeddati solo i chunk realmente tracciati nel registro.
+                self._registry.mark_chunks_embedded([cid for cid in batch_ids if cid])
 
                 logger.info(f"Batch {i//batch_size + 1} completato ({len(batch_docs)} chunk)")
 
@@ -167,10 +154,8 @@ class EmbeddingStep:
                 logger.error(f"Errore nel batch {i // batch_size + 1}: {exc}", exc_info=True)
 
         # ── Aggiorna lo stato dei file completati ─────────────────────────────
-        for source_file, n_done in file_embedded_counts.items():
-            expected = file_chunk_totals.get(source_file, 0)
-            if expected > 0 and n_done >= expected:
-                self._registry.mark_file_embedded(source_file)
+        # Un file è 'ok' quando non ha più chunk con embedded=0 (gestisce anche l'incrementale).
+        self._registry.refresh_embed_status()
 
         final_stats = self._registry.embed_stats()
         logger.info(

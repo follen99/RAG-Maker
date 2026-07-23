@@ -1,7 +1,10 @@
 """
 chunk_loader.py — Carica i chunk direttamente dal filesystem (cartella chunks/)
 leggendo i metadati dal Frontmatter YAML.
-Addio database SQLite!
+
+Il testo dei chunk vive sui file .md; lo stato di embedding (incrementale) è
+tracciato nel PipelineRegistry (SQLite). Con only_unembedded=True vengono
+restituiti solo i chunk con embedded=0 secondo il registro.
 """
 
 import os
@@ -28,10 +31,9 @@ class ChunkLoader:
         """
         Legge tutti i file .md nella cartella chunks/ del sito e restituisce
         una lista di Documenti pronti per l'embedding.
-        
-        Nota: L'argomento 'only_unembedded' è accettato per retrocompatibilità 
-        con lo Step 3, ma viene ignorato poiché l'architettura attuale prevede
-        il riprocessamento e l'upsert di tutti i chunk ad ogni run.
+
+        Se only_unembedded=True, consulta il PipelineRegistry e restituisce solo
+        i chunk non ancora embeddati (embedded=0) — supporto all'embedding incrementale.
         """
         chunks_dir = os.path.join(self.processed_dir, site_name, "chunks")
         if not os.path.exists(chunks_dir):
@@ -58,6 +60,13 @@ class ChunkLoader:
                         metadata[k.strip()] = v.strip().strip("'\"")
 
                 docs.append(Document(page_content=text_body, metadata=metadata))
+
+        # Filtro incrementale: mantieni solo i chunk pending secondo il registro.
+        if only_unembedded:
+            from pipeline_registry import PipelineRegistry
+            registry = PipelineRegistry(site_name, os.path.join(self.processed_dir, site_name))
+            pending_ids = {c["chunk_id"] for c in registry.get_chunks_to_embed()}
+            docs = [d for d in docs if d.metadata.get("chunk_id") in pending_ids]
 
         # Ordina i documenti per chunk_id così l'embedding e il caricamento sono deterministici
         docs.sort(key=lambda d: d.metadata.get("chunk_id", ""))

@@ -467,6 +467,29 @@ class PipelineRegistry:
                 (now, filename, self.site_name),
             )
 
+    def refresh_embed_status(self) -> None:
+        """
+        Marca embed_status='ok' (con timestamp) per tutti i file 'ok' che non hanno
+        più alcun chunk con embedded=0. Da chiamare al termine dello Step 3: gestisce
+        correttamente anche l'embedding incrementale (dove in una singola run vengono
+        embeddati solo alcuni chunk di un file).
+        """
+        now = _now_iso()
+        with self._conn() as conn:
+            conn.execute(
+                """
+                UPDATE files
+                SET embed_status = 'ok', embedded_at = ?
+                WHERE site = ?
+                  AND extract_status = 'ok'
+                  AND filename NOT IN (
+                      SELECT DISTINCT source_file FROM chunks
+                      WHERE site = ? AND embedded = 0
+                  )
+                """,
+                (now, self.site_name, self.site_name),
+            )
+
     def reset_embed_status(self) -> None:
         """
         Resetta embedded=0 per tutti i chunk del sito e embed_status='pending'

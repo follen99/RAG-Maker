@@ -23,6 +23,7 @@ import subprocess
 
 from .cli import run_cli
 from .retriever import Retriever, RetrievedChunk
+from utils import get_site_name
 
 logger = logging.getLogger(__name__)
 
@@ -48,6 +49,7 @@ class RetrievalStep:
         self.sitemap_url  = sitemap_url
         self.backend_url  = f"http://{BACKEND_HOST}:{BACKEND_PORT}"
         self._server_proc: subprocess.Popen | None = None
+        self._reused = False  # True se riutilizziamo un backend già in ascolto
 
     async def run(self) -> None:
         self._start_backend()
@@ -58,8 +60,46 @@ class RetrievalStep:
 
     # ── Backend lifecycle ─────────────────────────────────────────────────────
 
+    def _probe_existing_backend(self) -> str | None:
+        """
+        Se sulla porta risponde già un backend, ritorna il site_name che sta servendo
+        (stringa, eventualmente vuota se non disponibile), altrimenti None.
+        """
+        import json
+        import urllib.request
+
+        try:
+            with urllib.request.urlopen(f"{self.backend_url}/api/status", timeout=2) as resp:
+                if resp.status != 200:
+                    return None
+                data = json.loads(resp.read().decode("utf-8", errors="replace"))
+        except Exception:
+            return None
+        info = data.get("info", {}) if isinstance(data, dict) else {}
+        return str(info.get("site_name", "")) if isinstance(info, dict) else ""
+
     def _start_backend(self) -> None:
-        """Avvia api.py come subprocess e attende che risponda (health check attivo)."""
+        """
+        Avvia api.py come subprocess e attende che risponda (health check attivo).
+
+        Se un backend è già in ascolto sulla porta:
+          - stesso sito  → lo riutilizza (nessun nuovo processo, nessuna contesa di porta);
+          - sito diverso → errore chiaro invece di un crash silenzioso da bind fallito.
+        """
+        existing_site = self._probe_existing_backend()
+        if existing_site is not None:
+            my_site = get_site_name(self.sitemap_url)
+            if existing_site == my_site:
+                logger.info(
+                    f"Backend RAG già in ascolto su {self.backend_url} per '{my_site}' — riuso."
+                )
+                self._reused = True
+                return
+            raise RuntimeError(
+                f"La porta {BACKEND_PORT} è già occupata da un backend per '{existing_site}', "
+                f"ma serve '{my_site}'. Arresta l'altro backend o imposta RAG_BACKEND_PORT."
+            )
+
         api_module = os.path.join(os.path.dirname(os.path.abspath(__file__)), "api.py")
         cmd = [
             sys.executable, api_module,
@@ -108,6 +148,9 @@ class RetrievalStep:
         raise TimeoutError(f"Backend non risponde dopo {timeout}s. Controlla i log.")
 
     def _stop_backend(self) -> None:
+        if self._reused:
+            # Non abbiamo avviato noi il backend: non lo terminiamo.
+            return
         if self._server_proc and self._server_proc.poll() is None:
             logger.info("Chiusura backend RAG…")
             self._server_proc.terminate()

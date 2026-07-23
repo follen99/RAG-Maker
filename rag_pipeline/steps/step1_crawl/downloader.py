@@ -1,5 +1,6 @@
 import os
 import asyncio
+import hashlib
 import aiohttp
 import logging
 from urllib.parse import urljoin, urlparse
@@ -34,9 +35,15 @@ class AsyncDownloader:
 
     async def _download_file(self, file_url: str):
         full_url = urljoin(self.base_url, file_url)
-        filename = os.path.basename(urlparse(full_url).path)
-        if not filename:
+        basename = os.path.basename(urlparse(full_url).path)
+        if not basename:
             return
+
+        # Suffisso hash sull'URL completo: due file con lo stesso basename ma URL
+        # diversi (es. /a/report.pdf e /b/report.pdf) non collidono più.
+        stem, ext = os.path.splitext(basename)
+        digest = hashlib.md5(full_url.encode("utf-8")).hexdigest()[:8]
+        filename = f"{stem}_{digest}{ext}"
 
         filepath = os.path.join(self.downloads_dir, filename)
         if os.path.exists(filepath):

@@ -2,7 +2,7 @@ import logging
 import re
 from typing import List
 
-from config import STEP2_CHUNK_SIZE_TOKENS
+from config import STEP2_CHUNK_SIZE_TOKENS, STEP2_CHUNK_OVERLAP
 from .token_utils import count_tokens
 
 logger = logging.getLogger(__name__)
@@ -91,15 +91,39 @@ def _merge_short_chunks(chunks: List[str], max_tokens: int) -> List[str]:
     return merged
 
 
+def _overlap_seed(paragraphs: List[str], overlap_tokens: int) -> List[str]:
+    """
+    Ritorna gli ultimi paragrafi di `paragraphs` la cui somma di token non supera
+    `overlap_tokens`, preservando l'ordine. Usati come contesto (overlap naturale)
+    all'inizio del chunk successivo.
+    """
+    if overlap_tokens <= 0 or not paragraphs:
+        return []
+    seed: List[str] = []
+    budget = 0
+    for p in reversed(paragraphs):
+        t = count_tokens(p)
+        if budget + t > overlap_tokens:
+            break
+        seed.insert(0, p)
+        budget += t
+    return seed
+
+
 def _split_by_paragraphs(text: str, max_tokens: int) -> List[str]:
-    """Divide per paragrafi, raggruppandoli e mantenendo unite le Q&A."""
+    """Divide per paragrafi, raggruppandoli e mantenendo unite le Q&A.
+
+    Applica un overlap naturale (STEP2_CHUNK_OVERLAP token): quando un chunk viene
+    chiuso, il chunk successivo eredita i paragrafi finali del precedente come contesto.
+    """
     paragraphs = re.split(r'\n{2,}', text)
     chunks = []
     current_chunk = []
     current_tokens = 0
-    
+
     min_tokens = _min_chunk_tokens(max_tokens)
     soft_limit = int(max_tokens * _SOFT_OVERFLOW_RATIO)
+    overlap_tokens = min(STEP2_CHUNK_OVERLAP, max_tokens // 2)
 
     # Flag per forzare l'unione del paragrafo successivo (Logica Q&A)
     is_question_pending = False
@@ -108,7 +132,7 @@ def _split_by_paragraphs(text: str, max_tokens: int) -> List[str]:
         p = p.strip()
         if not p:
             continue
-            
+
         p_tokens = count_tokens(p)
 
         # Fallback 1: Un singolo paragrafo è gigantesco
@@ -132,8 +156,10 @@ def _split_by_paragraphs(text: str, max_tokens: int) -> List[str]:
                 current_tokens += p_tokens
             else:
                 chunks.append("\n\n".join(current_chunk))
-                current_chunk = [p]
-                current_tokens = p_tokens
+                # Overlap naturale: il nuovo chunk eredita la coda del precedente.
+                seed = _overlap_seed(current_chunk, overlap_tokens)
+                current_chunk = seed + [p]
+                current_tokens = sum(count_tokens(x) for x in current_chunk)
         else:
             current_chunk.append(p)
             current_tokens += p_tokens

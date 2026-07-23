@@ -13,6 +13,7 @@ Il frontend (app.py / Flask) e la CLI fanno chiamate HTTP a questo server.
 from __future__ import annotations
 
 import argparse
+import asyncio
 import sys
 import os
 import logging
@@ -50,6 +51,9 @@ app.add_middleware(
 _chatbot: RAGChatbot | None = None
 _sitemap_url: str | None = None
 
+# Serializza gli aggiornamenti di configurazione + soft-restart per evitare stati incoerenti.
+_system_update_lock = asyncio.Lock()
+
 
 def init_chatbot(sitemap_url: str) -> None:
     """Inizializza il chatbot globale. Chiamata all'avvio del server."""
@@ -76,6 +80,10 @@ def _soft_restart_chatbot() -> None:
 
 class ChatRequest(BaseModel):
     message: str
+    session_id: str | None = None
+
+class ResetRequest(BaseModel):
+    session_id: str | None = None
 
 class ChatResponse(BaseModel):
     """
@@ -118,8 +126,9 @@ class OpenAIChatRequest(BaseModel):
 async def chat(req: ChatRequest) -> ChatResponse:
     if not req.message.strip():
         raise HTTPException(status_code=400, detail="Messaggio vuoto")
+    session_id = (req.session_id or "default").strip() or "default"
     try:
-        result = await get_chatbot().answer_for_ui(req.message)
+        result = await get_chatbot().answer_for_ui(req.message, session_id)
         return ChatResponse(**result)
     except Exception as exc:
         logger.exception("Errore durante answer_for_ui")
@@ -127,8 +136,9 @@ async def chat(req: ChatRequest) -> ChatResponse:
 
 
 @app.post("/api/reset")
-async def reset() -> dict:
-    get_chatbot().reset_history()
+async def reset(req: ResetRequest | None = None) -> dict:
+    session_id = ((req.session_id if req else None) or "default").strip() or "default"
+    get_chatbot().reset_history(session_id)
     return {"status": "ok"}
 
 
@@ -320,7 +330,12 @@ async def system_info() -> dict:
 async def system_update(req: SystemUpdateRequest) -> dict:
     if not req.updates:
         raise HTTPException(status_code=400, detail="Nessun aggiornamento fornito")
+    # Serializza aggiornamento + soft-restart: niente interleaving tra richieste concorrenti.
+    async with _system_update_lock:
+        return await _apply_system_update(req)
 
+
+async def _apply_system_update(req: SystemUpdateRequest) -> dict:
     provider = _normalize_provider(config.LLM_PROVIDER)
     field_map = {item["key"]: item for item in _system_info_items(provider, [])}
     applied: dict[str, Any] = {}
@@ -381,7 +396,8 @@ async def openai_chat_completions(req: OpenAIChatRequest) -> dict:
         raise HTTPException(status_code=400, detail="Nessun messaggio utente valido")
 
     try:
-        answer_text = await get_chatbot().answer(user_message)
+        # Stateless: usa i messaggi forniti dal client, senza toccare la history interattiva.
+        answer_text = await get_chatbot().answer_stateless(req.messages)
     except Exception as exc:
         logger.exception("Errore durante openai_chat_completions")
         raise HTTPException(status_code=500, detail=str(exc))

@@ -229,7 +229,7 @@ class URLDiscoverer:
     # BFS statico (aiohttp) — per siti con HTML server-side rendering
     # ──────────────────────────────────────────────────────────────────────────
 
-    async def crawl_links_bfs(self, start_url: str) -> List[str]:
+    async def crawl_links_bfs(self, start_url: str, max_depth: int | None = None) -> List[str]:
         """
         BFS asincrono con:
         - Rispetto robots.txt (Disallow)
@@ -237,7 +237,8 @@ class URLDiscoverer:
         - Concorrenza controllata (semaforo)
         - Deduplicazione robusta
         """
-        logger.info(f"[BFS] Avvio da {start_url} (Max depth: {BFS_MAX_DEPTH}, Max pages: {BFS_MAX_PAGES})")
+        local_max_depth = BFS_MAX_DEPTH if max_depth is None else max_depth
+        logger.info(f"[BFS] Avvio da {start_url} (Max depth: {local_max_depth}, Max pages: {BFS_MAX_PAGES})")
         base_netloc = urlparse(start_url).netloc
 
         # Carica stato precedente se disponibile
@@ -249,6 +250,8 @@ class URLDiscoverer:
         else:
             bfs_queue = deque([(canonicalize_url(start_url), 0)])
             visited: Set[str] = set()
+
+        last_saved = len(visited)  # checkpoint cumulativo affidabile
 
         connector = aiohttp.TCPConnector(limit=15, ssl=False)
         async with aiohttp.ClientSession(
@@ -303,7 +306,7 @@ class URLDiscoverer:
                     if any(url.startswith(self.base_url + d) for d in disallowed):
                         continue
                     visited.add(url)
-                    if depth < BFS_MAX_DEPTH:
+                    if depth < local_max_depth:
                         batch.append((url, depth))
 
                 if not batch:
@@ -317,9 +320,10 @@ class URLDiscoverer:
                         if link not in visited:
                             bfs_queue.append((link, depth + 1))
 
-                # Salva stato ogni _BFS_CHECKPOINT_INTERVAL URL visitati
-                if len(visited) % CHECKPOINT_INTERVAL == 0:
+                # Salva stato ogni CHECKPOINT_INTERVAL URL visitati (soglia cumulativa)
+                if len(visited) - last_saved >= CHECKPOINT_INTERVAL:
                     self.storage.save_bfs_state(list(bfs_queue), visited)
+                    last_saved = len(visited)
 
                 # Piccola pausa per non martellare il server
                 await asyncio.sleep(0.2)
@@ -332,13 +336,13 @@ class URLDiscoverer:
     # BFS dinamico (crawl4ai) — per SPA e siti JS-heavy senza sitemap
     # ──────────────────────────────────────────────────────────────────────────
 
-    async def crawl_links_bfs_dynamic(self, start_url: str) -> List[str]:
+    async def crawl_links_bfs_dynamic(self, start_url: str, max_depth: int | None = None) -> List[str]:
         """
         BFS tramite crawl4ai per siti che usano JavaScript per la navigazione
         (SPA, React, Vue, Next.js, ecc.) e non hanno sitemap.
 
         Usa crawl4ai per eseguire il JS e raccogliere i link interni reali
-        da ogni pagina, poi esplora ricorsivamente fino a BFS_MAX_DEPTH /
+        da ogni pagina, poi esplora ricorsivamente fino a max_depth /
         BFS_MAX_PAGES. Il testo estratto NON viene salvato qui: è compito
         del CrawlerStep nel passaggio successivo.
 
@@ -346,9 +350,10 @@ class URLDiscoverer:
         """
         from crawl4ai import AsyncWebCrawler, BrowserConfig, CrawlerRunConfig, CacheMode
 
+        local_max_depth = BFS_MAX_DEPTH if max_depth is None else max_depth
         logger.info(
             f"[BFS-DYN] Avvio BFS dinamico da {start_url} "
-            f"(Max depth: {BFS_MAX_DEPTH}, Max pages: {BFS_MAX_PAGES})"
+            f"(Max depth: {local_max_depth}, Max pages: {BFS_MAX_PAGES})"
         )
 
         base_netloc = urlparse(start_url).netloc
@@ -362,6 +367,8 @@ class URLDiscoverer:
         else:
             bfs_queue = deque([(canonicalize_url(start_url), 0)])
             visited: Set[str] = set()
+
+        last_saved = len(visited)  # checkpoint cumulativo affidabile
 
         browser_cfg = BrowserConfig(headless=True, verbose=False)
         # Configurazione leggera: vogliamo solo i link, non il testo completo
@@ -387,7 +394,7 @@ class URLDiscoverer:
 
                 logger.info(f"[BFS-DYN] ({len(visited)}/{BFS_MAX_PAGES}) depth={depth} {url}")
 
-                if depth >= BFS_MAX_DEPTH:
+                if depth >= local_max_depth:
                     continue
 
                 try:
@@ -424,9 +431,10 @@ class URLDiscoverer:
                     if canon not in visited:
                         bfs_queue.append((canon, depth + 1))
 
-                # Checkpoint ogni _BFS_CHECKPOINT_INTERVAL URL visitati
-                if len(visited) % CHECKPOINT_INTERVAL== 0:
+                # Checkpoint ogni CHECKPOINT_INTERVAL URL visitati (soglia cumulativa)
+                if len(visited) - last_saved >= CHECKPOINT_INTERVAL:
                     self.storage.save_bfs_state(list(bfs_queue), visited)
+                    last_saved = len(visited)
 
                 # Pausa cortese
                 await asyncio.sleep(0.3)

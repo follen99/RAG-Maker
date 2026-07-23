@@ -56,6 +56,9 @@ STEP2_MIN_FILES_DEDUP = 3
 STEP2_CHUNK_SIZE_TOKENS = 1500
 STEP2_CHUNK_OVERLAP = 150
 
+# Soglia Jaccard per la deduplicazione inter-chunk (utility run_chunk_dedup_only.py).
+CHUNK_DEDUP_THRESHOLD = float(os.getenv("CHUNK_DEDUP_THRESHOLD", "0.72"))
+
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434/api/chat")
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen3.5:4b-q4_K_M")
 

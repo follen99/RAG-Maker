@@ -24,6 +24,9 @@ logger = logging.getLogger(__name__)
 SEPARATOR = "─" * 60
 EXIT_COMMANDS = frozenset({"quit", "exit", "q", ":q", "esci"})
 
+# Sessione dedicata alla CLI: isola la sua history da quella dei client web.
+CLI_SESSION_ID = "cli"
+
 
 async def run_cli(base_url: str = "http://localhost:5000") -> None:
     """
@@ -68,7 +71,7 @@ async def run_cli(base_url: str = "http://localhost:5000") -> None:
                 # /reset e /clear: chiamata HTTP al backend
                 if cmd_name in {"/reset", "/clear"}:
                     try:
-                        await client.post("/api/reset")
+                        await client.post("/api/reset", json={"session_id": CLI_SESSION_ID})
                         print("🔄  History azzerata.")
                     except Exception as exc:
                         print(f"❌  Errore reset: {exc}")
@@ -137,7 +140,10 @@ async def run_cli(base_url: str = "http://localhost:5000") -> None:
             print(f"Turno {turn} — elaborazione in corso…")
 
             try:
-                resp = await client.post("/api/chat", json={"message": user_input})
+                resp = await client.post(
+                    "/api/chat",
+                    json={"message": user_input, "session_id": CLI_SESSION_ID},
+                )
                 resp.raise_for_status()
                 data = resp.json()
 

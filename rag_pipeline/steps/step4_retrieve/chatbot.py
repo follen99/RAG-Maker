@@ -8,6 +8,7 @@ per supportare correttamente "think": true/false.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 import sys
@@ -29,7 +30,20 @@ class RAGChatbot:
     def __init__(self, sitemap_url: str) -> None:
         self.retriever = Retriever(sitemap_url)
         self.thinking  = config.RAG_THINKING
-        self._history: list[Message] = []
+        # History e lock separati per sessione: sessioni diverse sono isolate e
+        # le richieste della stessa sessione sono serializzate (niente race sulla history).
+        self._histories: dict[str, list[Message]] = {}
+        self._locks: dict[str, asyncio.Lock] = {}
+
+    def _get_history(self, session_id: str) -> list[Message]:
+        return self._histories.setdefault(session_id, [])
+
+    def _get_lock(self, session_id: str) -> asyncio.Lock:
+        lock = self._locks.get(session_id)
+        if lock is None:
+            lock = asyncio.Lock()
+            self._locks[session_id] = lock
+        return lock
 
     def set_thinking(self, enabled: bool) -> None:
         self.thinking = enabled
@@ -50,19 +64,24 @@ class RAGChatbot:
             parts.append(f"{header}\n{chunk.text.strip()}")
         return "\n\n".join(parts)
 
-    def _build_messages(self, user_query: str, context: str) -> list[Message]:
-        messages: list[Message] = [
-            {"role": "system", "content": config.RAG_SYSTEM_PROMPT},
-        ]
-        messages.extend(self._history)
-
-        user_content = (
+    def _augment_user(self, user_query: str, context: str) -> str:
+        if not context:
+            return user_query
+        return (
             f"Usa il seguente contesto per rispondere alla domanda.\n\n"
             f"=== CONTESTO ===\n{context}\n=== FINE CONTESTO ===\n\n"
             f"Domanda: {user_query}"
-        ) if context else user_query
+        )
 
-        messages.append({"role": "user", "content": user_content})
+    def _build_messages(
+        self, user_query: str, context: str, history: list[Message] | None = None
+    ) -> list[Message]:
+        messages: list[Message] = [
+            {"role": "system", "content": config.RAG_SYSTEM_PROMPT},
+        ]
+        if history:
+            messages.extend(history)
+        messages.append({"role": "user", "content": self._augment_user(user_query, context)})
         return messages
 
     def _build_payload(self, messages: list[Message]) -> dict:
@@ -94,12 +113,13 @@ class RAGChatbot:
             return "⚠️ [Il modello ha restituito una risposta vuota]"
         return content
 
-    def _update_history(self, user_query: str, answer: str) -> None:
-        self._history.append({"role": "user",      "content": user_query})
-        self._history.append({"role": "assistant", "content": answer})
+    def _update_history(self, session_id: str, user_query: str, answer: str) -> None:
+        history = self._get_history(session_id)
+        history.append({"role": "user",      "content": user_query})
+        history.append({"role": "assistant", "content": answer})
         max_turns = config.RAG_MAX_HISTORY_TURNS * 2
-        if len(self._history) > max_turns:
-            self._history = self._history[-max_turns:]
+        if len(history) > max_turns:
+            self._histories[session_id] = history[-max_turns:]
 
     async def _call_ollama(self, messages: list[Message]) -> str:
         """Chiamata async all'API nativa Ollama. Restituisce il testo della risposta."""
@@ -224,30 +244,34 @@ class RAGChatbot:
 
     # ── API pubblica ──────────────────────────────────────────────────────────
 
-    async def answer(self, user_query: str) -> str:
-        """Risposta testuale pura."""
-        chunks      = await self.retriever.retrieve(
-            query=user_query,
-            top_k=config.RAG_TOP_K,
-            score_threshold=config.RAG_SCORE_THRESHOLD,
-        )
-        ctx_chunks  = chunks[: config.RAG_MAX_CTX_CHUNKS]
-        messages    = self._build_messages(user_query, self._build_context(ctx_chunks))
-        answer_text = await self._call_llm(messages)
-        self._update_history(user_query, answer_text)
-        return answer_text
+    async def answer(self, user_query: str, session_id: str = "default") -> str:
+        """Risposta testuale pura (con history di sessione)."""
+        async with self._get_lock(session_id):
+            chunks      = await self.retriever.retrieve(
+                query=user_query,
+                top_k=config.RAG_TOP_K,
+                score_threshold=config.RAG_SCORE_THRESHOLD,
+            )
+            ctx_chunks  = chunks[: config.RAG_MAX_CTX_CHUNKS]
+            history     = list(self._get_history(session_id))
+            messages    = self._build_messages(user_query, self._build_context(ctx_chunks), history)
+            answer_text = await self._call_llm(messages)
+            self._update_history(session_id, user_query, answer_text)
+            return answer_text
 
-    async def answer_for_ui(self, user_query: str) -> dict:
-        """Risposta strutturata per il backend HTTP (api.py)."""
-        chunks      = await self.retriever.retrieve(
-            query=user_query,
-            top_k=config.RAG_TOP_K,
-            score_threshold=config.RAG_SCORE_THRESHOLD,
-        )
-        ctx_chunks  = chunks[: config.RAG_MAX_CTX_CHUNKS]
-        messages    = self._build_messages(user_query, self._build_context(ctx_chunks))
-        answer_text = await self._call_llm(messages)
-        self._update_history(user_query, answer_text)
+    async def answer_for_ui(self, user_query: str, session_id: str = "default") -> dict:
+        """Risposta strutturata per il backend HTTP (api.py), con history di sessione."""
+        async with self._get_lock(session_id):
+            chunks      = await self.retriever.retrieve(
+                query=user_query,
+                top_k=config.RAG_TOP_K,
+                score_threshold=config.RAG_SCORE_THRESHOLD,
+            )
+            ctx_chunks  = chunks[: config.RAG_MAX_CTX_CHUNKS]
+            history     = list(self._get_history(session_id))
+            messages    = self._build_messages(user_query, self._build_context(ctx_chunks), history)
+            answer_text = await self._call_llm(messages)
+            self._update_history(session_id, user_query, answer_text)
 
         seen_chunks: set[str] = set()
         sources = []
@@ -264,6 +288,38 @@ class RAGChatbot:
 
         return {"answer": answer_text, "sources": sources}
 
-    def reset_history(self) -> None:
-        self._history.clear()
-        logger.info("History azzerata.")
+    async def answer_stateless(self, messages: list[Message]) -> str:
+        """
+        Risposta senza stato server-side (per l'endpoint OpenAI-compatibile).
+        La history è quella fornita nella richiesta; il contesto RAG viene
+        recuperato sull'ultimo messaggio utente e iniettato in quel turno.
+        Non tocca la history delle sessioni interattive.
+        """
+        user_query = ""
+        for msg in reversed(messages):
+            if msg.get("role") == "user" and isinstance(msg.get("content"), str):
+                user_query = msg["content"].strip()
+                break
+        if not user_query:
+            raise ValueError("Nessun messaggio utente valido")
+
+        chunks     = await self.retriever.retrieve(
+            query=user_query,
+            top_k=config.RAG_TOP_K,
+            score_threshold=config.RAG_SCORE_THRESHOLD,
+        )
+        ctx_chunks = chunks[: config.RAG_MAX_CTX_CHUNKS]
+        context    = self._build_context(ctx_chunks)
+
+        # Conserva i turni user/assistant forniti dal client, aumentando l'ultimo user col contesto.
+        convo: list[Message] = [m for m in messages if m.get("role") in ("user", "assistant")]
+        if convo and convo[-1].get("role") == "user":
+            convo = convo[:-1] + [{"role": "user", "content": self._augment_user(user_query, context)}]
+
+        final_messages: list[Message] = [{"role": "system", "content": config.RAG_SYSTEM_PROMPT}]
+        final_messages.extend(convo)
+        return await self._call_llm(final_messages)
+
+    def reset_history(self, session_id: str = "default") -> None:
+        self._histories[session_id] = []
+        logger.info(f"History azzerata (sessione: {session_id}).")
