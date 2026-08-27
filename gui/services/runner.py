@@ -304,9 +304,58 @@ def _resolve_pid_file() -> Path:
 
 
 _PID_FILE = _resolve_pid_file()
-CHAT_BACKEND_HOST = "127.0.0.1"
-CHAT_BACKEND_PORT = 5000
+_PORT_FILE = _PID_FILE.with_suffix(".port")
+CHAT_BACKEND_HOST = os.getenv("RAG_BACKEND_HOST", "127.0.0.1")
+# Porta preferita; se occupata (es. altro container sulla 5000) si sceglie una porta libera.
+_PREFERRED_PORT = int(os.getenv("RAG_BACKEND_PORT", "5000"))
 CHAT_BACKEND_STATUS_PATH = "/api/status"
+
+
+def _write_port(port: int) -> None:
+    try:
+        _PORT_FILE.write_text(str(port))
+    except Exception:
+        pass
+
+
+def _read_port() -> Optional[int]:
+    try:
+        return int(_PORT_FILE.read_text().strip())
+    except Exception:
+        return None
+
+
+def _clear_port() -> None:
+    try:
+        _PORT_FILE.unlink(missing_ok=True)
+    except Exception:
+        pass
+
+
+def get_chat_backend_port() -> int:
+    """Porta effettiva del backend chat (persistita all'avvio), altrimenti la preferita."""
+    return _read_port() or _PREFERRED_PORT
+
+
+def _port_is_free(host: str, port: int) -> bool:
+    import socket
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            s.bind((host, port))
+            return True
+        except OSError:
+            return False
+
+
+def _pick_free_port(host: str) -> int:
+    """Ritorna la porta preferita se libera, altrimenti una porta effimera libera."""
+    if _port_is_free(host, _PREFERRED_PORT):
+        return _PREFERRED_PORT
+    import socket
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind((host, 0))
+        return s.getsockname()[1]
 
 
 # ── Preflight check: Validazione KB prima del chat ───────────────────────────────
@@ -414,6 +463,8 @@ def _clear_pid() -> None:
         _PID_FILE.unlink(missing_ok=True)
     except Exception:
         pass
+    # La porta è valida solo finché il backend è vivo: puliscila insieme al PID.
+    _clear_port()
 
 
 def _pid_is_alive(pid: int) -> bool:
@@ -458,7 +509,7 @@ def _probe_chat_api_sync(timeout: float = 1.0) -> tuple[bool, Optional[str]]:
     Restituisce (ready, error_message).
     """
     try:
-        conn = http.client.HTTPConnection(CHAT_BACKEND_HOST, CHAT_BACKEND_PORT, timeout=timeout)
+        conn = http.client.HTTPConnection(CHAT_BACKEND_HOST, get_chat_backend_port(), timeout=timeout)
         conn.request("GET", CHAT_BACKEND_STATUS_PATH)
         resp = conn.getresponse()
         body = resp.read().decode('utf-8', errors='replace')
@@ -494,6 +545,31 @@ async def is_chat_server_ready(timeout: float = 1.0) -> tuple[bool, Optional[str
         return False, "not_running"
     ready, error = await asyncio.to_thread(_probe_chat_api_sync, timeout)
     return ready, error
+
+
+def _probe_chat_site_sync(timeout: float = 1.0) -> Optional[str]:
+    """Ritorna il site_name servito dal backend chat, o None se non raggiungibile."""
+    try:
+        conn = http.client.HTTPConnection(CHAT_BACKEND_HOST, get_chat_backend_port(), timeout=timeout)
+        conn.request("GET", CHAT_BACKEND_STATUS_PATH)
+        resp = conn.getresponse()
+        body = resp.read().decode("utf-8", errors="replace")
+        conn.close()
+        if resp.status != 200:
+            return None
+        data = json.loads(body)
+        info = data.get("info", {}) if isinstance(data, dict) else {}
+        site = info.get("site_name") if isinstance(info, dict) else None
+        return site or None
+    except Exception:
+        return None
+
+
+async def current_chat_site() -> Optional[str]:
+    """site_name attualmente servito dal chat server (None se non attivo/raggiungibile)."""
+    if not is_chat_server_running():
+        return None
+    return await asyncio.to_thread(_probe_chat_site_sync, 1.0)
 
 
 def is_chat_server_running() -> bool:
@@ -560,6 +636,10 @@ async def start_chat_server(url: str, ready_timeout: float = 20.0) -> dict:
 
     # Avvia direttamente il backend FastAPI senza CLI interattiva.
     # Nel container GUI non c'è stdin attachato, quindi il CLI di RetrievalStep termina subito con EOF.
+    # Sceglie una porta libera (la preferita se disponibile) per evitare conflitti con
+    # altri servizi già in ascolto sulla porta di default (es. un altro container sulla 5000).
+    port = _pick_free_port(CHAT_BACKEND_HOST)
+    _write_port(port)
     api_module = RAG_PIPELINE_DIR / "steps" / "step4_retrieve" / "api.py"
     cmd = [
         get_python_executable(),
@@ -568,12 +648,12 @@ async def start_chat_server(url: str, ready_timeout: float = 20.0) -> dict:
         "--host",
         CHAT_BACKEND_HOST,
         "--port",
-        str(CHAT_BACKEND_PORT),
+        str(port),
     ]
 
     async with _chat_log_lock:
         _chat_server_logs.clear()
-        _append_chat_log('[CHAT] Avvio server chat con URL: ' + url)
+        _append_chat_log(f'[CHAT] Avvio server chat (porta {port}) con URL: ' + url)
 
     _chat_process = await asyncio.create_subprocess_exec(
         *cmd,

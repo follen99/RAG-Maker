@@ -19,6 +19,9 @@ import httpx
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 import config
+import llm_registry
+import rate_limiter
+from steps.step2_extract.token_utils import count_tokens
 from .retriever import Retriever, RetrievedChunk
 
 logger = logging.getLogger(__name__)
@@ -84,10 +87,10 @@ class RAGChatbot:
         messages.append({"role": "user", "content": self._augment_user(user_query, context)})
         return messages
 
-    def _build_payload(self, messages: list[Message]) -> dict:
+    def _build_payload(self, messages: list[Message], model_name: str) -> dict:
         """Costruisce il payload per l'API nativa Ollama /api/chat."""
         return {
-            "model":    config.OLLAMA_MODEL,
+            "model":    model_name,
             "stream":   False,
             "think":    self.thinking,
             "messages": messages,
@@ -106,6 +109,56 @@ class RAGChatbot:
             return "google"
         return "ollama"
 
+    def _resolve_active_model(self) -> dict:
+        """
+        Modello attivo dal registry persistente (data/llm_settings.db). Se il
+        registry non è stato inizializzato (uso diretto di RAGChatbot fuori da
+        api.py, es. in test), ripiega sui globals di ``config`` come prima —
+        senza limiti applicati (model_id sentinella -1, mai persistito).
+        """
+        active = llm_registry.get_active_model()
+        if active is not None:
+            return active
+        provider = self._provider()
+        if provider == "openai":
+            return {"id": -1, "label": "openai (.env)", "provider": "openai",
+                     "api_model": config.OPENAI_MODEL, "base_url": config.OPENAI_BASE_URL,
+                     "api_key": config.OPENAI_API_KEY, "tpm": None, "rpm": None, "rpd": None}
+        if provider == "google":
+            return {"id": -1, "label": "google (.env)", "provider": "google",
+                     "api_model": config.GOOGLE_MODEL, "base_url": "",
+                     "api_key": config.GOOGLE_API_KEY, "tpm": None, "rpm": None, "rpd": None}
+        return {"id": -1, "label": "ollama (.env)", "provider": "ollama",
+                 "api_model": config.OLLAMA_MODEL, "base_url": config.OLLAMA_URL,
+                 "api_key": "", "tpm": None, "rpm": None, "rpd": None}
+
+    def _estimate_tokens(self, messages: list[Message]) -> int:
+        """Stima i token della richiesta (prompt + risposta attesa) per il TPM."""
+        prompt_tokens = sum(count_tokens(m.get("content", "")) for m in messages)
+        return prompt_tokens + config.RAG_MAX_TOKENS
+
+    async def _post_with_retry(self, client: httpx.AsyncClient, url: str, **kwargs) -> httpx.Response:
+        """
+        Un solo retry su 429 se il provider indica un ``Retry-After`` breve
+        (entro ``LLM_RATE_LIMIT_MAX_WAIT``) — corregge derive tra i nostri
+        contatori e i limiti reali applicati dal provider.
+        """
+        resp = await client.post(url, **kwargs)
+        if resp.status_code == 429:
+            retry_after_hdr = resp.headers.get("Retry-After")
+            wait_s = None
+            if retry_after_hdr:
+                try:
+                    wait_s = float(retry_after_hdr)
+                except ValueError:
+                    wait_s = None
+            max_wait = float(getattr(config, "LLM_RATE_LIMIT_MAX_WAIT", 120))
+            if wait_s is not None and 0 < wait_s <= max_wait:
+                logger.warning(f"LLM 429 — attesa {wait_s:.0f}s (Retry-After) prima di un secondo tentativo")
+                await asyncio.sleep(wait_s)
+                resp = await client.post(url, **kwargs)
+        return resp
+
     def _parse_response(self, data: dict) -> str:
         """Estrae il testo dalla risposta Ollama."""
         content = data.get("message", {}).get("content", "").strip()
@@ -121,32 +174,38 @@ class RAGChatbot:
         if len(history) > max_turns:
             self._histories[session_id] = history[-max_turns:]
 
-    async def _call_ollama(self, messages: list[Message]) -> str:
-        """Chiamata async all'API nativa Ollama. Restituisce il testo della risposta."""
-        payload = self._build_payload(messages)
+    async def _call_ollama(self, messages: list[Message], model: dict) -> tuple[str, int | None]:
+        """Chiamata async all'API nativa Ollama. Restituisce (testo, token reali)."""
+        ollama_model = model.get("api_model") or config.OLLAMA_MODEL
+        url = model.get("base_url") or config.OLLAMA_URL
+        payload = self._build_payload(messages, ollama_model)
         logger.info(
-            f"LLM call — model={config.OLLAMA_MODEL} "
+            f"LLM call — model={ollama_model} "
             f"thinking={self.thinking} num_ctx={config.CTX_WINDOW}"
         )
         async with httpx.AsyncClient(timeout=config.RAG_LLM_TIMEOUT) as client:
-            resp = await client.post(config.OLLAMA_URL, json=payload)
+            resp = await client.post(url, json=payload)
             resp.raise_for_status()
-            return self._parse_response(resp.json())
+            data = resp.json()
+        actual = None
+        if "prompt_eval_count" in data or "eval_count" in data:
+            actual = int(data.get("prompt_eval_count", 0)) + int(data.get("eval_count", 0))
+        return self._parse_response(data), actual
 
-    async def _call_openai_compatible(self, messages: list[Message]) -> str:
-        model = (config.OPENAI_MODEL or "").strip()
-        api_key = (config.OPENAI_API_KEY or "").strip()
+    async def _call_openai_compatible(self, messages: list[Message], model: dict) -> tuple[str, int | None]:
+        api_model = (model.get("api_model") or config.OPENAI_MODEL or "").strip()
+        api_key = (model.get("api_key") or config.OPENAI_API_KEY or "").strip()
         if not api_key:
-            raise ValueError("OPENAI_API_KEY mancante")
-        if not model:
-            raise ValueError("OPENAI_MODEL mancante")
+            raise ValueError(f"API key mancante per il modello '{model.get('label', api_model)}'")
+        if not api_model:
+            raise ValueError("Modello API mancante")
 
-        base_url = (config.OPENAI_BASE_URL or "").rstrip("/")
+        base_url = (model.get("base_url") or config.OPENAI_BASE_URL or "").rstrip("/")
         if not base_url:
-            raise ValueError("OPENAI_BASE_URL mancante")
+            raise ValueError("Base URL mancante")
 
         payload = {
-            "model": model,
+            "model": api_model,
             "messages": messages,
             "stream": False,
             "temperature": config.RAG_TEMPERATURE,
@@ -157,9 +216,9 @@ class RAGChatbot:
             "Content-Type": "application/json",
         }
         url = f"{base_url}/chat/completions"
-        logger.info(f"LLM call — provider=openai model={model}")
+        logger.info(f"LLM call — provider=openai model={api_model}")
         async with httpx.AsyncClient(timeout=config.RAG_LLM_TIMEOUT) as client:
-            resp = await client.post(url, json=payload, headers=headers)
+            resp = await self._post_with_retry(client, url, json=payload, headers=headers)
             try:
                 resp.raise_for_status()
             except httpx.HTTPStatusError as exc:
@@ -173,15 +232,18 @@ class RAGChatbot:
             data = resp.json()
         content = data.get("choices", [{}])[0].get("message", {}).get("content", "")
         content = content.strip()
-        return content or "⚠️ [Il modello ha restituito una risposta vuota]"
+        usage = data.get("usage") or {}
+        actual = usage.get("total_tokens")
+        actual = int(actual) if isinstance(actual, (int, float)) else None
+        return content or "⚠️ [Il modello ha restituito una risposta vuota]", actual
 
-    async def _call_google(self, messages: list[Message]) -> str:
-        model = (config.GOOGLE_MODEL or "").strip()
-        api_key = (config.GOOGLE_API_KEY or "").strip()
+    async def _call_google(self, messages: list[Message], model: dict) -> tuple[str, int | None]:
+        api_model = (model.get("api_model") or config.GOOGLE_MODEL or "").strip()
+        api_key = (model.get("api_key") or config.GOOGLE_API_KEY or "").strip()
         if not api_key:
-            raise ValueError("GOOGLE_API_KEY mancante")
-        if not model:
-            raise ValueError("GOOGLE_MODEL mancante")
+            raise ValueError(f"API key mancante per il modello '{model.get('label', api_model)}'")
+        if not api_model:
+            raise ValueError("Modello API mancante")
 
         system_prompt = ""
         contents = []
@@ -209,10 +271,10 @@ class RAGChatbot:
         if system_prompt:
             payload["systemInstruction"] = {"parts": [{"text": system_prompt}]}
 
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-        logger.info(f"LLM call — provider=google model={model}")
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{api_model}:generateContent"
+        logger.info(f"LLM call — provider=google model={api_model}")
         async with httpx.AsyncClient(timeout=config.RAG_LLM_TIMEOUT) as client:
-            resp = await client.post(url, params={"key": api_key}, json=payload)
+            resp = await self._post_with_retry(client, url, params={"key": api_key}, json=payload)
             try:
                 resp.raise_for_status()
             except httpx.HTTPStatusError as exc:
@@ -225,22 +287,32 @@ class RAGChatbot:
                 raise RuntimeError(f"Google error {resp.status_code}: {detail}") from exc
             data = resp.json()
 
+        usage_meta = data.get("usageMetadata") or {}
+        actual = usage_meta.get("totalTokenCount")
+        actual = int(actual) if isinstance(actual, (int, float)) else None
+
         candidates = data.get("candidates") or []
         if not candidates:
-            return "⚠️ [Il modello ha restituito una risposta vuota]"
+            return "⚠️ [Il modello ha restituito una risposta vuota]", actual
         parts = candidates[0].get("content", {}).get("parts", [])
         if not parts:
-            return "⚠️ [Il modello ha restituito una risposta vuota]"
+            return "⚠️ [Il modello ha restituito una risposta vuota]", actual
         text = parts[0].get("text", "").strip()
-        return text or "⚠️ [Il modello ha restituito una risposta vuota]"
+        return text or "⚠️ [Il modello ha restituito una risposta vuota]", actual
 
     async def _call_llm(self, messages: list[Message]) -> str:
-        provider = self._provider()
+        model = self._resolve_active_model()
+        provider = model["provider"]
+        estimated_tokens = self._estimate_tokens(messages)
+        handle = await rate_limiter.acquire(model, estimated_tokens)
         if provider == "openai":
-            return await self._call_openai_compatible(messages)
-        if provider == "google":
-            return await self._call_google(messages)
-        return await self._call_ollama(messages)
+            text, actual = await self._call_openai_compatible(messages, model)
+        elif provider == "google":
+            text, actual = await self._call_google(messages, model)
+        else:
+            text, actual = await self._call_ollama(messages, model)
+        rate_limiter.record(handle, actual)
+        return text
 
     # ── API pubblica ──────────────────────────────────────────────────────────
 

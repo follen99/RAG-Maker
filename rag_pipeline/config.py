@@ -75,6 +75,15 @@ def _split_env_list(value: str) -> list[str]:
 OPENAI_MODELS = _split_env_list(os.getenv("OPENAI_MODELS", ""))
 GOOGLE_MODELS = _split_env_list(os.getenv("GOOGLE_MODELS", ""))
 
+# Registro persistente modelli LLM + rate limiting (Step 4).
+# Le variabili LLM_PROVIDER/OPENAI_*/GOOGLE_*/OPENAI_MODELS/GOOGLE_MODELS sopra
+# servono ormai solo come SEED iniziale: al primo avvio del backend Step 4
+# popolano data/llm_settings.db, poi il DB è la fonte di verità (vedi
+# llm_registry.py) e queste variabili .env vengono ignorate.
+LLM_SETTINGS_DB       = os.getenv("LLM_SETTINGS_DB", os.path.join(DATA_DIR, "llm_settings.db"))
+LLM_RATE_LIMIT_ENABLED  = os.getenv("LLM_RATE_LIMIT_ENABLED", "true").lower() == "true"
+LLM_RATE_LIMIT_MAX_WAIT = int(os.getenv("LLM_RATE_LIMIT_MAX_WAIT", 120))
+
 # ==============================================================================
 # STEP 3 — EMBEDDING
 # ==============================================================================

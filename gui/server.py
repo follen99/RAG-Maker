@@ -43,8 +43,9 @@ app.include_router(site_map_router)
 
 @app.api_route("/api/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"])
 async def proxy_api(path: str, request: Request):
-    """Proxy verso il backend RAG in esecuzione su 127.0.0.1:5000."""
-    url = f"http://127.0.0.1:5000/api/{path}"
+    """Proxy verso il backend RAG (host/porta dinamici, allineati a runner)."""
+    from services.runner import CHAT_BACKEND_HOST, get_chat_backend_port
+    url = f"http://{CHAT_BACKEND_HOST}:{get_chat_backend_port()}/api/{path}"
     body = await request.body()
     headers = {k: v for k, v in request.headers.items() if k.lower() not in {
         "host", "content-length", "accept-encoding", "connection", "keep-alive", "upgrade", "proxy-authenticate", "proxy-authorization", "te", "trailer", "transfer-encoding"

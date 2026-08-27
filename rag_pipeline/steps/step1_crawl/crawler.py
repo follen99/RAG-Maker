@@ -98,6 +98,14 @@ class CrawlerStep:
         parsed = urlparse(sitemap_url)
         self.base_url = f"{parsed.scheme or 'https'}://{parsed.netloc}"
 
+        # Se il crawl parte da una sotto-pagina, la discovery resta confinata al suo
+        # sottoalbero di path (solo pagine "più in basso", mai risalire verso la home).
+        self.subpath_prefix: Optional[str] = None
+        if bfs_start_url:
+            _sub_path = urlparse(bfs_start_url).path.rstrip("/")
+            if _sub_path:
+                self.subpath_prefix = _sub_path
+
         self.storage    = StorageManager(self.site_name, download_files)
         self.discoverer = URLDiscoverer(self.base_url, self.sitemap_url, self.storage)
         self.downloader = (
@@ -162,7 +170,7 @@ class CrawlerStep:
 
             elif self.bfs_start_url:
                 logger.info(f"[CRAWL] BFS da: {self.bfs_start_url}")
-                urls = await self.discoverer.crawl_links_bfs(self.bfs_start_url, max_depth=max_depth)
+                urls = await self.discoverer.crawl_links_bfs(self.bfs_start_url, max_depth=max_depth, path_prefix=self.subpath_prefix)
 
                 # Se il BFS statico non ha trovato nulla di utile (SPA/JS-heavy),
                 # ri-tenta con il BFS dinamico (crawl4ai).
@@ -171,7 +179,10 @@ class CrawlerStep:
                         f"[CRAWL] BFS statico ha trovato solo {len(urls)} URL — "
                         f"attivo BFS dinamico (crawl4ai) per siti JS-heavy."
                     )
-                    urls = await self.discoverer.crawl_links_bfs_dynamic(self.bfs_start_url, max_depth=max_depth)
+                    urls = await self.discoverer.crawl_links_bfs_dynamic(self.bfs_start_url, max_depth=max_depth, path_prefix=self.subpath_prefix)
+
+                # Integra con la sitemap: URL sotto il sottopercorso non raggiunti dal BFS.
+                urls += await self._discover_subpath_from_sitemap()
 
             else:
                 urls = await self.discoverer.get_urls_from_sitemap()
@@ -279,6 +290,25 @@ class CrawlerStep:
     # ──────────────────────────────────────────────────────────────────────────
     # Helpers
     # ──────────────────────────────────────────────────────────────────────────
+
+    async def _discover_subpath_from_sitemap(self) -> List[str]:
+        """
+        In modalità sotto-pagina, integra il BFS con gli URL della sitemap del
+        dominio che ricadono sotto il prefisso di path (mai sopra la root fornita).
+        Utile per trovare pagine non raggiungibili via link dalla pagina di partenza.
+        """
+        if not self.subpath_prefix:
+            return []
+        try:
+            sub = await self.discoverer.get_sitemap_urls_under(self.subpath_prefix)
+        except Exception as e:
+            logger.warning(f"[CRAWL] Sitemap non disponibile: {e}")
+            return []
+        if sub:
+            logger.info(f"[CRAWL] Sitemap: +{len(sub)} URL sotto '{self.subpath_prefix}'.")
+        else:
+            logger.info(f"[CRAWL] Sitemap: nessun URL sotto '{self.subpath_prefix}'.")
+        return sub
 
     async def _fetch_html(self, session: aiohttp.ClientSession, url: str) -> Optional[str]:
         """Fetch leggero HTML statico via aiohttp."""
@@ -532,7 +562,7 @@ class CrawlerStep:
 
         elif self.bfs_start_url:
             logger.info(f"[CRAWL] BFS da: {self.bfs_start_url}")
-            urls = await self.discoverer.crawl_links_bfs(self.bfs_start_url, max_depth=max_depth)
+            urls = await self.discoverer.crawl_links_bfs(self.bfs_start_url, max_depth=max_depth, path_prefix=self.subpath_prefix)
 
             # Se il BFS statico non ha trovato nulla di utile (SPA/JS-heavy),
             # ri-tenta con il BFS dinamico (crawl4ai).
@@ -541,7 +571,10 @@ class CrawlerStep:
                     f"[CRAWL] BFS statico ha trovato solo {len(urls)} URL — "
                     f"attivo BFS dinamico (crawl4ai) per siti JS-heavy."
                 )
-                urls = await self.discoverer.crawl_links_bfs_dynamic(self.bfs_start_url, max_depth=max_depth)
+                urls = await self.discoverer.crawl_links_bfs_dynamic(self.bfs_start_url, max_depth=max_depth, path_prefix=self.subpath_prefix)
+
+            # Integra con la sitemap: URL sotto il sottopercorso non raggiunti dal BFS.
+            urls += await self._discover_subpath_from_sitemap()
 
         else:
             urls = await self.discoverer.get_urls_from_sitemap()

@@ -33,6 +33,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 from steps.step4_retrieve.chatbot import RAGChatbot
 from steps.step4_retrieve.commands import get as get_command
 import config
+import llm_registry
+from rate_limiter import RateLimitExceeded
 
 logger = logging.getLogger(__name__)
 
@@ -56,8 +58,11 @@ _system_update_lock = asyncio.Lock()
 
 
 def init_chatbot(sitemap_url: str) -> None:
-    """Inizializza il chatbot globale. Chiamata all'avvio del server."""
+    """Inizializza il chatbot globale. Chiamata all'avvio del server e ad ogni soft-restart."""
     global _chatbot, _sitemap_url
+    llm_registry.init_db()
+    llm_registry.seed_from_env(config)
+    llm_registry.apply_to_config(config)
     logger.info(f"Inizializzazione RAGChatbot per: {sitemap_url}")
     _sitemap_url = sitemap_url
     _chatbot = RAGChatbot(sitemap_url)
@@ -130,6 +135,8 @@ async def chat(req: ChatRequest) -> ChatResponse:
     try:
         result = await get_chatbot().answer_for_ui(req.message, session_id)
         return ChatResponse(**result)
+    except RateLimitExceeded as exc:
+        raise HTTPException(status_code=429, detail=str(exc))
     except Exception as exc:
         logger.exception("Errore durante answer_for_ui")
         raise HTTPException(status_code=502, detail=str(exc))
@@ -155,110 +162,94 @@ async def status() -> StatusResponse:
     return StatusResponse(status="ok", info=info, thinking=chatbot.thinking)
 
 
-def _normalize_provider(value: str | None) -> str:
-    provider = (value or "ollama").strip().lower()
-    if provider in {"openai", "openai-compatible", "openrouter"}:
-        return "openai"
-    if provider in {"google", "gemini"}:
-        return "google"
-    return "ollama"
+def _mask_api_key(value: str | None) -> str:
+    value = (value or "").strip()
+    if not value:
+        return ""
+    if len(value) <= 4:
+        return "•" * len(value)
+    return "•" * (len(value) - 4) + value[-4:]
 
 
-def _model_attr_for_provider(provider: str) -> str:
-    if provider == "openai":
-        return "OPENAI_MODEL"
-    if provider == "google":
-        return "GOOGLE_MODEL"
-    return "OLLAMA_MODEL"
+def _model_to_public_dict(model: dict, active_id: int | None) -> dict[str, Any]:
+    key_fp = llm_registry.key_fp_for_provider(model["provider"])
+    usage = llm_registry.usage_snapshot(model["id"], key_fp)
+    return {
+        "id": model["id"],
+        "provider": model["provider"],
+        "api_model": model["api_model"],
+        "tpm": model.get("tpm"),
+        "rpm": model.get("rpm"),
+        "rpd": model.get("rpd"),
+        "is_builtin": bool(model.get("is_builtin")),
+        "is_active": active_id is not None and model["id"] == active_id,
+        "usage": usage,
+    }
 
 
-def _model_options_for_provider(provider: str, ollama_options: list[str]) -> list[str]:
-    if provider == "openai":
-        return list(config.OPENAI_MODELS)
-    if provider == "google":
-        return list(config.GOOGLE_MODELS)
-    return ollama_options
+def _list_models_public() -> list[dict[str, Any]]:
+    active = llm_registry.get_active_model()
+    active_id = active["id"] if active else None
+    return [_model_to_public_dict(m, active_id) for m in llm_registry.list_models()]
 
 
-def _system_info_items(provider: str, model_options: list[str]) -> list[dict[str, Any]]:
-    model_attr = _model_attr_for_provider(provider)
-    fields = [
-        {
-            "key": "llm_provider",
-            "label": "LLM provider",
-            "attr": "LLM_PROVIDER",
-            "editable": True,
-            "input_type": "text",
-            "options": ["ollama", "openai", "google"],
-        },
-        {
-            "key": "llm_model",
-            "label": "LLM model",
-            "attr": model_attr,
-            "editable": True,
-            "input_type": "text",
-            "options": model_options,
-        },
-        {
-            "key": "ollama_url",
-            "label": "URL Ollama",
-            "attr": "OLLAMA_URL",
-            "editable": True,
-            "input_type": "text",
-        },
-        {
-            "key": "openai_api_key",
-            "label": "OpenAI-compatible API key",
-            "attr": "OPENAI_API_KEY",
-            "editable": False,
-            "input_type": "text",
-            "secret": True,
-        },
-        {
-            "key": "google_api_key",
-            "label": "Google API key",
-            "attr": "GOOGLE_API_KEY",
-            "editable": False,
-            "input_type": "text",
-            "secret": True,
-        },
-        {
-            "key": "embedding_model",
-            "label": "Embedding model",
-            "attr": "EMBEDDING_MODEL",
-            "editable": False,
-            "input_type": "text",
-        },
-        {
-            "key": "rag_top_k",
-            "label": "RAG top-k",
-            "attr": "RAG_TOP_K",
-            "editable": True,
-            "input_type": "number",
-        },
-        {
-            "key": "rag_thinking",
-            "label": "Thinking mode",
-            "attr": "RAG_THINKING",
-            "editable": True,
-            "input_type": "bool",
-        },
+def _provider_to_public_dict(cfg: dict) -> dict[str, Any]:
+    return {
+        "provider": cfg["provider"],
+        "base_url": cfg.get("base_url") or "",
+        "has_api_key": bool((cfg.get("api_key") or "").strip()),
+        "api_key_masked": _mask_api_key(cfg.get("api_key")),
+    }
+
+
+def _list_providers_public() -> list[dict[str, Any]]:
+    return [_provider_to_public_dict(c) for c in llm_registry.list_provider_configs()]
+
+
+# Chiavi "di sistema" modificabili da /api/system-update; ognuna è specchiata
+# su un global di config (per compatibilità con codice che lo legge
+# direttamente, es. embedder) oltre che persistita nel registry.
+_SYSTEM_SETTING_KEYS: dict[str, tuple[str, str]] = {
+    "ollama_url":      ("OLLAMA_URL",      "text"),
+    "embedding_model": ("EMBEDDING_MODEL", "text"),
+    "rag_top_k":       ("RAG_TOP_K",       "number"),
+    "rag_thinking":    ("RAG_THINKING",    "bool"),
+}
+
+
+def _system_info_items() -> list[dict[str, Any]]:
+    active = llm_registry.get_active_model()
+    model_options = [
+        {"value": str(m["id"]), "label": f"{m['provider']}/{m['api_model']}"}
+        for m in llm_registry.list_models()
     ]
 
-    items: list[dict[str, Any]] = []
-    for field in fields:
-        value = getattr(config, field["attr"])
-        if field["key"] == "llm_provider":
-            value = _normalize_provider(str(value))
+    items: list[dict[str, Any]] = [
+        {
+            "key": "active_model",
+            "label": "Modello attivo",
+            "value": str(active["id"]) if active else "",
+            "editable": True,
+            "input_type": "select",
+            "options": model_options,
+            "secret": False,
+        },
+    ]
+    for key, (attr, input_type) in _SYSTEM_SETTING_KEYS.items():
+        label = {
+            "ollama_url": "URL Ollama",
+            "embedding_model": "Embedding model",
+            "rag_top_k": "RAG top-k",
+            "rag_thinking": "Thinking mode",
+        }[key]
         items.append({
-            "key": field["key"],
-            "label": field["label"],
-            "value": value,
-            "editable": field["editable"],
-            "input_type": field["input_type"],
-            "options": field.get("options", []),
-            "secret": field.get("secret", False),
-            "attr": field["attr"],
+            "key": key,
+            "label": label,
+            "value": getattr(config, attr),
+            "editable": True,
+            "input_type": input_type,
+            "options": [],
+            "secret": False,
         })
     return items
 
@@ -318,12 +309,78 @@ def _filter_ollama_models(model_names: list[str]) -> list[str]:
     return filtered
 
 
+async def _fetch_openai_models(cfg: dict) -> list[str]:
+    api_key = (cfg.get("api_key") or "").strip()
+    if not api_key:
+        raise HTTPException(status_code=400, detail="Configura prima la API key del provider OpenAI-compatible")
+    base_url = (cfg.get("base_url") or config.OPENAI_BASE_URL or "").rstrip("/")
+    if not base_url:
+        raise HTTPException(status_code=400, detail="Configura prima la base URL del provider OpenAI-compatible")
+    url = f"{base_url}/models"
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            resp = await client.get(url, headers={"Authorization": f"Bearer {api_key}"})
+            resp.raise_for_status()
+            data = resp.json()
+    except httpx.HTTPStatusError as exc:
+        raise HTTPException(status_code=502, detail=f"Il provider ha risposto {exc.response.status_code}: verifica la API key")
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Impossibile contattare il provider: {exc}")
+
+    entries = data.get("data") if isinstance(data, dict) else None
+    if not isinstance(entries, list):
+        return []
+    names = [e.get("id") for e in entries if isinstance(e, dict) and e.get("id")]
+    return sorted(set(names))
+
+
+async def _fetch_google_models(cfg: dict) -> list[str]:
+    api_key = (cfg.get("api_key") or "").strip()
+    if not api_key:
+        raise HTTPException(status_code=400, detail="Configura prima la API key del provider Google")
+    url = "https://generativelanguage.googleapis.com/v1beta/models"
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            resp = await client.get(url, params={"key": api_key})
+            resp.raise_for_status()
+            data = resp.json()
+    except httpx.HTTPStatusError as exc:
+        raise HTTPException(status_code=502, detail=f"Il provider ha risposto {exc.response.status_code}: verifica la API key")
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Impossibile contattare il provider: {exc}")
+
+    entries = data.get("models") if isinstance(data, dict) else None
+    if not isinstance(entries, list):
+        return []
+    names = []
+    for e in entries:
+        if not isinstance(e, dict):
+            continue
+        methods = e.get("supportedGenerationMethods") or []
+        if "generateContent" not in methods:
+            continue
+        name = (e.get("name") or "").removeprefix("models/")
+        if name:
+            names.append(name)
+    return sorted(set(names))
+
+
+async def _fetch_available_models(provider: str) -> list[str]:
+    if provider == "ollama":
+        return await _fetch_ollama_models()
+    if provider == "openai":
+        return await _fetch_openai_models(llm_registry.get_provider_config("openai"))
+    if provider == "google":
+        return await _fetch_google_models(llm_registry.get_provider_config("google"))
+    raise HTTPException(status_code=400, detail=f"Provider non valido: {provider}")
+
+
 @app.get("/api/system-info")
 async def system_info() -> dict:
-    provider = _normalize_provider(config.LLM_PROVIDER)
-    ollama_options = await _fetch_ollama_models()
-    model_options = _model_options_for_provider(provider, ollama_options)
-    return {"items": _system_info_items(provider, model_options)}
+    return {
+        "items": _system_info_items(),
+        "models": _list_models_public(),
+    }
 
 
 @app.post("/api/system-update")
@@ -336,54 +393,144 @@ async def system_update(req: SystemUpdateRequest) -> dict:
 
 
 async def _apply_system_update(req: SystemUpdateRequest) -> dict:
-    provider = _normalize_provider(config.LLM_PROVIDER)
-    field_map = {item["key"]: item for item in _system_info_items(provider, [])}
     applied: dict[str, Any] = {}
 
-    if "llm_provider" in req.updates:
-        meta = field_map.get("llm_provider")
-        if not meta or not meta["editable"]:
-            raise HTTPException(status_code=400, detail="LLM provider non modificabile")
+    if "active_model" in req.updates:
+        raw = req.updates["active_model"]
         try:
-            value = _coerce_value(req.updates["llm_provider"], meta["input_type"])
-        except Exception:
-            raise HTTPException(status_code=400, detail="Valore non valido per llm_provider")
-        setattr(config, meta["attr"], value)
-        applied["llm_provider"] = value
-        provider = _normalize_provider(value)
-
-    field_map = {item["key"]: item for item in _system_info_items(provider, [])}
+            model_id = int(raw)
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=400, detail="Valore non valido per active_model")
+        try:
+            llm_registry.set_active_model(model_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+        applied["active_model"] = model_id
 
     for key, raw_value in req.updates.items():
-        if key == "llm_provider":
+        if key == "active_model":
             continue
-        if key not in field_map:
+        if key not in _SYSTEM_SETTING_KEYS:
             raise HTTPException(status_code=400, detail=f"Chiave non supportata: {key}")
-        meta = field_map[key]
-        if not meta["editable"]:
-            raise HTTPException(status_code=400, detail=f"Chiave non modificabile: {key}")
+        attr, input_type = _SYSTEM_SETTING_KEYS[key]
         try:
-            value = _coerce_value(raw_value, meta["input_type"])
+            value = _coerce_value(raw_value, input_type)
         except Exception:
             raise HTTPException(status_code=400, detail=f"Valore non valido per {key}")
-        setattr(config, meta["attr"], value)
+        llm_registry.set_setting(key, value)
+        setattr(config, attr, value)
         applied[key] = value
 
-    # Soft-restart per applicare i cambi in modo coerente
+    # Soft-restart per applicare i cambi in modo coerente (il vectorstore e la
+    # modalità thinking sono risolti alla costruzione del chatbot/retriever).
     try:
         _soft_restart_chatbot()
     except RuntimeError as exc:
         raise HTTPException(status_code=409, detail=str(exc))
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc))
-    ollama_options = await _fetch_ollama_models()
-    model_options = _model_options_for_provider(provider, ollama_options)
     return {
         "status": "ok",
         "applied": applied,
         "soft_restarted": True,
-        "items": _system_info_items(provider, model_options),
+        "items": _system_info_items(),
+        "models": _list_models_public(),
     }
+
+
+# ── Provider LLM — configurazione condivisa (base_url + api_key) ───────────
+
+class LLMProviderUpdateRequest(BaseModel):
+    provider: str
+    base_url: str | None = None  # None = non modificare
+    api_key: str | None = None   # None = non modificare
+
+
+@app.get("/api/llm-providers")
+async def list_llm_providers() -> dict:
+    return {"providers": _list_providers_public()}
+
+
+@app.post("/api/llm-providers")
+async def upsert_llm_provider(req: LLMProviderUpdateRequest) -> dict:
+    try:
+        cfg = llm_registry.upsert_provider_config(req.provider, base_url=req.base_url, api_key=req.api_key)
+    except llm_registry.ModelValidationError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return {"status": "ok", "provider": _provider_to_public_dict(cfg), "providers": _list_providers_public()}
+
+
+# ── Modelli LLM — CRUD + consumo ────────────────────────────────────────────
+
+class LLMModelUpsertRequest(BaseModel):
+    id: int | None = None
+    provider: str
+    api_model: str
+    tpm: int | None = None
+    rpm: int | None = None
+    rpd: int | None = None
+
+
+@app.get("/api/llm-models")
+async def list_llm_models() -> dict:
+    return {
+        "models": _list_models_public(),
+        "providers": list(llm_registry.PROVIDERS),
+    }
+
+
+@app.get("/api/llm-models/available")
+async def available_llm_models(provider: str) -> dict:
+    names = await _fetch_available_models(provider)
+    return {"provider": provider, "models": names}
+
+
+@app.post("/api/llm-models")
+async def upsert_llm_model(req: LLMModelUpsertRequest) -> dict:
+    try:
+        model = llm_registry.upsert_model(
+            model_id=req.id,
+            provider=req.provider,
+            api_model=req.api_model,
+            tpm=req.tpm,
+            rpm=req.rpm,
+            rpd=req.rpd,
+        )
+    except llm_registry.ModelValidationError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    active = llm_registry.get_active_model()
+    return {
+        "status": "ok",
+        "model": _model_to_public_dict(model, active["id"] if active else None),
+        "models": _list_models_public(),
+    }
+
+
+@app.delete("/api/llm-models/{model_id}")
+async def delete_llm_model(model_id: int) -> dict:
+    try:
+        llm_registry.delete_model(model_id)
+    except llm_registry.ModelValidationError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return {"status": "ok", "models": _list_models_public()}
+
+
+@app.post("/api/llm-models/{model_id}/reset-usage")
+async def reset_llm_model_usage(model_id: int) -> dict:
+    if llm_registry.get_model(model_id) is None:
+        raise HTTPException(status_code=404, detail="Modello inesistente")
+    llm_registry.reset_usage(model_id)
+    active = llm_registry.get_active_model()
+    model = llm_registry.get_model(model_id)
+    return {
+        "status": "ok",
+        "model": _model_to_public_dict(model, active["id"] if active else None),  # type: ignore[arg-type]
+    }
+
+
+@app.get("/api/llm-usage")
+async def llm_usage() -> dict:
+    return {"models": _list_models_public()}
 
 
 @app.post("/v1/chat/completions")
@@ -398,16 +545,19 @@ async def openai_chat_completions(req: OpenAIChatRequest) -> dict:
     try:
         # Stateless: usa i messaggi forniti dal client, senza toccare la history interattiva.
         answer_text = await get_chatbot().answer_stateless(req.messages)
+    except RateLimitExceeded as exc:
+        raise HTTPException(status_code=429, detail=str(exc))
     except Exception as exc:
         logger.exception("Errore durante openai_chat_completions")
         raise HTTPException(status_code=500, detail=str(exc))
 
+    active_model = llm_registry.get_active_model()
     created_ts = int(time.time())
     return {
         "id": f"chatcmpl-{created_ts}",
         "object": "chat.completion",
         "created": created_ts,
-        "model": req.model or config.OLLAMA_MODEL,
+        "model": req.model or (active_model["api_model"] if active_model else config.OLLAMA_MODEL),
         "choices": [
             {
                 "index": 0,

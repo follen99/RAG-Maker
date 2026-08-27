@@ -10,6 +10,8 @@ Scoperta URL tramite:
 
 import asyncio
 import gzip
+import os
+import time
 import aiohttp
 import logging
 import re
@@ -24,6 +26,19 @@ from .storage import StorageManager
 from config import CHECKPOINT_INTERVAL
 
 logger = logging.getLogger(__name__)
+
+
+def path_within_prefix(url: str, prefix: str | None) -> bool:
+    """
+    True se il path dell'URL è il prefisso stesso o un suo discendente.
+    Usa il confronto con '/' finale per non includere fratelli con prefisso
+    comune (es. '/a/leonessa-la' non include '/a/leonessa-land').
+    """
+    if not prefix:
+        return True
+    p = urlparse(url).path.rstrip("/")
+    return p == prefix or p.startswith(prefix + "/")
+
 
 # Estensioni da escludere dalla coda BFS (non sono pagine HTML)
 _MEDIA_EXT = (
@@ -183,6 +198,107 @@ class URLDiscoverer:
         logger.info(f"[SITEMAP] Totale URL raccolti: {len(collected)}")
         return list(collected)
 
+    async def get_sitemap_urls_under(
+        self,
+        prefix: str,
+        max_docs: int | None = None,
+        time_budget: float | None = None,
+    ) -> List[str]:
+        """
+        Raccoglie SOLO gli URL della sitemap che ricadono sotto `prefix`, filtrando
+        durante la discesa. Limitato da `max_docs` (n° di documenti sitemap scaricati)
+        e `time_budget` (secondi) per non scaricare interi indici enormi.
+        Non segue le "sitemap HTML" (evita di trattare la home come sitemap).
+        """
+        if not prefix:
+            return []
+        max_docs = max_docs or int(os.getenv("SITEMAP_MAX_DOCS", "40"))
+        time_budget = time_budget or float(os.getenv("SITEMAP_TIME_BUDGET", "20"))
+
+        collected: Set[str] = set()
+        tried: Set[str] = set()
+        state = {"docs": 0}
+        deadline = time.monotonic() + time_budget
+
+        connector = aiohttp.TCPConnector(limit=10, ssl=False)
+        async with aiohttp.ClientSession(headers=self._get_headers(), connector=connector) as session:
+            seeds: List[str] = []
+            robots = await self._fetch(session, f"{self.base_url}/robots.txt")
+            if robots:
+                for line in robots.splitlines():
+                    if line.strip().lower().startswith("sitemap:"):
+                        sm = line.split(":", 1)[1].strip()
+                        if sm:
+                            seeds.append(sm)
+            # sitemap esplicita solo se è davvero XML (in subpage mode è la root HTML → skip)
+            if self.sitemap_url.lower().endswith((".xml", ".xml.gz")):
+                seeds.insert(0, self.sitemap_url)
+            for path in _SITEMAP_CANDIDATES:
+                seeds.append(self.base_url + path)
+
+            seen: Set[str] = set()
+            for sm in seeds:
+                if sm in seen:
+                    continue
+                seen.add(sm)
+                if state["docs"] >= max_docs or time.monotonic() > deadline:
+                    break
+                await self._parse_sitemap_prefix(
+                    session, sm, prefix, collected, tried, state, deadline, max_docs
+                )
+
+        if state["docs"] >= max_docs or time.monotonic() > deadline:
+            logger.info(
+                f"[SITEMAP] Scansione limitata (docs={state['docs']}, budget/limite raggiunto): "
+                f"{len(collected)} URL sotto '{prefix}'."
+            )
+        return list(collected)
+
+    async def _parse_sitemap_prefix(
+        self,
+        session: aiohttp.ClientSession,
+        url: str,
+        prefix: str,
+        collected: Set[str],
+        tried: Set[str],
+        state: dict,
+        deadline: float,
+        max_docs: int,
+        depth: int = 0,
+    ):
+        if depth > 5 or url in tried:
+            return
+        if state["docs"] >= max_docs or time.monotonic() > deadline:
+            return
+        tried.add(url)
+
+        content = await self._fetch(session, url)
+        state["docs"] += 1
+        if not content:
+            return
+
+        locs = re.findall(r'<loc>\s*(.*?)\s*</loc>', content, re.IGNORECASE)
+        if not locs:
+            return  # niente fallback HTML: non trattiamo pagine come sitemap
+
+        base_netloc = urlparse(self.base_url).netloc
+        for loc in locs:
+            loc = loc.strip()
+            if not loc:
+                continue
+            if loc.lower().endswith(('.xml', '.xml.gz')):
+                if state["docs"] >= max_docs or time.monotonic() > deadline:
+                    return
+                await self._parse_sitemap_prefix(
+                    session, loc, prefix, collected, tried, state, deadline, max_docs, depth + 1
+                )
+            elif (
+                urlparse(loc).netloc == base_netloc
+                and not loc.lower().endswith(_MEDIA_EXT)
+                and path_within_prefix(loc, prefix)
+            ):
+                collected.add(canonicalize_url(loc))
+
     async def _parse_sitemap_recursive(
         self,
         session: aiohttp.ClientSession,
@@ -229,13 +345,17 @@ class URLDiscoverer:
     # BFS statico (aiohttp) — per siti con HTML server-side rendering
     # ──────────────────────────────────────────────────────────────────────────
 
-    async def crawl_links_bfs(self, start_url: str, max_depth: int | None = None) -> List[str]:
+    async def crawl_links_bfs(
+        self, start_url: str, max_depth: int | None = None, path_prefix: str | None = None
+    ) -> List[str]:
         """
         BFS asincrono con:
         - Rispetto robots.txt (Disallow)
         - Ripresa da stato precedente (resumability)
         - Concorrenza controllata (semaforo)
         - Deduplicazione robusta
+        - Confinamento opzionale al sottoalbero di path (path_prefix): solo pagine
+          "più in basso" del punto di partenza, mai risalire.
         """
         local_max_depth = BFS_MAX_DEPTH if max_depth is None else max_depth
         logger.info(f"[BFS] Avvio da {start_url} (Max depth: {local_max_depth}, Max pages: {BFS_MAX_PAGES})")
@@ -290,6 +410,8 @@ class URLDiscoverer:
                         continue
                     if absolute.lower().endswith(_MEDIA_EXT):
                         continue
+                    if not path_within_prefix(absolute, path_prefix):
+                        continue
                     links.append(canonicalize_url(absolute))
                 return links
 
@@ -336,7 +458,9 @@ class URLDiscoverer:
     # BFS dinamico (crawl4ai) — per SPA e siti JS-heavy senza sitemap
     # ──────────────────────────────────────────────────────────────────────────
 
-    async def crawl_links_bfs_dynamic(self, start_url: str, max_depth: int | None = None) -> List[str]:
+    async def crawl_links_bfs_dynamic(
+        self, start_url: str, max_depth: int | None = None, path_prefix: str | None = None
+    ) -> List[str]:
         """
         BFS tramite crawl4ai per siti che usano JavaScript per la navigazione
         (SPA, React, Vue, Next.js, ecc.) e non hanno sitemap.
@@ -347,6 +471,7 @@ class URLDiscoverer:
         del CrawlerStep nel passaggio successivo.
 
         Compatibile con la resumability: usa lo stesso storage BFS statico.
+        path_prefix: se impostato, confina l'esplorazione al sottoalbero di path.
         """
         from crawl4ai import AsyncWebCrawler, BrowserConfig, CrawlerRunConfig, CacheMode
 
@@ -426,6 +551,8 @@ class URLDiscoverer:
                     if parsed.scheme not in ('http', 'https'):
                         continue
                     if absolute.lower().endswith(_MEDIA_EXT):
+                        continue
+                    if not path_within_prefix(absolute, path_prefix):
                         continue
                     canon = canonicalize_url(absolute)
                     if canon not in visited:

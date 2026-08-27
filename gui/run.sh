@@ -86,6 +86,97 @@ export DATA_DIR="${DATA_DIR:-$PROJECT_ROOT/data}"
 export RAG_BACKEND_HOST="127.0.0.1"
 export RAG_BACKEND_PORT="5000"
 
+# ── Gestione porta occupata ───────────────────────────────────────────────────
+# Verifica affidabile della disponibilità della porta: un bind reale rileva anche
+# i socket "ereditati" da processi che ss/lsof (senza root) non attribuiscono.
+_port_is_free() {
+  "$VENV_PYTHON" - "$HOST_VAL" "$1" <<'PY' 2>/dev/null
+import socket, sys
+host, port = sys.argv[1], int(sys.argv[2])
+s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+try:
+    s.bind((host, port)); sys.exit(0)   # libera
+except OSError:
+    sys.exit(1)                          # occupata
+finally:
+    s.close()
+PY
+}
+
+# PID in ascolto sulla porta (best-effort: ss → lsof; senza root vede solo i propri).
+_port_pids() {
+  local p="$1" pids=""
+  if command -v ss >/dev/null 2>&1; then
+    pids=$(ss -ltnHp "sport = :$p" 2>/dev/null | grep -oE 'pid=[0-9]+' | grep -oE '[0-9]+' | sort -u)
+  fi
+  if [ -z "$pids" ] && command -v lsof >/dev/null 2>&1; then
+    pids=$(lsof -tiTCP:"$p" -sTCP:LISTEN 2>/dev/null | sort -u)
+  fi
+  echo "$pids"
+}
+
+ensure_port_free() {
+  local p="$1"
+  if _port_is_free "$p"; then
+    return 0
+  fi
+
+  echo ""
+  echo "⚠️  La porta $p è già in uso."
+  local pids; pids=$(_port_pids "$p")
+  local is_docker=0
+  if [ -n "$pids" ]; then
+    echo "   Processi in ascolto su :$p —"
+    for pid in $pids; do
+      local usr cmd
+      usr=$(ps -o user= -p "$pid" 2>/dev/null | tr -d ' ')
+      cmd=$(ps -o args= -p "$pid" 2>/dev/null | cut -c1-140)
+      echo "     • PID $pid (${usr:-?}): ${cmd:-<sconosciuto>}"
+      case "$cmd" in
+        *docker-proxy*) is_docker=1 ;;
+      esac
+    done
+  else
+    echo "   (Impossibile identificare il PID senza privilegi: potrebbe essere un processo di root o un container Docker.)"
+  fi
+
+  if [ "$is_docker" = "1" ]; then
+    echo "   ↳ La porta è pubblicata da un container Docker: liberala con 'docker compose down' (NON con kill)."
+    exit 1
+  fi
+
+  read -p "Vuoi liberare la porta $p ora? (s/n) " -n 1 -r; echo
+  if [[ ! $REPLY =~ ^[Ss]$ ]]; then
+    echo "❌ Avvio annullato (porta $p occupata)."
+    echo "   Per liberarla manualmente:  fuser -k $p/tcp    oppure    kill <PID>"
+    exit 1
+  fi
+
+  # Terminazione: prima i PID noti (SIGTERM → SIGKILL), poi fallback fuser.
+  if [ -n "$pids" ]; then
+    for pid in $pids; do kill -TERM "$pid" 2>/dev/null || true; done
+    sleep 2
+    for pid in $pids; do
+      if kill -0 "$pid" 2>/dev/null; then kill -KILL "$pid" 2>/dev/null || true; fi
+    done
+  elif command -v fuser >/dev/null 2>&1; then
+    fuser -k "$p"/tcp 2>/dev/null || true
+  fi
+  sleep 1
+
+  if _port_is_free "$p"; then
+    echo "✅ Porta $p liberata. Riprovo l'avvio…"
+    echo ""
+    return 0
+  fi
+
+  echo "❌ Non sono riuscito a liberare la porta $p."
+  echo "   Forse serve sudo:  sudo fuser -k $p/tcp    (o, se è Docker,  docker compose down)"
+  exit 1
+}
+
+ensure_port_free "$PORT"
+
 exec "$VENV_PYTHON" -m uvicorn server:app \
   --host "$HOST_VAL" \
   --port "$PORT" \

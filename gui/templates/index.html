@@ -196,9 +196,43 @@
     .info-label { font-size: 11px; color: var(--text-dim); }
     .info-value { font-size: 12px; color: var(--text); word-break: break-all; }
     .info-row input, .info-row select { margin-bottom: 0; }
-    .info-secret { display: flex; align-items: center; gap: 8px; min-width: 0; }
     .info-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 20px; border-top: 1px solid var(--border); background: var(--bg-panel); font-size: 11px; color: var(--text-dim); }
     .info-status { min-height: 16px; }
+
+    /* Modelli LLM (sezione nel modal Info sistema) */
+    .llm-provider-tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+    .llm-provider-tab { padding: 6px 12px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-card); color: var(--text-dim); font-family: var(--mono); font-size: 11px; cursor: pointer; transition: all 0.15s; }
+    .llm-provider-tab:hover { border-color: var(--border-lit); color: var(--text); }
+    .llm-provider-tab.active { border-color: var(--accent); background: var(--accent-dim); color: #93c5fd; }
+    .llm-provider-config { border: 1px solid var(--border); border-radius: 6px; background: var(--bg-card); padding: 12px; margin-bottom: 12px; }
+    .llm-provider-config-fields { display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; }
+    .llm-provider-config-fields label { display: flex; flex-direction: column; gap: 4px; font-size: 10px; color: var(--text-dim); margin-bottom: 0; }
+    .llm-provider-config-fields input { margin-bottom: 0; }
+    .llm-models-list { display: flex; flex-direction: column; gap: 12px; }
+    .llm-model-card { border: 1px solid var(--border); border-radius: 6px; background: var(--bg-card); padding: 12px; }
+    .llm-model-card.llm-model-card-new { border-style: dashed; border-color: var(--border-lit); }
+    .llm-model-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+    .llm-model-badge { font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-dim); background: var(--bg-hover); border: 1px solid var(--border); border-radius: 4px; padding: 3px 7px; flex-shrink: 0; white-space: nowrap; }
+    .llm-badge-active { font-size: 10px; color: var(--green); background: var(--green-dim); border: 1px solid var(--green); border-radius: 4px; padding: 3px 7px; flex-shrink: 0; white-space: nowrap; }
+    .llm-field { flex: 1; margin-bottom: 0 !important; font-weight: 600; }
+    .llm-model-head-actions { display: flex; gap: 6px; flex-shrink: 0; }
+    .llm-model-limits { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px 12px; margin-bottom: 10px; }
+    .llm-model-limits label { display: flex; flex-direction: column; gap: 4px; font-size: 10px; color: var(--text-dim); margin-bottom: 0; }
+    .llm-model-limits input { margin-bottom: 0; }
+    .llm-new-model-select { margin-bottom: 10px; }
+    .llm-new-model-select label { display: flex; flex-direction: column; gap: 4px; font-size: 10px; color: var(--text-dim); margin-bottom: 0; }
+    .llm-new-model-select select { margin-bottom: 0; }
+    .llm-empty-inline { font-size: 12px; color: var(--text-dim); padding: 10px 2px; }
+    .llm-usage-row { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; margin-bottom: 10px; }
+    .llm-usage-label { font-size: 10px; color: var(--text-dim); margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .llm-usage-metric { display: flex; flex-direction: column; gap: 4px; }
+    .llm-usage-num { font-size: 11px; color: var(--text); }
+    .llm-usage-lim { font-size: 11px; color: var(--text-muted); }
+    .llm-usage-bar { height: 5px; border-radius: 3px; background: var(--bg); border: 1px solid var(--border); overflow: hidden; }
+    .llm-usage-bar-fill { height: 100%; background: var(--green); }
+    .llm-usage-bar-fill.tone-amber { background: var(--amber); }
+    .llm-usage-bar-fill.tone-red { background: var(--red); }
+    .llm-model-actions { display: flex; gap: 8px; }
 
     /* Markdown rendered */
     .modal-md-rendered { overflow-y: auto; padding: 20px 28px; flex: 1; }
@@ -581,7 +615,12 @@
       </div>
       <button class="modal-close" onclick="closeSystemInfoModal()">✕</button>
     </div>
-    <div class="info-body" id="systemInfoBody"></div>
+    <div class="info-body">
+      <div class="section-title">Sistema</div>
+      <div id="systemInfoBody"></div>
+      <div class="section-title" style="margin-top:22px">Modelli LLM</div>
+      <div id="llmModelsBody"></div>
+    </div>
     <div class="info-footer">
       <span class="info-status" id="systemInfoStatus">Pronto</span>
       <button class="btn btn-sm btn-inline" onclick="applyAllSystemUpdates()">Applica modifiche</button>
@@ -631,6 +670,13 @@ let chatTransitionInProgress = false;
 let chatLogCursor           = 0;
 let systemInfoCache         = [];
 let systemInfoDirtyKeys     = new Set();
+let llmModelsCache          = [];
+let llmProviderConfigCache  = [];
+let llmCurrentProvider      = 'ollama';
+let llmAvailableModelsCache = [];
+let llmAddFormOpen          = false;
+let llmUsagePollTimer       = null;
+const LLM_PROVIDER_LABELS   = { ollama: 'Ollama', openai: 'OpenAI-compatible', google: 'Google' };
 
 // Stato del modal corrente
 let modal = { filename: '', content: '', isDirty: false, mode: 'view' };
@@ -702,7 +748,11 @@ function openSystemInfoModal() {
   const modalEl = document.getElementById('systemInfoModal');
   if (!modalEl) return;
   modalEl.classList.add('open');
+  llmAddFormOpen = false;
   refreshSystemInfo();
+  loadLLMProviders();
+  loadLLMModels();
+  startLLMUsagePolling();
 }
 
 function closeSystemInfoModal(e) {
@@ -710,6 +760,7 @@ function closeSystemInfoModal(e) {
   const modalEl = document.getElementById('systemInfoModal');
   if (!modalEl) return;
   modalEl.classList.remove('open');
+  stopLLMUsagePolling();
 }
 
 async function refreshSystemInfo() {
@@ -747,20 +798,21 @@ function renderSystemInfo(items) {
     const valueText = esc(value);
     const editable = Boolean(item.editable);
     const inputType = item.input_type || 'text';
-    const isSecret = Boolean(item.secret);
-    const isProviderItem = key === 'llm_provider';
-    const dataScope = key === 'ollama_url' ? 'ollama' : (key === 'openai_api_key' ? 'openai' : (key === 'google_api_key' ? 'google' : 'all'));
     let valueHtml = `<div class="info-value" data-role="value" data-type="${esc(inputType)}" data-raw="${valueText}">${valueText}</div>`;
 
     if (editable) {
       const options = Array.isArray(item.options) ? item.options : [];
       if (options.length > 0) {
-        const normalized = options.slice();
-        if (value && !normalized.includes(value)) normalized.unshift(value);
+        const currentValue = String(value);
+        const normalized = options.map(opt => (opt && typeof opt === 'object') ? opt : { value: opt, label: opt });
+        if (currentValue && !normalized.some(opt => String(opt.value) === currentValue)) {
+          normalized.unshift({ value: currentValue, label: currentValue });
+        }
         const optionHtml = normalized.map(opt => {
-          const optText = esc(opt);
-          const selected = opt === value ? 'selected' : '';
-          return `<option value="${optText}" ${selected}>${optText}</option>`;
+          const optValue = esc(opt.value);
+          const optLabel = esc(opt.label);
+          const selected = String(opt.value) === currentValue ? 'selected' : '';
+          return `<option value="${optValue}" ${selected}>${optLabel}</option>`;
         }).join('');
         valueHtml = `<select data-role="value" data-type="text" onchange="markSystemInfoDirty('${key}')">${optionHtml}</select>`;
       } else if (inputType === 'bool') {
@@ -774,35 +826,21 @@ function renderSystemInfo(items) {
       } else {
         valueHtml = `<input type="text" data-role="value" data-type="text" value="${valueText}" oninput="markSystemInfoDirty('${key}')">`;
       }
-    } else if (isSecret) {
-      const masked = valueText ? '••••••' : '';
-      valueHtml = `<div class="info-secret">
-          <div class="info-value" data-role="value" data-type="${esc(inputType)}" data-raw="${valueText}" data-revealed="false">${masked}</div>
-          <button class="btn btn-sm btn-inline" data-role="toggle-secret" onclick="toggleSystemSecret('${key}')">Mostra</button>
-        </div>`;
     }
 
-    const copyBtn = isSecret ? '' : `<button class="btn btn-sm btn-inline" onclick="copySystemInfoValue('${key}')">Copia</button>`;
-
-    return `<div class="info-row" data-key="${key}" data-scope="${dataScope}" data-provider-item="${isProviderItem}">
+    return `<div class="info-row" data-key="${key}">
         <div class="info-label">${label}</div>
         ${valueHtml}
-        ${copyBtn}
+        <button class="btn btn-sm btn-inline" onclick="copySystemInfoValue('${key}')">Copia</button>
       </div>`;
   }).join('');
 
   body.innerHTML = `<div class="info-list">${rows}</div>`;
-  applyProviderLocks();
 }
 
 function markSystemInfoDirty(key) {
   systemInfoDirtyKeys.add(key);
-  if (key === 'llm_provider') {
-    setSystemInfoStatus('Modifiche in sospeso: applica per aggiornare i modelli.', false, 'warning');
-  } else {
-    setSystemInfoStatus('Modifiche in sospeso', false, 'warning');
-  }
-  if (key === 'llm_provider') applyProviderLocks();
+  setSystemInfoStatus('Modifiche in sospeso', false, 'warning');
 }
 
 function getSystemInfoValue(key) {
@@ -816,68 +854,12 @@ function getSystemInfoValue(key) {
     const n = parseInt(input.value, 10);
     return Number.isNaN(n) ? input.value : n;
   }
-  if (input.dataset.raw !== undefined && input.dataset.raw !== '') return input.dataset.raw;
-  if (input.value !== undefined) return input.value;
+  // Elementi di form reali (anche se il valore corrente è una stringa vuota)
+  // vanno letti da .value; solo il div di sola lettura usa data-raw/textContent.
+  const tag = input.tagName;
+  if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return input.value;
+  if (input.dataset.raw !== undefined) return input.dataset.raw;
   return input.textContent;
-}
-
-function applyProviderLocks() {
-  const providerRow = document.querySelector('.info-row[data-provider-item="true"]');
-  const providerInput = providerRow ? providerRow.querySelector('[data-role="value"]') : null;
-  const provider = providerInput ? String(providerInput.value || providerInput.textContent || '').trim().toLowerCase() : 'ollama';
-
-  document.querySelectorAll('.info-row').forEach(row => {
-    const scope = row.dataset.scope || 'all';
-    const isProvider = row.dataset.providerItem === 'true';
-    const disable = !isProvider && scope !== 'all' && scope !== provider;
-
-    row.querySelectorAll('input, select, textarea, button').forEach(el => {
-      if (el.dataset.role === 'toggle-secret') return;
-      if (el.closest('.info-secret')) return;
-      if (el.dataset.role === 'value') {
-        if (disable) el.setAttribute('disabled', 'disabled');
-        else el.removeAttribute('disabled');
-      }
-    });
-
-    if (disable) row.classList.add('disabled');
-    else row.classList.remove('disabled');
-  });
-}
-
-function toggleSystemSecret(key) {
-  const row = document.querySelector(`.info-row[data-key="${CSS.escape(key)}"]`);
-  if (!row) return;
-  const valueEl = row.querySelector('[data-role="value"]');
-  const toggleBtn = row.querySelector('[data-role="toggle-secret"]');
-  if (!valueEl || !toggleBtn) return;
-  const raw = valueEl.dataset.raw || '';
-  const revealed = valueEl.dataset.revealed === 'true';
-  valueEl.dataset.revealed = revealed ? 'false' : 'true';
-  valueEl.textContent = revealed ? (raw ? '••••••' : '') : raw;
-  toggleBtn.textContent = revealed ? 'Mostra' : 'Nascondi';
-}
-
-async function applySystemUpdate(key) {
-  const value = getSystemInfoValue(key);
-  if (value === null) return;
-  setSystemInfoStatus('Applicazione in corso...', false);
-
-  try {
-    const r = await fetch(CHAT_API_BASE + '/system-update', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ updates: { [key]: value } }),
-    });
-    const data = await readJsonResponse(r);
-    if (!r.ok) throw new Error(data?.detail || `HTTP ${r.status}`);
-    systemInfoCache = Array.isArray(data.items) ? data.items : systemInfoCache;
-    systemInfoDirtyKeys.delete(key);
-    renderSystemInfo(systemInfoCache);
-    setSystemInfoStatus('Aggiornato con successo', false);
-  } catch (e) {
-    setSystemInfoStatus('Errore: ' + e.message, true);
-  }
 }
 
 async function applyAllSystemUpdates() {
@@ -908,16 +890,409 @@ async function applyAllSystemUpdates() {
   }
 }
 
-function copySystemInfoValue(key) {
+// navigator.clipboard richiede un "secure context" (https, o localhost): in
+// LAN/dietro un tunnel (gui/run.sh --host 0.0.0.0) è undefined e chiamarlo
+// lancia un TypeError sincrono che .catch() non intercetta — da qui il "Copia"
+// che non faceva nulla. document.execCommand('copy') via textarea è il
+// fallback universale.
+async function copyToClipboard(text) {
+  if (window.isSecureContext && navigator.clipboard && navigator.clipboard.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch (e) { /* fall through al fallback */ }
+  }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.top = '-1000px';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    return ok;
+  } catch (e) {
+    return false;
+  }
+}
+
+async function copySystemInfoValue(key) {
+  // Per le select (es. "Modello attivo") il value è un id tecnico (es. "8");
+  // quello utile da copiare è il testo mostrato nell'opzione selezionata.
   const row = document.querySelector(`.info-row[data-key="${CSS.escape(key)}"]`);
-  if (row && row.dataset.scope !== 'all' && row.classList.contains('disabled')) return;
-  const value = getSystemInfoValue(key);
-  if (value === null || value === undefined) return;
-  navigator.clipboard.writeText(String(value)).then(() => {
-    setSystemInfoStatus('Copiato negli appunti', false);
-  }).catch(() => {
-    setSystemInfoStatus('Errore copia negli appunti', true);
+  const input = row ? row.querySelector('[data-role="value"]') : null;
+  const value = (input && input.tagName === 'SELECT')
+    ? (input.options[input.selectedIndex] ? input.options[input.selectedIndex].textContent : null)
+    : getSystemInfoValue(key);
+  if (value === null || value === undefined || value === '') {
+    setSystemInfoStatus('Nessun valore da copiare', true);
+    return;
+  }
+  const ok = await copyToClipboard(String(value));
+  setSystemInfoStatus(ok ? 'Copiato negli appunti' : 'Errore copia negli appunti', !ok);
+}
+
+// ── Modelli LLM (sezione nel modal Info sistema) ────────────────────────────
+
+function llmUsageMetricHtml(used, limit) {
+  used = used || 0;
+  if (limit === null || limit === undefined || limit === '') {
+    return `<div class="llm-usage-metric"><span class="llm-usage-num">${used}</span><span class="llm-usage-lim">illimitato</span></div>`;
+  }
+  const pct = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 100;
+  const tone = pct >= 100 ? 'tone-red' : (pct >= 80 ? 'tone-amber' : '');
+  return `
+    <div class="llm-usage-metric">
+      <span class="llm-usage-num">${used} / ${limit}</span>
+      <div class="llm-usage-bar"><div class="llm-usage-bar-fill ${tone}" style="width:${pct}%"></div></div>
+    </div>`;
+}
+
+function llmProviderTabsHtml() {
+  const providers = ['ollama', 'openai', 'google'];
+  return `<div class="llm-provider-tabs">${providers.map(p =>
+    `<button type="button" class="llm-provider-tab ${p === llmCurrentProvider ? 'active' : ''}" onclick="selectLLMProviderTab('${p}')">${esc(LLM_PROVIDER_LABELS[p])}</button>`
+  ).join('')}</div>`;
+}
+
+function selectLLMProviderTab(provider) {
+  llmCurrentProvider = provider;
+  llmAddFormOpen = false;
+  renderLLMModels();
+}
+
+function llmProviderConfigCardHtml(provider) {
+  const cfg = llmProviderConfigCache.find(c => c.provider === provider) || { provider, base_url: '', has_api_key: false, api_key_masked: '' };
+  const showBaseUrl = provider === 'openai';
+  const keyPlaceholder = cfg.has_api_key ? `invariata se lasci vuoto (attuale: ${cfg.api_key_masked})` : 'incolla qui la API key';
+  return `
+    <div class="llm-provider-config" data-provider="${provider}">
+      <div class="llm-provider-config-fields">
+        ${showBaseUrl ? `<label>Base URL
+          <input type="text" data-field="base_url" value="${esc(cfg.base_url || '')}" placeholder="es. https://openrouter.ai/api/v1">
+        </label>` : ''}
+        <label>API key
+          <input type="password" data-field="api_key" value="" placeholder="${esc(keyPlaceholder)}" autocomplete="new-password">
+        </label>
+      </div>
+      <button class="btn btn-sm btn-primary btn-inline" onclick="saveLLMProviderConfig('${provider}')">Salva configurazione provider</button>
+    </div>`;
+}
+
+function llmModelCardHtml(m) {
+  const usage = m.usage || {};
+  const activeBadge = m.is_active
+    ? '<span class="llm-badge-active">Attivo</span>'
+    : `<button class="btn btn-sm btn-inline" onclick="activateLLMModel(${m.id})">Attiva</button>`;
+  const deleteBtn = (!m.is_builtin && !m.is_active)
+    ? `<button class="btn btn-sm btn-inline btn-danger" onclick="deleteLLMModel(${m.id})">Elimina</button>`
+    : '';
+  const dailyReset = usage.daily_reset_at
+    ? new Date(usage.daily_reset_at * 1000).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })
+    : '';
+
+  return `
+    <div class="llm-model-card" data-model-id="${m.id}">
+      <div class="llm-model-head">
+        <span class="llm-field">${esc(m.api_model)}</span>
+        <div class="llm-model-head-actions">${activeBadge}${deleteBtn}</div>
+      </div>
+      <div class="llm-model-limits">
+        <label>TPM <input type="number" min="0" data-field="tpm" value="${m.tpm ?? ''}" placeholder="illimitato"></label>
+        <label>RPM <input type="number" min="0" data-field="rpm" value="${m.rpm ?? ''}" placeholder="illimitato"></label>
+        <label>RPD <input type="number" min="0" data-field="rpd" value="${m.rpd ?? ''}" placeholder="illimitato"></label>
+      </div>
+      <div class="llm-usage-row">
+        <div><div class="llm-usage-label">Richieste/min</div><div data-usage="rpm">${llmUsageMetricHtml(usage.rpm_used, m.rpm)}</div></div>
+        <div><div class="llm-usage-label">Token/min</div><div data-usage="tpm">${llmUsageMetricHtml(usage.tpm_used, m.tpm)}</div></div>
+        <div><div class="llm-usage-label">Richieste/giorno${dailyReset ? ' · reset ' + dailyReset : ''}</div><div data-usage="rpd">${llmUsageMetricHtml(usage.rpd_used, m.rpd)}</div></div>
+      </div>
+      <div class="llm-model-actions">
+        <button class="btn btn-sm btn-primary btn-inline" onclick="saveLLMModel(${m.id})">Salva limiti</button>
+        <button class="btn btn-sm btn-inline" onclick="resetLLMModelUsage(${m.id})">Azzera contatori</button>
+      </div>
+    </div>`;
+}
+
+function llmNewModelFormHtml() {
+  const options = llmAvailableModelsCache.length
+    ? llmAvailableModelsCache.map(name => `<option value="${esc(name)}">${esc(name)}</option>`).join('')
+    : '<option value="">Nessun modello disponibile</option>';
+  const canCreate = llmAvailableModelsCache.length > 0;
+  return `
+    <div class="llm-model-card llm-model-card-new" id="llmNewModelCard">
+      <div class="llm-model-head">
+        <span class="llm-model-badge">nuovo · ${esc(LLM_PROVIDER_LABELS[llmCurrentProvider])}</span>
+        <div class="llm-model-head-actions">
+          <button class="btn btn-sm btn-inline" type="button" onclick="loadAvailableModelsForAdd()">↻ Aggiorna elenco</button>
+        </div>
+      </div>
+      <div class="llm-new-model-select">
+        <label>Modello
+          <select data-field="api_model">${options}</select>
+        </label>
+      </div>
+      <div class="llm-model-limits">
+        <label>TPM <input type="number" min="0" data-field="tpm" placeholder="illimitato"></label>
+        <label>RPM <input type="number" min="0" data-field="rpm" placeholder="illimitato"></label>
+        <label>RPD <input type="number" min="0" data-field="rpd" placeholder="illimitato"></label>
+      </div>
+      <div class="llm-model-actions">
+        <button class="btn btn-sm btn-primary btn-inline" onclick="createLLMModel()" ${canCreate ? '' : 'disabled'}>Crea modello</button>
+        <button class="btn btn-sm btn-inline" onclick="closeLLMNewModelForm()">Annulla</button>
+      </div>
+    </div>`;
+}
+
+function renderLLMModels() {
+  const body = document.getElementById('llmModelsBody');
+  if (!body) return;
+  const tabs = llmProviderTabsHtml();
+  const configCard = llmCurrentProvider !== 'ollama' ? llmProviderConfigCardHtml(llmCurrentProvider) : '';
+  const modelsForProvider = llmModelsCache.filter(m => m.provider === llmCurrentProvider);
+  const cards = modelsForProvider.length
+    ? modelsForProvider.map(llmModelCardHtml).join('')
+    : '<div class="llm-empty-inline">Nessun modello configurato per questo provider.</div>';
+  const addBlock = llmAddFormOpen
+    ? llmNewModelFormHtml()
+    : `<button class="btn btn-sm" onclick="openLLMNewModelForm()">+ Aggiungi modello</button>`;
+  body.innerHTML = `${tabs}${configCard}<div class="llm-models-list">${cards}</div><div style="margin-top:10px">${addBlock}</div>`;
+}
+
+async function openLLMNewModelForm() {
+  llmAddFormOpen = true;
+  llmAvailableModelsCache = [];
+  renderLLMModels();
+  await loadAvailableModelsForAdd();
+}
+
+function closeLLMNewModelForm() {
+  llmAddFormOpen = false;
+  renderLLMModels();
+}
+
+async function loadAvailableModelsForAdd() {
+  const provider = llmCurrentProvider;
+  setSystemInfoStatus('Caricamento modelli disponibili...', false);
+  try {
+    const r = await fetch(CHAT_API_BASE + '/llm-models/available?provider=' + encodeURIComponent(provider));
+    const data = await readJsonResponse(r);
+    if (!r.ok) throw new Error(data?.detail || `HTTP ${r.status}`);
+    llmAvailableModelsCache = Array.isArray(data.models) ? data.models : [];
+    setSystemInfoStatus(llmAvailableModelsCache.length ? 'Pronto' : 'Nessun modello trovato per questo provider', llmAvailableModelsCache.length === 0);
+  } catch (e) {
+    llmAvailableModelsCache = [];
+    setSystemInfoStatus('Errore: ' + e.message, true);
+  }
+  if (llmAddFormOpen && provider === llmCurrentProvider) renderLLMModels();
+}
+
+function readLLMLimitFields(cardEl) {
+  const get = (field) => cardEl.querySelector(`[data-field="${field}"]`);
+  const numOrNull = (el) => {
+    if (!el) return null;
+    const v = el.value.trim();
+    if (v === '') return null;
+    const n = parseInt(v, 10);
+    return Number.isNaN(n) ? null : n;
+  };
+  return {
+    tpm: numOrNull(get('tpm')),
+    rpm: numOrNull(get('rpm')),
+    rpd: numOrNull(get('rpd')),
+  };
+}
+
+async function loadLLMProviders() {
+  try {
+    const r = await fetch(CHAT_API_BASE + '/llm-providers');
+    const data = await readJsonResponse(r);
+    if (!r.ok) throw new Error(data?.detail || `HTTP ${r.status}`);
+    llmProviderConfigCache = Array.isArray(data.providers) ? data.providers : [];
+    renderLLMModels();
+  } catch (e) { /* la card di configurazione userà i valori di default vuoti */ }
+}
+
+async function saveLLMProviderConfig(provider) {
+  const card = document.querySelector(`.llm-provider-config[data-provider="${provider}"]`);
+  if (!card) return;
+  const baseUrlEl = card.querySelector('[data-field="base_url"]');
+  const apiKeyEl = card.querySelector('[data-field="api_key"]');
+  const payload = { provider };
+  if (baseUrlEl) payload.base_url = baseUrlEl.value.trim();
+  if (apiKeyEl && apiKeyEl.value !== '') payload.api_key = apiKeyEl.value;
+  setSystemInfoStatus('Salvataggio provider...', false);
+  try {
+    const r = await fetch(CHAT_API_BASE + '/llm-providers', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await readJsonResponse(r);
+    if (!r.ok) throw new Error(data?.detail || `HTTP ${r.status}`);
+    llmProviderConfigCache = Array.isArray(data.providers) ? data.providers : llmProviderConfigCache;
+    renderLLMModels();
+    setSystemInfoStatus('Provider aggiornato', false);
+  } catch (e) {
+    setSystemInfoStatus('Errore: ' + e.message, true);
+  }
+}
+
+async function loadLLMModels() {
+  try {
+    const r = await fetch(CHAT_API_BASE + '/llm-models');
+    const data = await readJsonResponse(r);
+    if (!r.ok) throw new Error(data?.detail || `HTTP ${r.status}`);
+    llmModelsCache = Array.isArray(data.models) ? data.models : [];
+    const activeModel = llmModelsCache.find(m => m.is_active);
+    if (activeModel) llmCurrentProvider = activeModel.provider;
+    renderLLMModels();
+  } catch (e) {
+    const body = document.getElementById('llmModelsBody');
+    if (body) body.innerHTML = `<div class="empty-state"><div class="icon">⚠️</div><div class="msg">Impossibile leggere i modelli LLM. Avvia il server chat.</div></div>`;
+  }
+}
+
+async function saveLLMModel(id) {
+  const card = document.querySelector(`.llm-model-card[data-model-id="${id}"]`);
+  const model = llmModelsCache.find(m => m.id === id);
+  if (!card || !model) return;
+  const limits = readLLMLimitFields(card);
+  setSystemInfoStatus('Salvataggio limiti...', false);
+  try {
+    const r = await fetch(CHAT_API_BASE + '/llm-models', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, provider: model.provider, api_model: model.api_model, ...limits }),
+    });
+    const data = await readJsonResponse(r);
+    if (!r.ok) throw new Error(data?.detail || `HTTP ${r.status}`);
+    llmModelsCache = Array.isArray(data.models) ? data.models : llmModelsCache;
+    renderLLMModels();
+    setSystemInfoStatus('Limiti salvati', false);
+  } catch (e) {
+    setSystemInfoStatus('Errore: ' + e.message, true);
+  }
+}
+
+async function createLLMModel() {
+  const card = document.getElementById('llmNewModelCard');
+  if (!card) return;
+  const select = card.querySelector('[data-field="api_model"]');
+  const apiModel = select ? select.value.trim() : '';
+  if (!apiModel) {
+    setSystemInfoStatus('Scegli un modello dal menu', true);
+    return;
+  }
+  const limits = readLLMLimitFields(card);
+  setSystemInfoStatus('Creazione modello...', false);
+  try {
+    const r = await fetch(CHAT_API_BASE + '/llm-models', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ provider: llmCurrentProvider, api_model: apiModel, ...limits }),
+    });
+    const data = await readJsonResponse(r);
+    if (!r.ok) throw new Error(data?.detail || `HTTP ${r.status}`);
+    llmModelsCache = Array.isArray(data.models) ? data.models : llmModelsCache;
+    llmAddFormOpen = false;
+    renderLLMModels();
+    setSystemInfoStatus('Modello creato', false);
+  } catch (e) {
+    setSystemInfoStatus('Errore: ' + e.message, true);
+  }
+}
+
+async function deleteLLMModel(id) {
+  if (!confirm('Eliminare questo modello? L\'operazione non è reversibile.')) return;
+  setSystemInfoStatus('Eliminazione modello...', false);
+  try {
+    const r = await fetch(CHAT_API_BASE + '/llm-models/' + id, { method: 'DELETE' });
+    const data = await readJsonResponse(r);
+    if (!r.ok) throw new Error(data?.detail || `HTTP ${r.status}`);
+    llmModelsCache = Array.isArray(data.models) ? data.models : llmModelsCache;
+    renderLLMModels();
+    setSystemInfoStatus('Modello eliminato', false);
+  } catch (e) {
+    setSystemInfoStatus('Errore: ' + e.message, true);
+  }
+}
+
+async function resetLLMModelUsage(id) {
+  setSystemInfoStatus('Azzeramento contatori...', false);
+  try {
+    const r = await fetch(CHAT_API_BASE + `/llm-models/${id}/reset-usage`, { method: 'POST' });
+    const data = await readJsonResponse(r);
+    if (!r.ok) throw new Error(data?.detail || `HTTP ${r.status}`);
+    const idx = llmModelsCache.findIndex(m => m.id === id);
+    if (idx >= 0 && data.model) llmModelsCache[idx] = data.model;
+    renderLLMModels();
+    setSystemInfoStatus('Contatori azzerati', false);
+  } catch (e) {
+    setSystemInfoStatus('Errore: ' + e.message, true);
+  }
+}
+
+async function activateLLMModel(id) {
+  setSystemInfoStatus('Attivazione modello...', false);
+  try {
+    const r = await fetch(CHAT_API_BASE + '/system-update', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ updates: { active_model: id } }),
+    });
+    const data = await readJsonResponse(r);
+    if (!r.ok) throw new Error(data?.detail || `HTTP ${r.status}`);
+    systemInfoCache = Array.isArray(data.items) ? data.items : systemInfoCache;
+    if (Array.isArray(data.models)) llmModelsCache = data.models;
+    systemInfoDirtyKeys.delete('active_model');
+    renderSystemInfo(systemInfoCache);
+    renderLLMModels();
+    setSystemInfoStatus('Modello attivato', false);
+  } catch (e) {
+    setSystemInfoStatus('Errore: ' + e.message, true);
+  }
+}
+
+function updateLLMUsageDisplays() {
+  llmModelsCache.forEach(m => {
+    const card = document.querySelector(`.llm-model-card[data-model-id="${m.id}"]`);
+    if (!card) return;
+    const usage = m.usage || {};
+    const rpmEl = card.querySelector('[data-usage="rpm"]');
+    const tpmEl = card.querySelector('[data-usage="tpm"]');
+    const rpdEl = card.querySelector('[data-usage="rpd"]');
+    if (rpmEl) rpmEl.innerHTML = llmUsageMetricHtml(usage.rpm_used, m.rpm);
+    if (tpmEl) tpmEl.innerHTML = llmUsageMetricHtml(usage.tpm_used, m.tpm);
+    if (rpdEl) rpdEl.innerHTML = llmUsageMetricHtml(usage.rpd_used, m.rpd);
   });
+}
+
+async function pollLLMUsage() {
+  try {
+    const r = await fetch(CHAT_API_BASE + '/llm-usage');
+    if (!r.ok) return;
+    const data = await readJsonResponse(r);
+    if (!Array.isArray(data.models)) return;
+    const usageById = new Map(data.models.map(m => [m.id, m.usage]));
+    llmModelsCache.forEach(m => { if (usageById.has(m.id)) m.usage = usageById.get(m.id); });
+    updateLLMUsageDisplays();
+  } catch (e) { /* polling silenzioso in background */ }
+}
+
+function startLLMUsagePolling() {
+  stopLLMUsagePolling();
+  llmUsagePollTimer = setInterval(pollLLMUsage, 5000);
+}
+
+function stopLLMUsagePolling() {
+  if (llmUsagePollTimer) {
+    clearInterval(llmUsagePollTimer);
+    llmUsagePollTimer = null;
+  }
 }
 
 function getDeleteSelectionCount() {
@@ -1619,12 +1994,38 @@ async function loadDomains() {
     const el   = document.getElementById('domainList');
     if (!data.domains.length) { el.textContent = 'Nessun sito ancora scansionato'; return; }
     el.innerHTML = data.domains.map(d =>
-      `<div style="padding:4px 0;border-bottom:1px solid var(--border);cursor:pointer" onclick="selectDomain('${esc(d)}')" class="toggle-row">
-         <span style="color:var(--accent)">${esc(d)}</span>
-         <span style="font-size:10px;color:var(--text-muted)">→</span>
+      `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid var(--border);cursor:pointer" onclick="selectDomain('${esc(d)}')" class="toggle-row">
+         <span style="color:var(--accent);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(d)}</span>
+         <button title="Elimina dominio (raw, chunk, embedding)" onclick="deleteDomain('${esc(d)}', event)"
+                 style="background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:13px;padding:2px 6px;line-height:1">🗑</button>
        </div>`
     ).join('');
   } catch (_) { document.getElementById('domainList').textContent = 'Errore caricamento'; }
+}
+
+async function deleteDomain(domain, evt) {
+  if (evt) evt.stopPropagation();
+  const confirmMsg = `Eliminare COMPLETAMENTE il dominio "${domain}"?\n\n` +
+    `Verranno cancellati in modo irreversibile:\n` +
+    `• pagine grezze (raw)\n• chunk + registro (processed)\n• indice vettoriale (vectorstore)`;
+  if (!confirm(confirmMsg)) { appendLog('[INFO] Eliminazione dominio annullata'); return; }
+  try {
+    const r = await fetch('/files/delete-domain', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ domain }),
+    });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.detail || r.statusText);
+    appendLog(`[DONE] Dominio "${domain}" eliminato (${data.removed_count} cartelle rimosse)`);
+    if (currentDomain === domain) {
+      currentDomain = '';
+      if (typeof resetSiteMapState === 'function') resetSiteMapState();
+    }
+    await loadDomains();
+  } catch (e) {
+    appendLog('[ERROR] Eliminazione dominio fallita: ' + e.message);
+  }
 }
 
 function selectDomain(domain) {
@@ -2112,15 +2513,9 @@ function showNodeTooltip(event, d, svg) {
   // Setup event listeners
   copyBtn.onclick = function(e) {
     e.stopPropagation();
-    navigator.clipboard.writeText(url).then(() => {
+    copyToClipboard(url).then((ok) => {
       const originalText = copyBtn.textContent;
-      copyBtn.textContent = '✓ Copiato!';
-      setTimeout(() => {
-        copyBtn.textContent = originalText;
-      }, 1500);
-    }).catch(() => {
-      const originalText = copyBtn.textContent;
-      copyBtn.textContent = '❌ Errore';
+      copyBtn.textContent = ok ? '✓ Copiato!' : '❌ Errore';
       setTimeout(() => {
         copyBtn.textContent = originalText;
       }, 1500);

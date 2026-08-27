@@ -285,6 +285,36 @@ def delete_files(rag_pipeline_path: str, domain: str, rel_paths: List[str]) -> d
     return report
 
 
+def delete_domain(rag_pipeline_path: str, domain: str) -> dict:
+    """
+    Elimina TUTTI i dati di un dominio: raw/, processed/ (chunk + pipeline.db)
+    e vectorstore/ (Qdrant). Cerca sia sotto DATA_DIR sia sotto il path legacy
+    rag_pipeline/data. Operazione irreversibile.
+    """
+    # Validazione: il dominio è un nome di cartella semplice (no traversal).
+    domain = (domain or "").strip()
+    if (not domain) or ("/" in domain) or ("\\" in domain) or (domain in {".", ".."}):
+        raise ValueError(f"Nome dominio non valido: {domain!r}")
+
+    bases = [str(DATA_DIR), os.path.join(rag_pipeline_path, "data")]
+    subdirs = ("raw", "processed", "vectorstore")
+
+    removed: List[str] = []
+    for base in bases:
+        for sub in subdirs:
+            target = os.path.join(base, sub, domain)
+            # Difesa aggiuntiva contro traversal: il target deve stare dentro base/sub.
+            root = os.path.realpath(os.path.join(base, sub))
+            resolved = os.path.realpath(target)
+            if os.path.commonpath([root, resolved]) != root:
+                continue
+            if os.path.isdir(resolved):
+                shutil.rmtree(resolved)
+                removed.append(resolved)
+
+    return {"removed": removed, "removed_count": len(removed)}
+
+
 def list_domains(rag_pipeline_path: str) -> List[str]:
     """Ritorna tutti i domini presenti in data/raw/."""
     # Manteniamo la stessa risoluzione path usata dal resto del file manager:

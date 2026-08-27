@@ -24,6 +24,12 @@ from services.file_manager import (
     list_domains,
     get_site_name,
     delete_files,
+    delete_domain,
+)
+from services.runner import (
+    is_chat_server_running,
+    current_chat_site,
+    stop_chat_server,
 )
 
 router = APIRouter(prefix="/files", tags=["files"])
@@ -143,6 +149,38 @@ async def delete_file_batch(req: DeleteRequest):
         "domain": req.domain,
         **result,
     }
+
+
+class DeleteDomainRequest(BaseModel):
+    domain: str
+
+
+@router.post("/delete-domain")
+async def delete_domain_endpoint(req: DeleteDomainRequest):
+    """
+    Elimina TUTTI i dati di un dominio (raw + processed/chunk + vectorstore).
+    Se il chat server sta servendo proprio quel dominio, viene fermato prima
+    (rilascia il lock su Qdrant).
+    """
+    domain = (req.domain or "").strip()
+    if not domain:
+        raise HTTPException(status_code=400, detail="domain richiesto")
+
+    # Ferma il chat server se sta servendo questo dominio (evita lock sul vectorstore).
+    try:
+        if is_chat_server_running() and (await current_chat_site()) == domain:
+            await stop_chat_server()
+    except Exception:
+        pass  # best-effort: procediamo comunque con la rimozione
+
+    try:
+        result = delete_domain(RAG_PIPELINE_PATH, domain)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Errore eliminazione dominio: {e}")
+
+    return {"status": "ok", "domain": domain, **result}
 
 
 @router.post("/apply-selection")
