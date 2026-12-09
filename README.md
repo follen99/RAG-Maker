@@ -636,3 +636,9 @@ Ogni chunk viene salvato in `data/processed/<sito>/chunks/pagina.md__chunk_0001.
 L'utente invia una domanda via CLI o web UI. `Retriever.retrieve()` esegue una ricerca ibrida su Qdrant, combinando score dense e BM25. I top-8 chunk vengono filtrati per score threshold (≥0.25).
 
 I primi 4 chunk vengono inclusi nel contesto LLM. `RAGChatbot._build_messages()` assembla il payload con system prompt, history degli ultimi 3 turni e il contesto RAG. Ollama genera la risposta, che viene restituita con l'elenco delle fonti.
+
+## Licenza
+
+Copyright (C) 2026 Giuliano Ranauro. Distribuito con licenza [GNU AGPL v3.0](LICENSE): chi
+modifica il codice e lo distribuisce, o lo offre come servizio in rete, deve rilasciare il codice
+modificato con la stessa licenza.
